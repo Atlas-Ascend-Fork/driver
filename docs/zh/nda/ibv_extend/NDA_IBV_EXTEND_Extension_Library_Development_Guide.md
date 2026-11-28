@@ -1107,6 +1107,8 @@ PROVIDER_EXTEND_DRIVER(my_driver_ops);  // 使用宏自动注册
 |  ----  | ----  | ----  |
 | IBV_EXTEND_NDR  | 1 | 设备支持NDR（NPUDirect Rdma）能力。 |
 | IBV_EXTEND_NDA  | 2 | 设备支持NDA（NPUDirect Async）能力。 |
+| IBV_EXTEND_DEV_NDR_INLINE_REDUCE  | 4 | 设备支持NDR INLINE_REDUCE能力。 |
+| IBV_EXTEND_DEV_NDA_INLINE_REDUCE  | 8 | 设备支持NDA INLINE_REDUCE能力。 |
 
 ### IBV\_EXTEND\_DRIVER\_VERSION（驱动操作接口版本）
 

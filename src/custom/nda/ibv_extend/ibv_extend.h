@@ -8,9 +8,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  *
  * File Name     : ibv_extend.h
- * Version       : v4.3.0
+ * Version       : v4.4.0
  * Created       : 2026/2/14
- * Updated       : 2026/9/20
+ * Updated       : 2026/11/28
  * Description   : The declaration invoked by the Application interface of ibverbs extended Function
  */
 
@@ -32,9 +32,9 @@
  * 3. 次版本号：驱动 <= 库
  */
 #define IBV_EXTEND_VERSION_MAJOR 4
-#define IBV_EXTEND_VERSION_MINOR 3
+#define IBV_EXTEND_VERSION_MINOR 4
 #define IBV_EXTEND_VERSION_PATCH 0
-#define IBV_EXTEND_VERSION_STRING "4.3.0"
+#define IBV_EXTEND_VERSION_STRING "4.4.0"
 
 /*
  * 驱动操作接口版本号定义
@@ -133,9 +133,10 @@ enum ibv_qp_init_cap {
 
 /* 扩展设备属性 */
 enum ibv_extend_device_cap {
-    IBV_EXTEND_DEV_NDR = 1 << 0,           // 网卡设备支持NDR
-    IBV_EXTEND_DEV_NDA = 1 << 1,           // 网卡设备支持NDA
-    IBV_EXTEND_DEV_INLINE_REDUCE = 1 << 2, // 网卡设备支持INLINE REDUCE
+    IBV_EXTEND_DEV_NDR = 1 << 0,               // 网卡设备支持NDR
+    IBV_EXTEND_DEV_NDA = 1 << 1,               // 网卡设备支持NDA
+    IBV_EXTEND_DEV_NDR_INLINE_REDUCE = 1 << 2, // 网卡设备支持NDR INLINE_REDUCE
+    IBV_EXTEND_DEV_NDA_INLINE_REDUCE = 1 << 3, // 网卡设备支持NDA INLINE_REDUCE
 };
 
 /* 用于映射doorbell资源到设备侧 */

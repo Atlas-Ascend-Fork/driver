@@ -1019,6 +1019,8 @@ Device supported extension capabilities, returned by extension query interface. 
 | ---- | ---- | ---- |
 | IBV_EXTEND_NDR | 1 | Device supports NDR (NPUDirect Rdma) capability. |
 | IBV_EXTEND_NDA | 2 | Device supports NDA (NPUDirect Async) capability. |
+| IBV_EXTEND_DEV_NDR_INLINE_REDUCE | 4 | Device supports NDR INLINE_REDUCE capability. |
+| IBV_EXTEND_DEV_NDA_INLINE_REDUCE | 8 | Device supports NDA INLINE_REDUCE capability. |
 
 ### IBV\_EXTEND\_DRIVER\_VERSION (Driver Operations Interface Version)
 
