@@ -290,11 +290,11 @@ int drv_pcie_read(ka_file_t *filep, unsigned int cmd, unsigned long arg)
     u32 phys_id;
     int ret;
 
-    /* bbox is not support container */
-    if (devdrv_manager_container_is_in_container()) {
-        devdrv_drv_err("bbox read interface does not support container.\n");
-        return -EPERM;
+    ret = devdrv_manager_check_permission();
+    if (ret != 0) {
+        return ret;
     }
+
     ret = copy_from_user_safe(&pcie_read_para, (void *)((uintptr_t)arg), sizeof(struct devdrv_pcie_read_para));
     if (ret) {
         devdrv_drv_err("copy pcie from user failed, ret(%d).\n", ret);
@@ -528,11 +528,11 @@ int drv_pcie_bbox_imu_ddr_read(ka_file_t *filep, unsigned int cmd, unsigned long
     struct devdrv_pcie_imu_ddr_read_para imu_ddr_read_para = {0};
     int ret;
 
-    /* bbox is not support container */
-    if (devdrv_manager_container_is_in_container()) {
-        devdrv_drv_err("bbox imu ddr read interface does not support container.\n");
-        return -EPERM;
+    ret = devdrv_manager_check_permission();
+    if (ret != 0) {
+        return ret;
     }
+
     ret = copy_from_user_safe(&imu_ddr_read_para, (void *)((uintptr_t)arg),
                               sizeof(struct devdrv_pcie_imu_ddr_read_para));
     if (ret) {

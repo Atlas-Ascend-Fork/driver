@@ -436,10 +436,9 @@ int devdrv_manager_black_box_get_exception(ka_file_t *filep, unsigned int cmd, u
     unsigned long flags;
     int ret, index;
 
-    ret = devdrv_manager_container_is_in_container();
-    if (ret) {
-        devdrv_drv_err("not support using in container, ret(%d).\n", ret);
-        return -EINVAL;
+    ret = devdrv_manager_check_permission();
+    if (ret != 0) {
+        return ret;
     }
 
     if (devdrv_get_manager_info() == NULL) {
@@ -529,9 +528,9 @@ int devdrv_manager_device_memory_dump(ka_file_t *filep, unsigned int cmd, unsign
     int dev_id;
     int ret;
 
-    if (devdrv_manager_container_is_in_container()) {
-        devdrv_drv_err("is not supported in container.\n");
-        return -EINVAL;
+    ret = devdrv_manager_check_permission();
+    if (ret != 0) {
+        return ret;
     }
 
     black_box_user = (struct devdrv_black_box_user *)dbl_kzalloc(sizeof(struct devdrv_black_box_user),
@@ -819,8 +818,9 @@ int devdrv_manager_tslog_dump(ka_file_t *filep, unsigned int cmd, unsigned long 
     struct devdrv_ts_log *ts_log = NULL;
     struct devdrv_black_box_user *black_box_user = NULL;
 
-    if (devdrv_manager_container_is_in_container()) {
-        return -EOPNOTSUPP;
+    ret = devdrv_manager_check_permission();
+    if (ret != 0) {
+        return ret;
     }
 
     black_box_user = (struct devdrv_black_box_user *)dbl_kzalloc(sizeof(struct devdrv_black_box_user),
@@ -896,9 +896,9 @@ int devdrv_manager_reg_ddr_read(ka_file_t *filep, unsigned int cmd, unsigned lon
     int dev_id;
     int ret;
 
-    if (devdrv_manager_container_is_in_container()) {
-        devdrv_drv_err("Not support using in container.\n");
-        return -EINVAL;
+    ret = devdrv_manager_check_permission();
+    if (ret != 0) {
+        return ret;
     }
 
     black_box_user = (struct devdrv_black_box_user *)dbl_kzalloc(sizeof(struct devdrv_black_box_user),
