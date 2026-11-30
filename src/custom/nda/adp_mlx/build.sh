@@ -21,7 +21,7 @@ SANITIZE=false
 usage() {
     cat <<'EOF'
 Usage: bash build.sh [OPTIONS]
-  No arguments: use installed RDMA packages; build and stage libraries and public headers.
+  No arguments: reuse ../ibv_extend/output/lib when available; otherwise build the framework.
   -e=PATH            Reuse an existing ibv_extend build (Provider only)
   --rdma-prefix PATH Installed/extracted RDMA prefix (e.g. /usr)
   -o=PATH            Build directory (default: ./build relative to this script)
@@ -34,6 +34,7 @@ Environment: NDA_SECUREC_INCLUDE_DIR, NDA_SECUREC_LIBRARY, CMAKE_BUILD_PARALLEL_
              NDA_RDMA_UAPI_INCLUDE_DIR (optional userspace header override)
              NDA_CCAN_INCLUDE_DIR (optional CCAN override; defaults to source tree)
 If no source tree/RPM is supplied, download and cache the matching source RPM.
+When building the framework, download and build libboundscheck if no safety library is found.
 Libraries are staged locally; system packages are not installed or changed.
 EOF
 }

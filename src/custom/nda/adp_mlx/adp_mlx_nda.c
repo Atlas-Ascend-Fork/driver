@@ -312,7 +312,6 @@ struct ibv_cq_extend *mlx_create_cq(struct ibv_context *context, struct ibv_cq_i
         return NULL;
     }
     if (attr->type != QU_BUF_DMA_MODE_DEFAULT || attr->cq_cap_flag || attr->attr.channel ||
-        (attr->attr.flags & ~IBV_CREATE_CQ_ATTR_IGNORE_OVERRUN) || (attr->attr.wc_flags & ~IBV_WC_STANDARD_FLAGS) ||
         !zero_words(attr->resv, 8)) {
         errno = EOPNOTSUPP;
         return NULL;
@@ -364,8 +363,8 @@ struct ibv_srq_extend *mlx_create_srq(struct ibv_context *context, struct ibv_sr
         errno = EINVAL;
         return NULL;
     }
-    if (attr->type != QU_BUF_DMA_MODE_DEFAULT || (attr->comp_mask & ~(IBV_SRQ_INIT_ATTR_TYPE | IBV_SRQ_INIT_ATTR_PD)) ||
-        attr->srq_cap_flag || attr->attr.attr.srq_limit || !zero_words(attr->resv, 8)) {
+    if (attr->type != QU_BUF_DMA_MODE_DEFAULT || attr->srq_cap_flag || attr->attr.attr.srq_limit ||
+        !zero_words(attr->resv, 8)) {
         errno = EOPNOTSUPP;
         return NULL;
     }
@@ -421,13 +420,9 @@ struct ibv_qp_extend *mlx_create_qp(struct ibv_context *context, struct ibv_qp_i
         errno = EINVAL;
         return NULL;
     }
-    if (attr->type != QU_BUF_DMA_MODE_DEFAULT || attr->qp_cap_flag || attr->attr.qp_type != IBV_QPT_RC ||
-        attr->verdor_priv_info.value || !zero_words(attr->resv, 7)) {
+    if (attr->type != QU_BUF_DMA_MODE_DEFAULT || attr->qp_cap_flag || attr->verdor_priv_info.value ||
+        !zero_words(attr->resv, 7)) {
         errno = EOPNOTSUPP;
-        return NULL;
-    }
-    if (!attr->attr.srq && attr->attr.cap.max_recv_wr && !attr->attr.cap.max_recv_sge) {
-        errno = EINVAL;
         return NULL;
     }
     struct mlx_resource *r = new_resource(context, attr->ops, MLX_QP);

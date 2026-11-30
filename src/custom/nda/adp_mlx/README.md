@@ -52,16 +52,23 @@ src/custom/nda/
 
 ### 使用 build.sh
 
+在 `src/custom/nda/adp_mlx` 目录下，选择以下一种方式编译。
+
+**1. 直接编译。**
+
 ```bash
-# 使用系统已安装的 libibverbs / libmlx5
 bash build.sh
-
-# 指定 rdma-core 构建目录（含 include/ 和 lib/ 子目录）
-bash build.sh -b=/path/to/rdma-core/build
-
-# 指定 ibv_extend 构建目录（链接 libibv_extend.so）
-bash build.sh -b=/path/to/rdma-core/build -e=/path/to/ibv_extend/build
 ```
+
+默认复用 `../ibv_extend/output/lib/libibv_extend.so`；不存在时先编译扩展框架，再编译 Provider。
+
+**2. 指定已有的扩展框架库编译。**
+
+```bash
+bash build.sh -e=/path/to/ibv_extend/build
+```
+
+`-e` 指定的目录需直接包含 `libibv_extend.so`。此方式仅编译 Provider，不重新编译或复制框架库。
 
 ### 编译产物
 

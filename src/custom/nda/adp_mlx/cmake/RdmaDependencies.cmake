@@ -5,7 +5,7 @@
 # THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
-# Shared by the framework and Provider. No network/package-manager side effects.
+# Shared by the framework and Provider; RDMA libraries come from installed packages.
 # Keep the reviewed Linux x86_64 configuration local to header generation.
 # The Provider's own package version and install directories are independent.
 function(nda_generate_rdma_config source_dir output)
@@ -181,6 +181,46 @@ macro(nda_use_installed_rdma)
         "${NDA_RDMA_UAPI_INCLUDE_DIR}" "${NDA_CCAN_INCLUDE_DIR}")
 endmacro()
 
+# Prepare verified sources; the original framework builds the safety library.
+function(nda_prepare_securec_source output)
+    set(nda_version "1.1.16")
+    set(nda_sha256 "aee8368ef04a42a499edd5bfebce529e7f32dd138bfed383d316e48af4e45d2c")
+    set(nda_cache "${CMAKE_CURRENT_BINARY_DIR}/dependencies/libboundscheck-${nda_sha256}")
+    set(nda_archive "${nda_cache}/libboundscheck-v${nda_version}.tar.gz")
+    set(nda_source "${nda_cache}/libboundscheck-v${nda_version}")
+    file(MAKE_DIRECTORY "${nda_cache}")
+    if(NOT EXISTS "${nda_archive}")
+        message(STATUS "Downloading libboundscheck ${nda_version}")
+        file(DOWNLOAD
+            "https://gitcode.com/cann-src-third-party/libboundscheck/releases/download/v${nda_version}/libboundscheck-v${nda_version}.tar.gz"
+            "${nda_archive}.tmp" TLS_VERIFY ON TIMEOUT 600 INACTIVITY_TIMEOUT 60
+            SHOW_PROGRESS STATUS nda_download_status)
+        list(GET nda_download_status 0 nda_download_code)
+        if(NOT nda_download_code EQUAL 0)
+            file(REMOVE "${nda_archive}.tmp")
+            message(FATAL_ERROR "Cannot download libboundscheck: ${nda_download_status}. For an offline build, set NDA_SECUREC_INCLUDE_DIR and NDA_SECUREC_LIBRARY to an existing Host safety library.")
+        endif()
+        file(SHA256 "${nda_archive}.tmp" nda_actual_sha256)
+        if(NOT nda_actual_sha256 STREQUAL nda_sha256)
+            file(REMOVE "${nda_archive}.tmp")
+            message(FATAL_ERROR "libboundscheck SHA256 mismatch: ${nda_actual_sha256}")
+        endif()
+        file(RENAME "${nda_archive}.tmp" "${nda_archive}")
+    endif()
+    file(SHA256 "${nda_archive}" nda_actual_sha256)
+    if(NOT nda_actual_sha256 STREQUAL nda_sha256)
+        message(FATAL_ERROR "Cached libboundscheck SHA256 mismatch: ${nda_actual_sha256}")
+    endif()
+    if(NOT EXISTS "${nda_source}/Makefile" OR NOT EXISTS "${nda_source}/include/securec.h")
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E tar xzf "${nda_archive}"
+            WORKING_DIRECTORY "${nda_cache}" RESULT_VARIABLE nda_extract_result)
+        if(NOT nda_extract_result STREQUAL "0")
+            message(FATAL_ERROR "Cannot extract libboundscheck: ${nda_extract_result}")
+        endif()
+    endif()
+    set(${output} "${nda_source}" PARENT_SCOPE)
+endfunction()
+
 # The original framework loads this module through CMAKE_PROJECT_ibv_extend_INCLUDE.
 if(PROJECT_NAME STREQUAL "ibv_extend")
     nda_use_installed_rdma()
@@ -188,30 +228,50 @@ if(PROJECT_NAME STREQUAL "ibv_extend")
 
     set(nda_securec_include_hints "$ENV{ASCEND_HOME_PATH}/include" "$ENV{ASCEND_TOOLKIT_HOME}/include")
     set(nda_securec_library_hints "$ENV{ASCEND_HOME_PATH}/lib64" "$ENV{ASCEND_TOOLKIT_HOME}/lib64")
+    set(nda_securec_configured FALSE)
+    if(NDA_SECUREC_INCLUDE_DIR OR NDA_SECUREC_LIBRARY OR LIBBOUNDSCHECK_BUILD_DIR)
+        set(nda_securec_configured TRUE)
+    endif()
     if(LIBBOUNDSCHECK_BUILD_DIR)
         list(PREPEND nda_securec_include_hints "${LIBBOUNDSCHECK_BUILD_DIR}/include")
         list(PREPEND nda_securec_library_hints "${LIBBOUNDSCHECK_BUILD_DIR}/lib")
     endif()
     find_path(NDA_SECUREC_INCLUDE_DIR securec.h HINTS ${nda_securec_include_hints})
     find_library(NDA_SECUREC_LIBRARY NAMES c_sec boundscheck HINTS ${nda_securec_library_hints})
-    if(NOT EXISTS "${NDA_SECUREC_INCLUDE_DIR}/securec.h"
-       OR NOT EXISTS "${NDA_SECUREC_LIBRARY}" OR IS_DIRECTORY "${NDA_SECUREC_LIBRARY}")
-        message(FATAL_ERROR "Installed securec dependency missing. Set NDA_SECUREC_INCLUDE_DIR and NDA_SECUREC_LIBRARY (full .so path), or LIBBOUNDSCHECK_BUILD_DIR to an existing build.")
+    if(EXISTS "${NDA_SECUREC_INCLUDE_DIR}/securec.h"
+       AND EXISTS "${NDA_SECUREC_LIBRARY}" AND NOT IS_DIRECTORY "${NDA_SECUREC_LIBRARY}")
+        set(LIBBOUNDSCHECK_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/dependencies/securec")
+        file(MAKE_DIRECTORY "${LIBBOUNDSCHECK_BUILD_DIR}/lib")
+        file(CREATE_LINK "${NDA_SECUREC_INCLUDE_DIR}" "${LIBBOUNDSCHECK_BUILD_DIR}/include" SYMBOLIC)
+        file(CREATE_LINK "${NDA_SECUREC_LIBRARY}" "${LIBBOUNDSCHECK_BUILD_DIR}/lib/libc_sec.so" SYMBOLIC)
+        set(nda_securec_runtime_library "${NDA_SECUREC_LIBRARY}")
+    elseif(nda_securec_configured)
+        message(FATAL_ERROR "Configured securec dependency missing. Set NDA_SECUREC_INCLUDE_DIR and NDA_SECUREC_LIBRARY (full .so path) to a valid Host safety library, or clear these CMake cache entries to enable automatic preparation.")
+    else()
+        message(STATUS "No installed securec found; preparing libboundscheck for the framework")
+        # Do not retain a partial automatic discovery as an explicit selection.
+        unset(NDA_SECUREC_INCLUDE_DIR CACHE)
+        unset(NDA_SECUREC_LIBRARY CACHE)
+        unset(NDA_SECUREC_INCLUDE_DIR)
+        unset(NDA_SECUREC_LIBRARY)
+        nda_prepare_securec_source(LIBBOUNDSCHECK_SOURCE_DIR)
+        unset(LIBBOUNDSCHECK_BUILD_DIR CACHE)
+        unset(LIBBOUNDSCHECK_BUILD_DIR)
+        set(nda_securec_runtime_library "${LIBBOUNDSCHECK_SOURCE_DIR}/lib/libc_sec.so")
     endif()
+    set(NDA_SECUREC_RUNTIME_LIBRARY "${nda_securec_runtime_library}" CACHE INTERNAL
+        "Safety library selected or built by the framework" FORCE)
 
     # Adapt installed include/lib64 layouts to the original CMake's include/lib inputs.
     # These normal variables are intentionally not persisted as source-build cache options.
     set(LIBIBVERBS_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/dependencies/rdma")
-    set(LIBBOUNDSCHECK_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/dependencies/securec")
-    file(MAKE_DIRECTORY "${LIBIBVERBS_BUILD_DIR}/lib" "${LIBBOUNDSCHECK_BUILD_DIR}/lib")
+    file(MAKE_DIRECTORY "${LIBIBVERBS_BUILD_DIR}/lib")
     file(CREATE_LINK "${RDMA_INCLUDE}" "${LIBIBVERBS_BUILD_DIR}/include" SYMBOLIC)
     file(CREATE_LINK "${IBVERBS_LIB}" "${LIBIBVERBS_BUILD_DIR}/lib/libibverbs.so" SYMBOLIC)
-    file(CREATE_LINK "${NDA_SECUREC_INCLUDE_DIR}" "${LIBBOUNDSCHECK_BUILD_DIR}/include" SYMBOLIC)
-    file(CREATE_LINK "${NDA_SECUREC_LIBRARY}" "${LIBBOUNDSCHECK_BUILD_DIR}/lib/libc_sec.so" SYMBOLIC)
     include_directories(SYSTEM ${NDA_PRIVATE_INCLUDES})
     link_libraries(Threads::Threads ${CMAKE_DL_LIBS})
     get_filename_component(nda_ibverbs_library_dir "${IBVERBS_LIB}" DIRECTORY)
-    get_filename_component(nda_securec_library_dir "${NDA_SECUREC_LIBRARY}" DIRECTORY)
+    get_filename_component(nda_securec_library_dir "${nda_securec_runtime_library}" DIRECTORY)
     list(APPEND CMAKE_BUILD_RPATH "${nda_ibverbs_library_dir}" "${nda_securec_library_dir}")
 
     # Both projects use CONFIG_H_IN and VERBS_PROVIDER_SUFFIX. Load the RDMA

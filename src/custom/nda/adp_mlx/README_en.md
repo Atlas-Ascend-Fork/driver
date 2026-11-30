@@ -52,16 +52,23 @@ src/custom/nda/
 
 ### Using build.sh
 
+Run one of the following commands from `src/custom/nda/adp_mlx`.
+
+**1. Build with the default settings.**
+
 ```bash
-# Use system-installed libibverbs / libmlx5
 bash build.sh
-
-# Specify rdma-core build directory (containing include/ and lib/ subdirectories)
-bash build.sh -b=/path/to/rdma-core/build
-
-# Specify ibv_extend build directory (links against libibv_extend.so)
-bash build.sh -b=/path/to/rdma-core/build -e=/path/to/ibv_extend/build
 ```
+
+The script reuses `../ibv_extend/output/lib/libibv_extend.so` when available. Otherwise, it builds the extension framework before building the Provider.
+
+**2. Build against an existing extension framework library.**
+
+```bash
+bash build.sh -e=/path/to/ibv_extend/build
+```
+
+The directory passed to `-e` must directly contain `libibv_extend.so`. This option builds only the Provider, without rebuilding or copying the framework library.
 
 ### Build Output
 
