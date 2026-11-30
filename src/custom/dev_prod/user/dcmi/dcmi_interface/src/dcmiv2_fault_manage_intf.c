@@ -8,17 +8,18 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <stdio.h>
 #include <time.h>
 #include <limits.h>
 #include <errno.h>
 #include <ctype.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <fcntl.h>
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_common.h"
 #include "dcmi_init_basic.h"
@@ -29,6 +30,7 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_fault_manage_intf.h"
 
 #if defined DCMI_VERSION_2
@@ -37,7 +39,7 @@ static int dcmi_get_device_errorcode_para_handle(int dev_id, int *card_id, int *
 {
     int err, tmp_card_id, tmp_device_id;
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -68,7 +70,7 @@ int dcmiv2_get_device_error_info(int dev_id, unsigned int error_code, unsigned c
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -88,7 +90,7 @@ int dcmiv2_get_device_error_info(int dev_id, unsigned int error_code, unsigned c
     if (device_type == NPU_TYPE) {
         return dcmi_get_npu_device_errorcode_string(card_id, device_id, error_code, error_info, buf_size);
     } else if (device_type == MCU_TYPE) {
-        return dcmi_mcu_get_device_errorcode_string(card_id, error_code, error_info, buf_size);
+        return dcmi_mcu_get_device_errorcode_string(error_code, error_info, buf_size);
     } else {
         gplog(LOG_ERR, "device_type %d is error.", device_type);
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -109,7 +111,7 @@ int dcmiv2_get_driver_error_code_list(int *error_count, unsigned int *error_code
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -229,7 +231,7 @@ int dcmiv2_get_device_current_fault_event(int dev_id, struct dcmi_event *event_b
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -269,11 +271,12 @@ int dcmiv2_get_fault_event(int dev_id, int timeout, struct dcmi_event_filter fil
     }
 
     if (dcmi_check_run_in_docker() && dcmi_check_run_not_root()) {
-        gplog(LOG_OP, "Operation not permitted. Only root is allowed in Docker.");
+        gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
+                      " or privileged docker can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -308,15 +311,16 @@ int dcmiv2_get_device_pcie_error_cnt(int dev_id, struct dcmi_chip_pcie_err_rate 
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2 ||
+        dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
+        gplog(LOG_ERR, "This device does not support.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
     err = dcmiv2_get_device_type(dev_id, &device_type);
     if (err != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", err);
         return err;
-    }
-
-    if (!dcmi_board_chip_type_is_ascend_950() || dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
-        gplog(LOG_ERR, "This device does not support.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
     if (device_type == NPU_TYPE) {
@@ -336,14 +340,14 @@ int dcmiv2_subscribe_fault_event(int dev_id, struct dcmi_event_filter filter, dc
     int err;
     enum dcmi_unit_type device_type = NPU_TYPE;
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This device does not this api");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    /* 需求设计上该接口支持物理root和普通用户，虚拟机root和普通用户，容器只支持root用户 */
     if (dcmi_check_run_in_docker() && dcmi_check_run_not_root()) {
-        gplog(LOG_OP, "Operation not permitted. Only root is allowed in Docker.");
+        gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
+                      " or privileged docker can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 

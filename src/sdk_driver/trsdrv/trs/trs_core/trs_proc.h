@@ -143,7 +143,6 @@ int trs_proc_recycle_post(struct trs_core_ts_inst *ts_inst, struct trs_proc_ctx 
 void trs_clear_exit_proc_list(struct trs_core_ts_inst *ts_inst);
 void trs_proc_ctx_put(struct trs_proc_ctx *proc_ctx);
 struct trs_proc_ctx *trs_get_share_ctx(struct trs_core_ts_inst *ts_inst, u32 share_pid);
-void trs_put_share_ctx(struct trs_proc_ctx *proc_ctx);
 
 #define TRS_MAP_TYPE_MEM 0        /* normal memory, kernel and user share */
 #define TRS_MAP_TYPE_DEV_MEM 1    /* device prop memory, hardware and user share */
@@ -153,7 +152,6 @@ void trs_put_share_ctx(struct trs_proc_ctx *proc_ctx);
 
 struct trs_mem_map_para {
     int type;
-    bool cc_shared; /* Use decrypted page protection for this mapping in a confidential VM. */
     unsigned long va;
     unsigned long pa;
     unsigned long len;
@@ -167,11 +165,10 @@ struct trs_mem_unmap_para {
     unsigned long len;
 };
 
-static inline void trs_remap_fill_para(struct trs_mem_map_para *para, int type, bool cc_shared, unsigned long va,
-                                       unsigned long pa, unsigned long len)
+static inline void trs_remap_fill_para(struct trs_mem_map_para *para, int type, unsigned long va, unsigned long pa,
+                                       unsigned long len)
 {
     para->type = type;
-    para->cc_shared = cc_shared;
     para->va = va;
     para->pa = pa;
     para->len = len;

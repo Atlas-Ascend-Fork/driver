@@ -90,7 +90,6 @@ static u32 normal_malloc_flag_to_mpl_flag(u32 flag)
     mpl_flag |= ((flag & SVM_NORMAL_MALLOC_FLAG_PG_RDONLY) != 0) ? SVM_MPL_FLAG_PG_RDONLY : 0;
     mpl_flag |= ((flag & SVM_NORMAL_MALLOC_FLAG_DEV_CP_ONLY) != 0) ? SVM_MPL_FLAG_DEV_CP_ONLY : 0;
     mpl_flag |= ((flag & SVM_NORMAL_MALLOC_FLAG_VA_WITHOUT_POPULATE) != 0) ? SVM_MPL_FLAG_NO_REMOTE_OPS : 0;
-    mpl_flag |= ((flag & SVM_NORMAL_MALLOC_FLAG_DEV_PRIVATE) != 0) ? SVM_MPL_FLAG_DEV_PRIVATE : 0;
 
     if ((flag & SVM_NORMAL_MALLOC_FLAG_FIXED_NUMA) != 0) {
         mpl_flag |= SVM_MPL_FLAG_FIXED_NUMA;
@@ -144,9 +143,7 @@ int svm_normal_malloc(u32 devid, u32 flag, u64 align, u64 *va, u64 size)
     if ((flag & SVM_NORMAL_MALLOC_FLAG_VA_ONLY) == 0) {
         ret = normal_mem_populate(devid, flag, tmp_va, size);
         if (ret != DRV_ERROR_NONE) {
-            if ((flag & SVM_NORMAL_MALLOC_FLAG_POPULATE_ONLY) == 0) {
-                normal_va_free(devid, flag, align, tmp_va, size);
-            }
+            normal_va_free(devid, flag, align, tmp_va, size);
             return ret;
         }
     }

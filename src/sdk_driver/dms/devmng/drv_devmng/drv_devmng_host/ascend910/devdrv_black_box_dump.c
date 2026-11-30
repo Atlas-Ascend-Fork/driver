@@ -45,6 +45,7 @@ STATIC struct devdrv_ts_log *g_devdrv_ts_log_array[ASCEND_DEV_MAX_NUM] = {NULL};
 STATIC ka_mutex_t g_devdrv_devlog_mutex;
 STATIC ka_mutex_t g_devdrv_tslog_mutex;
 
+#ifdef CFG_FEATURE_DEVMNG_BBOX
 STATIC struct devdrv_dev_log *devdrv_get_devlog_info(u32 dev_id, u32 log_type)
 {
     if (dev_id >= ASCEND_PDEV_MAX_NUM || log_type >= DEVDRV_LOG_DUMP_TYPE_MAX) {
@@ -55,6 +56,7 @@ STATIC struct devdrv_dev_log *devdrv_get_devlog_info(u32 dev_id, u32 log_type)
 
     return g_devdrv_dev_log_array[log_type][dev_id];
 }
+#endif
 
 STATIC struct devdrv_ts_log *devdrv_get_tslog_info(u32 dev_id)
 {
@@ -160,6 +162,7 @@ int devdrv_manager_receive_tslog_addr(void *msg, u32 *ack_len)
     return 0;
 }
 
+#ifdef CFG_FEATURE_DEVMNG_BBOX
 STATIC int devdrv_manager_devlog_dump_process(struct devdrv_black_box_user *black_box_user)
 {
     int ret = 0;
@@ -291,6 +294,7 @@ FREE_BBOX_EXIT:
     black_box_user = NULL;
     return ret;
 }
+#endif
 
 #if !defined(DEVDRV_MANAGER_HOST_UT_TEST) && defined(CFG_FEATURE_PCIE_BBOX_DUMP)
 #define DEVDRV_DUMP_SINGLE_LEN 0x200000U

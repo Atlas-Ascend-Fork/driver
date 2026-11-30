@@ -1916,7 +1916,6 @@ struct devdrv_comm_ops g_drv_pcie_ops = {
     .get_msg_chan_devid = devdrv_pci_get_msg_chan_devid,
     .get_connect_type = devdrv_pci_get_connect_protocol,
     .get_pfvf_type_by_devid = devdrv_pci_get_pfvf_type_by_devid,
-    .get_pm_devid_by_vm_devid = devdrv_pci_get_pm_devid_by_vm_devid,
     .get_device_info = devdrv_get_pcie_device_info,
     .mdev_vm_boot_mode = devdrv_pci_is_mdev_vm_boot_mode,
     .sriov_support = devdrv_pci_is_sriov_support,
@@ -2042,12 +2041,6 @@ STATIC int devdrv_probe(ka_pci_dev_t *pdev, const ka_pci_device_id_t *data, int 
     drvdrv_dev_startup_record(pci_ctrl->dev_id);
     drvdrv_dev_startup_report(pci_ctrl->dev_id);
     devdrv_set_probe_dev_bitmap(pci_ctrl->dev_id);
-    ret = soc_resmng_dev_set_key_value(pci_ctrl->dev_id, "chip_type", pci_ctrl->chip_type);
-    if (ret != 0) {
-        devdrv_err("Failed to set chip type to soc_res. (dev_id=%u;ret=%d)\n", pci_ctrl->dev_id, ret);
-        goto delete_dev;
-    }
-
     if (pci_ctrl->ops.peh != NULL) {
         pci_ctrl->ops.peh->pdev_sid_init(pci_ctrl);
     } else {

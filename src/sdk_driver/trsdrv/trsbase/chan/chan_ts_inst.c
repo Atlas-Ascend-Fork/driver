@@ -380,7 +380,6 @@ static int trs_chan_ts_inst_create(struct trs_id_inst *inst, int hw_type, int lo
     }
 
     chan_proc_fs_add_ts_inst(ts_inst);
-
     chan_ts_inst[ts_inst_id] = ts_inst;
 
     trs_info("Ts inst create success. (devid=%u; tsid=%u)\n", inst->devid, inst->tsid);

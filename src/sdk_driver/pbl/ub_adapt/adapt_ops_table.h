@@ -63,10 +63,6 @@ struct uba_ubcore_adapt_ops {
                                          ubcore_event_callback_t jfae_handler, struct ubcore_udata *udata);
     struct ubcore_tjetty *(*import_jetty)(struct ubcore_device *dev, struct ubcore_tjetty_cfg *cfg,
                                           struct ubcore_udata *udata);
-    void (*put_device)(struct ubcore_device *dev);
-    int (*get_jfc_opt_by_id)(struct ubcore_device *dev, uint32_t jfc_id, uint64_t opt, void *buf, uint32_t len);
-    int (*get_jetty_opt_by_id)(struct ubcore_device *dev, uint32_t jetty_id, uint64_t opt, void *buf, uint32_t len);
-    struct ubcore_device *(*get_device_by_eid)(union ubcore_eid *eid, enum ubcore_transport_type type);
 };
 
 struct uba_ummu_adapt_ops {

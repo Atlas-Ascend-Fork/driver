@@ -17,7 +17,7 @@
 #include "drv_type.h"
 
 #ifdef CFG_FEATURE_SUPPORT_UB_CONNECTION
-#include "uba/ubcore_adapt.h"
+#include "ubcore_types.h"
 #endif
 
 /* trs_msg.h */
@@ -174,12 +174,12 @@ struct trs_msg_proc_recycle {
 struct trs_msg_jetty_info {
     u32 cq_jfr_id;
     u32 sq_jfr_id;
-    uba_ubcore_seg cq_seg;
-    uba_ubcore_seg sq_seg;
-    uba_ubcore_eid_info eid_info;
-    uba_ubcore_seg notify_seg;
-    uba_ubcore_seg cnt_notify_seg;
-    uba_ubcore_seg sq_reg_seg;
+    struct ubcore_seg cq_seg;
+    struct ubcore_seg sq_seg;
+    struct ubcore_eid_info eid_info;
+    struct ubcore_seg notify_seg;
+    struct ubcore_seg cnt_notify_seg;
+    struct ubcore_seg sq_reg_seg;
     u32 die_id;
     u32 func_id;
     u32 vfid;

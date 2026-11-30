@@ -104,7 +104,7 @@ struct svm_share_handle {
 
 static void vmm_recycle_pa_handle(drv_mem_handle_t *handle);
 static struct svm_vmm_access_node *vmm_get_access_node(void *seg_handle);
-static void vmm_access_non_owner_unmap(struct svm_vmm_access_node *access_node, u32 devid);
+static void vmm_access_non_owner_do_unmap(struct svm_vmm_access_node *access_node, u32 devid);
 
 #define SVM_VMM_OPS_MAX_NUM 3
 struct svm_vmm_ops *vmm_ops[SVM_VMM_OPS_MAX_NUM] = {NULL};
@@ -121,13 +121,6 @@ static bool vmm_map_flag_is_owner_no_access(u64 vmm_map_flag)
     return (vmm_map_flag & VMM_MAP_FLAG_OWNER_NO_ACCESS) != 0;
 }
 
-#define VMM_RESERVE_FLAG_PG_TYPE_MASK 0xFFu
-
-static inline enum drv_mem_pg_type vmm_parse_pg_type_by_reserve_flag(u64 flag)
-{
-    return (enum drv_mem_pg_type)(flag & VMM_RESERVE_FLAG_PG_TYPE_MASK);
-}
-
 #ifdef EMU_ST /* for emu st, do not delete */
 u64 ut_exp_vmm_get_handle_va(drv_mem_handle_t *handle)
 {
@@ -140,7 +133,7 @@ void svm_vmm_set_ops(struct svm_vmm_ops *ops)
     static u32 i = 0;
 
     if (i >= SVM_VMM_OPS_MAX_NUM) {
-        svm_err("Vmm ops is out of range. (ops=%u; valid range=[0, %u))\n", i, (u32)SVM_VMM_OPS_MAX_NUM);
+        svm_err("Vmm ops is out of range.\n");
         return;
     }
 
@@ -197,7 +190,7 @@ static int vmm_check_map_route(drv_mem_handle_t *handle, u32 map_route)
 
     if ((map_route != MEM_MAP_DEFAULT_PATH) && (map_route != MEM_MAP_UB_ONE_PORT_PATH) &&
         (map_route != MEM_MAP_UB_MULTI_PORT_PATH)) {
-        svm_debug("Map route is not supported. (map_route=%u)\n", map_route);
+        svm_debug("Map route not support. (map_route=%u)\n", map_route);
         return DRV_ERROR_NOT_EXIST;
     }
 
@@ -394,7 +387,7 @@ static int vmm_prop_check(const struct drv_mem_prop *prop, bool is_from_create)
 
     if (prop->pg_type == MEM_GIANT_PAGE_TYPE) {
         if (prop->mem_type == MEM_TS_DDR_TYPE) {
-            svm_run_info("Giant page does not support ts_ddr.\n");
+            svm_run_info("Giant page not support ts_ddr.\n");
             return DRV_ERROR_NOT_SUPPORT;
         }
         if (prop->side != MEM_DEV_SIDE) {
@@ -511,7 +504,7 @@ static int vmm_recycle_access_dev_single(void *seg_handle, u64 start, struct svm
 
     (void)pthread_rwlock_wrlock(&access_node->rwlock);
     if (access_node->access_type[devid] != MEM_ACCESS_TYPE_NONE) {
-        vmm_access_non_owner_unmap(access_node, devid);
+        vmm_access_non_owner_do_unmap(access_node, devid);
     }
     (void)pthread_rwlock_unlock(&access_node->rwlock);
 
@@ -751,7 +744,6 @@ static int vmm_malloc_va(u64 align, void **va, u64 size, u64 flag)
     svm_flag |= SVM_FLAG_ATTR_VA_ONLY;
     svm_flag |= SVM_FLAG_MUST_WITH_PRIV;
     svm_flag |= SVM_FLAG_BY_PASS_CACHE;
-    svm_flag |= svm_dbi_is_cc_vm() ? SVM_FLAG_DEV_PRIVATE : 0;
     svm_flag_set_module_id(&svm_flag, SVM_FLAG_INVALID_MODULE_ID);
 
     start = (u64)(uintptr_t)(*va);
@@ -764,11 +756,6 @@ static int vmm_malloc_va(u64 align, void **va, u64 size, u64 flag)
 
     if ((flag & MEM_RSV_TYPE_DEVICE_SHARE) != 0) {
         svm_flag |= SVM_FLAG_ATTR_VA_WITHOUT_MASTER;
-    }
-
-    /* host uva: route to pcie th allocator in pcie scene via master uva flag */
-    if ((flag & MEM_RSV_TYPE_HOST_UVA) != 0) {
-        svm_flag |= SVM_FLAG_ATTR_MASTER_UVA;
     }
 
     svm_malloc_location_pack(SVM_INVALID_DEVID, SVM_MALLOC_NUMA_NO_NODE, &location);
@@ -803,7 +790,7 @@ static int vmm_free_va(void *va)
     }
 
     if (!svm_flag_cap_is_support_vmm_va_free(prop.flag)) {
-        svm_err("Addr cap does not support vmm va free. (va=0x%llx)\n", start);
+        svm_err("Addr cap is not support vmm va free. (va=0x%llx)\n", start);
         return DRV_ERROR_INVALID_VALUE;
     }
 
@@ -811,10 +798,10 @@ static int vmm_free_va(void *va)
     return (ret == DRV_ERROR_CLIENT_BUSY) ? DRV_ERROR_BUSY : ret;
 }
 
-static int vmm_address_reserve_para_check(void **ptr, size_t size, size_t alignment, void *addr, uint64_t flag)
+static int vmm_address_reserve_para_check(void **ptr, size_t size, size_t alignment, void *addr,
+                                          enum drv_mem_pg_type pg_type)
 {
     u64 specify_va = (u64)(uintptr_t)addr;
-    enum drv_mem_pg_type pg_type = vmm_parse_pg_type_by_reserve_flag(flag);
 
     if (ptr == NULL) {
         svm_err("Ptr is null.\n");
@@ -853,18 +840,6 @@ static int vmm_address_reserve_para_check(void **ptr, size_t size, size_t alignm
         return DRV_ERROR_INVALID_VALUE;
     }
 
-    /* host_uva needs with master, device_share sets without master, host_uva map host handle only */
-    if ((flag & MEM_RSV_TYPE_HOST_UVA) != 0) {
-        if (specify_va != 0) {
-            svm_run_info("Host uva not support specified address. (addr=0x%llx)\n", specify_va);
-            return DRV_ERROR_NOT_SUPPORT;
-        }
-        if ((flag & (MEM_RSV_TYPE_REMOTE_MAP | MEM_RSV_TYPE_DEVICE_SHARE)) != 0) {
-            svm_run_info("Host uva conflict with remote_map or device_share. (flag=0x%llx)\n", flag);
-            return DRV_ERROR_NOT_SUPPORT;
-        }
-    }
-
     return 0;
 }
 
@@ -886,8 +861,8 @@ drvError_t halMemAddressReserve(void **ptr, size_t size, size_t alignment, void 
 
     DRV_CURRENT_API_SCOPE();
 
-    pg_type = vmm_parse_pg_type_by_reserve_flag(flag);
-    ret = vmm_address_reserve_para_check(ptr, size, alignment, addr, flag);
+    pg_type = (enum drv_mem_pg_type)(flag & 0xFF); /* 0xFF, pgtype mask */
+    ret = vmm_address_reserve_para_check(ptr, size, alignment, addr, pg_type);
     if (ret != 0) {
         return (drvError_t)ret;
     }
@@ -1021,8 +996,8 @@ static int vmm_malloc_pa(drv_mem_handle_t **handle, u64 size, const struct drv_m
 
     ret = svm_module_mem_malloc(devid, numa_id, svm_flag, &start, size, module_id);
     if (ret != 0) {
-        svm_no_err_if((ret == DRV_ERROR_OUT_OF_MEMORY), "Module mem malloc failed. (ret=%d; size=%llu; devid=%u)\n",
-                      ret, size, devid);
+        svm_no_err_if((ret == DRV_ERROR_OUT_OF_MEMORY),
+                      "Module mem malloc not success. (ret=%d; size=%llu; devid=%u)\n", ret, size, devid);
         return ret;
     }
 
@@ -1049,7 +1024,7 @@ static int vmm_free_pa(drv_mem_handle_t *handle)
     }
 
     if (!svm_flag_cap_is_support_vmm_pa_free(prop.flag)) {
-        svm_err("Addr cap does not support vmm pa free. (start=0x%llx)\n", start);
+        svm_err("Addr cap is not support vmm pa free. (start=0x%llx)\n", start);
         return DRV_ERROR_INVALID_VALUE;
     }
 
@@ -1659,18 +1634,6 @@ static u64 vmm_get_single_app_map_owner_no_access_svm_flag_cap(void)
     return svm_flag;
 }
 
-static inline u64 vmm_inherit_reserve_va_attr_flag(u64 va)
-{
-    struct svm_prop prop;
-    u64 attr_flag = 0;
-
-    if (svm_get_prop(va, &prop) == 0) {
-        attr_flag |= (prop.flag & SVM_FLAG_ATTR_MASTER_UVA);
-    }
-
-    return attr_flag;
-}
-
 static u64 vmm_get_single_app_mmap_svm_flag(u64 va, u64 size, u64 src_svm_flag, u64 vmm_map_flag)
 {
     u64 svm_flag = 0;
@@ -1686,7 +1649,6 @@ static u64 vmm_get_single_app_mmap_svm_flag(u64 va, u64 size, u64 src_svm_flag, 
     svm_flag |= src_svm_flag & SVM_FLAG_ATTR_PA_HPAGE;
     svm_flag |= src_svm_flag & SVM_FLAG_ATTR_PA_CONTIGUOUS;
     svm_flag |= src_svm_flag & SVM_FLAG_ATTR_PA_P2P;
-    svm_flag |= vmm_inherit_reserve_va_attr_flag(va);
     svm_flag_set_module_id(&svm_flag, svm_flag_get_module_id(src_svm_flag));
 
     return svm_flag;
@@ -1735,7 +1697,6 @@ static u64 vmm_get_cross_app_mmap_svm_flag(u64 va, u64 size, u32 module_id, enum
     svm_flag |= (src_pg_type == MEM_GIANT_PAGE_TYPE) ?
                     SVM_FLAG_ATTR_PA_GPAGE :
                     ((src_pg_type == MEM_HUGE_PAGE_TYPE) ? SVM_FLAG_ATTR_PA_HPAGE : 0);
-    svm_flag |= vmm_inherit_reserve_va_attr_flag(va);
     svm_flag_set_module_id(&svm_flag, module_id);
 
     return svm_flag;
@@ -1771,7 +1732,7 @@ static int vmm_prepare_single_app_map_info(u64 va, u64 size, drv_mem_handle_t *h
     }
 
     if ((size + offset) > src_prop.size) {
-        svm_err("Map size overflows. (size=0x%llx; pa_size=0x%llx; offset=0x%llx)\n", size, src_prop.size, offset);
+        svm_err("Map size is overflow. (size=0x%llx; pa_size=0x%llx; offset=0x%llx)\n", size, src_prop.size, offset);
         return DRV_ERROR_INVALID_VALUE;
     }
 
@@ -1797,7 +1758,7 @@ static int vmm_prepare_cross_app_map_info(u64 va, u64 size, drv_mem_handle_t *ha
     u64 svm_flag;
 
     if (offset >= src_info.size) {
-        svm_err("Map offset size overflows. (offset=0x%llx; pa_size=0x%llx)\n", offset, src_info.size);
+        svm_err("Map offset size is overflow. (offset=0x%llx; pa_size=0x%llx)\n", offset, src_info.size);
         return DRV_ERROR_INVALID_VALUE;
     }
 
@@ -1842,7 +1803,7 @@ static int vmm_mmap(void *va, u64 size, drv_mem_handle_t *handle, u64 offset, u6
     }
 
     if (!svm_flag_cap_is_support_vmm_map(prop.flag)) {
-        svm_err("Addr cap does not support vmm map. (start=0x%llx)\n", start);
+        svm_err("Addr cap is not support vmm map. (start=0x%llx)\n", start);
         return DRV_ERROR_PARA_ERROR;
     }
 
@@ -1850,12 +1811,6 @@ static int vmm_mmap(void *va, u64 size, drv_mem_handle_t *handle, u64 offset, u6
     if (ret != 0) {
         svm_err("Prepare map info failed. (ret=%d)\n", ret);
         return ret;
-    }
-
-    /* host uva only map host physical address */
-    if (svm_flag_attr_is_master_uva(prop.flag) && (s_info.va_info.udevid != svm_get_host_devid())) {
-        svm_run_info("Host uva only support host physical. (udevid=%u)\n", s_info.va_info.udevid);
-        return DRV_ERROR_NOT_SUPPORT;
     }
 
     va_handle = svm_handle_get(start);
@@ -1887,7 +1842,7 @@ static int vmm_munmap(void *va)
 
     if (!svm_flag_cap_is_support_vmm_unmap(prop.flag) && !svm_flag_cap_is_support_vmm_ipc_unmap(prop.flag)) {
         /* The log cannot be modified, because in the failure mode library. */
-        svm_err("Addr can not be unmapped. (va=0x%llx)\n", start);
+        svm_err("Addr can not unmap. (va=0x%llx)\n", start);
         return DRV_ERROR_PARA_ERROR;
     }
 
@@ -2132,7 +2087,7 @@ static int vmm_export(drv_mem_handle_t *handle, drv_mem_handle_type handle_type,
     }
 
     if (!svm_flag_cap_is_support_vmm_export(prop.flag)) {
-        svm_err("Addr cap does not support vmm export. (start=0x%llx)\n", start);
+        svm_err("Addr cap is not support vmm export. (start=0x%llx)\n", start);
         return DRV_ERROR_PARA_ERROR;
     }
 
@@ -2593,6 +2548,7 @@ static int vmm_access_location_check(struct drv_mem_location *location)
 
 static int vmm_access_desc_check(struct drv_mem_access_desc *desc, size_t count)
 {
+    u32 access_dev_flag[SVM_MAX_DEV_NUM] = {0};
     size_t i;
 
     if ((desc == NULL) || (count <= 0) || (count > SVM_MAX_DEV_NUM)) {
@@ -2601,9 +2557,10 @@ static int vmm_access_desc_check(struct drv_mem_access_desc *desc, size_t count)
     }
 
     for (i = 0; i < count; i++) {
+        u32 devid;
         int ret;
 
-        if (desc[i].type == MEM_ACCESS_TYPE_READ) {
+        if ((desc[i].type == MEM_ACCESS_TYPE_NONE) || (desc[i].type == MEM_ACCESS_TYPE_READ)) {
             svm_run_info("Not support type. (index=%u; type=%u)\n", i, desc[i].type);
             return DRV_ERROR_NOT_SUPPORT;
         }
@@ -2620,36 +2577,18 @@ static int vmm_access_desc_check(struct drv_mem_access_desc *desc, size_t count)
             return ret;
         }
 
+        devid = vmm_access_location_to_devid(&desc[i].location);
+        if (access_dev_flag[devid] == 1) {
+            svm_err("Same location. (side=%u; id=%u)\n", desc[i].location.side, desc[i].location.id);
+            return DRV_ERROR_INVALID_VALUE;
+        }
+
+        access_dev_flag[devid] = 1;
         svm_debug("SetAccess. (i=%llu; count=%llu; type=%u; id=%u; side=%u)\n", i, count, desc[i].type,
                   desc[i].location.id, desc[i].location.side);
     }
 
     return DRV_ERROR_NONE;
-}
-
-static int vmm_access_ptr_check(void *ptr)
-{
-    struct svm_prop prop;
-    int ret;
-
-    if (ptr == NULL) {
-        svm_err("Null ptr.\n");
-        return DRV_ERROR_INVALID_VALUE;
-    }
-
-    ret = svm_get_prop((u64)(uintptr_t)ptr, &prop);
-    if (ret != 0) {
-        svm_err("Get prop failed. (ptr=0x%llx)\n", (u64)(uintptr_t)ptr);
-        return ret;
-    }
-
-    /* host uva not support set access to share with other devices */
-    if (svm_flag_attr_is_master_uva(prop.flag)) {
-        svm_run_info("Host uva not support set access. (ptr=0x%llx)\n", (u64)(uintptr_t)ptr);
-        return DRV_ERROR_NOT_SUPPORT;
-    }
-
-    return 0;
 }
 
 static struct svm_vmm_access_node *vmm_get_access_node(void *seg_handle)
@@ -2728,7 +2667,7 @@ static int vmm_access_non_owner_do_mmap(struct svm_vmm_access_node *access_node,
     return 0;
 }
 
-static int vmm_access_non_owner_do_unmap(struct svm_vmm_access_node *access_node, u32 devid)
+static void _vmm_access_non_owner_do_unmap(struct svm_vmm_access_node *access_node, u32 devid)
 {
     drv_mem_handle_t *handle = access_node->handle;
     int ret;
@@ -2742,11 +2681,9 @@ static int vmm_access_non_owner_do_unmap(struct svm_vmm_access_node *access_node
         svm_dst_va_pack(devid, PROCESS_CP1, access_node->va, access_node->size, &dst_info);
         ret = svm_smm_client_unmap(&dst_info, &access_node->src_info, smm_flag);
     }
-    if (ret != 0) {
-        svm_warn("Unmap failed. (devid=%u; va=%llx; size=%llx)\n", devid, access_node->va, access_node->size);
+    if (ret != 0) { /* not need rollback */
+        svm_warn("Munmap failed. (devid=%u; va=%llx; size=%llx)\n", devid, access_node->va, access_node->size);
     }
-
-    return ret;
 }
 
 static u64 vmm_access_get_owner_mapped_svm_flag(struct svm_vmm_access_node *access_node, u64 svm_flag)
@@ -2756,17 +2693,6 @@ static u64 vmm_access_get_owner_mapped_svm_flag(struct svm_vmm_access_node *acce
                                                access_node->handle->src_pg_type, 0);
     } else {
         return vmm_get_single_app_mmap_svm_flag(access_node->va, access_node->size, svm_flag, 0);
-    }
-}
-
-static u64 vmm_access_get_owner_no_access_svm_flag(struct svm_vmm_access_node *access_node, u64 svm_flag)
-{
-    if (access_node->handle->type == SVM_VMM_HANDLE_IMPORT_TYPE) {
-        return vmm_get_cross_app_mmap_svm_flag(access_node->va, access_node->size, svm_flag_get_module_id(svm_flag),
-                                               access_node->handle->src_pg_type, VMM_MAP_FLAG_OWNER_NO_ACCESS);
-    } else {
-        return vmm_get_single_app_mmap_svm_flag(access_node->va, access_node->size, svm_flag,
-                                                VMM_MAP_FLAG_OWNER_NO_ACCESS);
     }
 }
 
@@ -2788,21 +2714,6 @@ static int vmm_access_owner_do_mmap(struct svm_vmm_access_node *access_node, u32
     return 0;
 }
 
-static int vmm_access_owner_do_unmap(struct svm_vmm_access_node *access_node, u32 devid)
-{
-    u64 svm_flag = svm_svmm_get_seg_svm_flag(access_node->seg_handle);
-    int ret;
-
-    ret = vmm_do_unmap(devid, access_node->va, svm_flag, &access_node->src_info);
-    if (ret != 0) {
-        return ret;
-    }
-
-    svm_flag = vmm_access_get_owner_no_access_svm_flag(access_node, svm_flag);
-    svm_svmm_mod_seg_svm_flag(access_node->seg_handle, svm_flag);
-    return 0;
-}
-
 static int vmm_access_single_do_mmap(struct svm_vmm_access_node *access_node, u32 devid, drv_mem_access_type type)
 {
     int ret;
@@ -2820,25 +2731,9 @@ static int vmm_access_single_do_mmap(struct svm_vmm_access_node *access_node, u3
     return ret;
 }
 
-static int vmm_access_single_do_unmap(struct svm_vmm_access_node *access_node, u32 devid)
+static void vmm_access_non_owner_do_unmap(struct svm_vmm_access_node *access_node, u32 devid)
 {
-    int ret;
-
-    if (devid == access_node->owner_devid) {
-        ret = vmm_access_owner_do_unmap(access_node, devid);
-    } else {
-        ret = vmm_access_non_owner_do_unmap(access_node, devid);
-    }
-    if (ret == 0) {
-        access_node->access_type[devid] = MEM_ACCESS_TYPE_NONE;
-    }
-
-    return ret;
-}
-
-static void vmm_access_non_owner_unmap(struct svm_vmm_access_node *access_node, u32 devid)
-{
-    (void)vmm_access_non_owner_do_unmap(access_node, devid);
+    _vmm_access_non_owner_do_unmap(access_node, devid);
     access_node->access_type[devid] = MEM_ACCESS_TYPE_NONE;
 }
 
@@ -2853,7 +2748,7 @@ static int vmm_access_node_release(void *priv, bool force)
             continue;
         }
 
-        vmm_access_non_owner_unmap(access_node, i);
+        vmm_access_non_owner_do_unmap(access_node, i);
     }
 
     vmm_access_node_destroy(access_node);
@@ -2882,14 +2777,8 @@ static u32 vmm_access_node_show(void *priv, char *buf, u32 buf_len)
             }
         }
     } else {
-        int len;
-
-        if (buf_len == 0) {
-            return 0;
-        }
-
-        len = snprintf_s(buf, buf_len, buf_len - 1, "owner_devid 0x%llx va 0x%llx size 0x%llx\n",
-                         access_node->owner_devid, access_node->va, access_node->size);
+        int len = snprintf_s(buf, buf_len, buf_len - 1, "owner_devid 0x%llx va 0x%llx size 0x%llx\n",
+                             access_node->owner_devid, access_node->va, access_node->size);
         if (len < 0) {
             return 0;
         }
@@ -2897,9 +2786,6 @@ static u32 vmm_access_node_show(void *priv, char *buf, u32 buf_len)
 
         for (i = 0; i < SVM_MAX_DEV_NUM; i++) {
             if (access_node->access_type[i] != MEM_ACCESS_TYPE_NONE) {
-                if (data_len >= buf_len) {
-                    break;
-                }
                 len = snprintf_s(buf + data_len, buf_len - data_len, buf_len - data_len - 1,
                                  "    devid %u access type %u\n", i, access_node->access_type[i]);
                 if (len < 0) {
@@ -3041,8 +2927,8 @@ static int vmm_set_access_check(struct svm_vmm_access_node *access_node, u64 va,
         u32 dst_devid = vmm_access_location_to_devid(&desc[i].location);
         int ret;
 
-        if ((dst_devid == access_node->owner_devid) || (desc[i].type == MEM_ACCESS_TYPE_NONE)) {
-            /* Owner access and unset do not require a new source-to-destination route. */
+        if (dst_devid == access_node->owner_devid) {
+            /* modify read write prop, support latter */
             continue;
         }
 
@@ -3050,13 +2936,21 @@ static int vmm_set_access_check(struct svm_vmm_access_node *access_node, u64 va,
         if (ret != DRV_ERROR_NONE) {
             return ret;
         }
+
+        if (access_node->access_type[dst_devid] != MEM_ACCESS_TYPE_NONE) {
+            if (access_node->access_type[dst_devid] != desc[i].type) {
+                svm_err("Repeat set with diff type. (ptr=0x%llx; size=0x%llx; dst_devid=%u; desc.type=%u; type=%u\n",
+                        va, size, dst_devid, desc[i].type, access_node->access_type[dst_devid]);
+                return DRV_ERROR_BUSY;
+            }
+        }
     }
 
     return 0;
 }
 
-static int _vmm_set_access(struct svm_vmm_access_node *access_node, u64 va, u64 size, struct drv_mem_access_desc *desc,
-                           u32 count)
+static int vmm_set_access_do_mmap(struct svm_vmm_access_node *access_node, u64 va, u64 size,
+                                  struct drv_mem_access_desc *desc, u32 count)
 {
     u32 i;
 
@@ -3064,24 +2958,13 @@ static int _vmm_set_access(struct svm_vmm_access_node *access_node, u64 va, u64 
         u32 dst_devid = vmm_access_location_to_devid(&desc[i].location);
         int ret;
 
-        if (access_node->access_type[dst_devid] == desc[i].type) {
+        if (access_node->access_type[dst_devid] != MEM_ACCESS_TYPE_NONE) {
             continue;
         }
 
-        if ((access_node->access_type[dst_devid] != MEM_ACCESS_TYPE_NONE) && (desc[i].type != MEM_ACCESS_TYPE_NONE)) {
-            svm_warn("Repeat set with different type. (devid=%u; current_type=%u; new_type=%u)\n", dst_devid,
-                     access_node->access_type[dst_devid], desc[i].type);
-            return DRV_ERROR_BUSY;
-        }
-
-        if (desc[i].type == MEM_ACCESS_TYPE_NONE) {
-            ret = vmm_access_single_do_unmap(access_node, dst_devid);
-        } else {
-            ret = vmm_access_single_do_mmap(access_node, dst_devid, desc[i].type);
-        }
+        ret = vmm_access_single_do_mmap(access_node, dst_devid, desc[i].type);
         if (ret != 0) { /* not need rollback */
-            svm_err("Set access failed. (ret=%d; devid=%u; va=%llx; size=%llx; type=%u)\n", ret, dst_devid, va, size,
-                    desc[i].type);
+            svm_err("Smm map failed. (devid=%u; va=%llx; size=%llx)\n", dst_devid, va, size);
             return ret;
         }
     }
@@ -3089,6 +2972,8 @@ static int _vmm_set_access(struct svm_vmm_access_node *access_node, u64 va, u64 
     return 0;
 }
 
+/* cancel access can only be called by vmm unmap, then we will unmap all access device
+   call trace: halMemUnmap->svm_svmm_del_seg->vmm_access_node_release->svm_smm_client_unmap */
 static int vmm_set_access(struct svm_vmm_access_node *access_node, void *priv)
 {
     struct svm_vmm_set_access_para *para = priv;
@@ -3102,7 +2987,7 @@ static int vmm_set_access(struct svm_vmm_access_node *access_node, void *priv)
 
     ret = vmm_set_access_check(access_node, va, size, desc, count);
     if (ret == 0) {
-        ret = _vmm_set_access(access_node, va, size, desc, count);
+        ret = vmm_set_access_do_mmap(access_node, va, size, desc, count);
     }
 
     pthread_rwlock_unlock(&access_node->rwlock);
@@ -3132,9 +3017,9 @@ drvError_t halMemSetAccess(void *ptr, size_t size, struct drv_mem_access_desc *d
 
     DRV_CURRENT_API_SCOPE();
 
-    ret = vmm_access_ptr_check(ptr);
-    if (ret != DRV_ERROR_NONE) {
-        return ret;
+    if (ptr == NULL) {
+        svm_err("Null ptr.\n");
+        return DRV_ERROR_INVALID_VALUE;
     }
 
     ret = vmm_access_desc_check(desc, count);

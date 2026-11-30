@@ -273,7 +273,7 @@ void devmm_pagefault_info_clear_by_devid(struct devmm_svm_process *svm_proc, u32
 int devmm_ioctl_pagefault_info_query(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg)
 {
     struct devmm_pagefault_info_ioctl_para *para = &arg->data.pagefault_info_para;
-    u32 devid = arg->head.devid;
+    u32 devid = para->devid;
     struct devmm_svm_proc_master *master_data = NULL;
     struct devmm_pagefault_info_slot *slot = NULL;
 
@@ -298,7 +298,8 @@ int devmm_ioctl_pagefault_info_query(struct devmm_svm_process *svm_proc, struct 
 
 int devmm_ioctl_pagefault_info_clear(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg)
 {
-    u32 devid = arg->head.devid;
+    struct devmm_pagefault_info_ioctl_para *para = &arg->data.pagefault_info_para;
+    u32 devid = para->devid;
     struct devmm_svm_proc_master *master_data = NULL;
     struct devmm_pagefault_info_slot *slot = NULL;
 

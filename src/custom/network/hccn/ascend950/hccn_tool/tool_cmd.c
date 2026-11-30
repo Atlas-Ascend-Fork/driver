@@ -13,17 +13,12 @@
 #include "tool_tcpip_ops.h"
 #include "tool_tls.h"
 #include "tool_ubase_ops.h"
-#include "tool_cfg_ops.h"
 #include "tool_product.h"
 #include "tool_cmd.h"
 
 STATIC tool_get_cmds_func g_main_cmds_func[] = {
-    tool_get_shell_cmds,
-    tool_get_tcpip_cmds,
-    tool_get_tls_cmds,
-    tool_get_ubase_cmds,
-    tool_get_cfg_cmds,
-    tool_get_product_cmds,
+    tool_get_shell_cmds, tool_get_tcpip_cmds, tool_get_tls_cmds,
+    tool_get_ubase_cmds, tool_get_cfg_cmds,   tool_get_product_cmds,
 };
 
 void tool_get_main_cmds_funcs(tool_get_cmds_func **cmds_func, unsigned int *count)

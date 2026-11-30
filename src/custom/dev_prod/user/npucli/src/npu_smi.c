@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdbool.h>
 
 #include "dcmi_interface_api.h"
 #include "npu_init.h"
@@ -23,18 +24,18 @@
 #include "npu_smi.h"
 
 struct npu_cmd npu_cmd_list[] = {
-    { npu_help_main,     "-h",      "This command's help information" },
-    { npu_help_main,     "--help",  "This command's help information" },
-    { npu_version_main,  "-v",      "Show npu-smi version information" },
-    { npu_info_main,     "info",    "Show hardware details" },
-    { npu_set_main,      "set",     "Modify device configuration properties" },
-    { npu_clear_main,    "clear",   "Clear device information" },
+    {npu_help_main, "-h", "This command's help information"},
+    {npu_help_main, "--help", "This command's help information"},
+    {npu_version_main, "-v", "Show npu-smi version information"},
+    {npu_info_main, "info", "Show hardware details"},
+    {npu_set_main, "set", "Modify device configuration properties"},
+    {npu_clear_main, "clear", "Clear device information"},
 #ifdef NPU_SMI_V2
-    { npu_upgrade_main,  "upgrade", "Upgrade firmware" },
+    {npu_upgrade_main, "upgrade", "Upgrade firmware"},
 #else
-    { npu_upgrade_main,  "upgrade", "Upgrade MCU firmware" },
+    {npu_upgrade_main, "upgrade", "Upgrade MCU firmware"},
 #endif
-    { NULL },
+    {NULL},
 };
 
 int npu_help_main(struct npu_smi_operate_info *operate_info, int argc, char **argv)
@@ -119,7 +120,7 @@ static const struct npu_cmd *find_command(const char *input_cmd, const struct np
             continue;
         }
         // 直接比较整个字符串（无需计算长度）
-        if (strcmp(input_cmd, cmd->name) == 0) {  // 使用 strcmp 替代 strncmp
+        if (strcmp(input_cmd, cmd->name) == 0) { // 使用 strcmp 替代 strncmp
             return cmd;
         }
     }
@@ -176,7 +177,7 @@ static int execute_command(const struct npu_cmd *cmd, struct npu_smi_operate_inf
 
 int npu_main(int argc, char **argv)
 {
-    struct npu_smi_operate_info npu_operate_info = { 0 };
+    struct npu_smi_operate_info npu_operate_info = {0};
     const struct npu_cmd *found_cmd = NULL;
     int ret;
     if (!validate_arguments(argc)) {
@@ -200,9 +201,11 @@ int npu_main(int argc, char **argv)
     return execute_command(found_cmd, &npu_operate_info, argc, argv);
 }
 
+#ifndef BUILD_DT
 int main(int argc, char **argv)
 {
     int rc;
     rc = npu_main(argc, argv);
     exit(rc);
 }
+#endif

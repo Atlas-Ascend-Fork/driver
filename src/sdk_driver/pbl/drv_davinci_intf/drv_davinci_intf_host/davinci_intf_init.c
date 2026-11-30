@@ -149,9 +149,6 @@ STATIC void drv_davinci_unset_file_ops(struct davinci_intf_private_stru *file_pr
 {
     file_private->fops.open = NULL;
     file_private->fops.release = NULL;
-#if IS_ENABLED(CONFIG_KILL_MGR_V2)
-    file_private->fops.early_release = NULL;
-#endif
     file_private->fops.unlocked_ioctl = NULL;
     file_private->fops.mmap = NULL;
 }
@@ -310,7 +307,7 @@ STATIC long drv_ascend_wait_work_finish(struct davinci_intf_private_stru *file_p
         if ((wait_count % DAVINIC_CONFIRM_WARN_MASK) == 0) {
             log_intf_warn("Waiting ioctl finish. (module_name=\"%s\"; work_count=%d)\n", file_private->module_name,
                           ka_base_atomic_read(&file_private->work_count));
-        };
+        }
         ka_system_msleep(DAVINIC_CONFIRM_EACH_TIME);
     }
     if (wait_count >= DAVINIC_CONFIRM_MAX_TIME) {
@@ -1109,64 +1106,6 @@ out_err:
     return ret;
 }
 
-#if IS_ENABLED(CONFIG_KILL_MGR_V2)
-STATIC int drv_ascend_intf_early_release(ka_inode_t *inode, ka_file_t *file)
-{
-    struct davinci_intf_private_stru *file_private_data = NULL;
-    struct davinci_intf_process_stru *proc = NULL;
-    struct davinci_intf_file_stru *file_pos = NULL;
-    struct davinci_intf_file_stru *file_next = NULL;
-    struct davinci_intf_private_stru *fp = NULL;
-    struct davinci_intf_stru *cb = &g_davinci_intf_cb;
-    ASSERT_RET((inode != NULL), (-EFAULT));
-    ASSERT_RET((file != NULL), (-EFAULT));
-    log_intf_err("Early release enter.\n");
-
-    ka_task_down_write(&cb->cb_sem);
-    drv_davinci_intf_check_process();
-
-    file_private_data = file->private_data;
-    if ((file_private_data == NULL) || (file_private_data->device_cb == NULL)) {
-        ka_task_up_write(&cb->cb_sem);
-        log_intf_err("Early release exit. (file_private_data invalid)\n");
-        return -EBADFD;
-    }
-
-    proc = get_process_entry(cb, file_private_data->owner_pid, file_private_data->start_time);
-    if (proc == NULL) {
-        ka_task_up_write(&cb->cb_sem);
-        log_intf_err("Early release exit. (proc not found; owner_pid=%d)\n", file_private_data->owner_pid);
-        return 0;
-    }
-
-    ka_task_mutex_lock(&proc->res_lock);
-    ka_list_for_each_entry_safe(file_pos, file_next, &proc->file_list, list)
-    {
-        if (ka_base_strcmp(file_pos->module_name, DAVINCI_INTF_MODULE_TSDRV) != 0) {
-            continue;
-        }
-        if (file_pos->file_op == NULL) {
-            continue;
-        }
-        fp = file_pos->file_op->private_data;
-        if ((fp == NULL) || (fp->release_status == TRUE)) {
-            continue;
-        }
-        if (fp->fops.early_release == NULL) {
-            continue;
-        }
-        log_intf_info("Early release call sub-module. (module_name=\"%s\"; owner_pid=%d)\n", fp->module_name,
-                      file_pos->owner_pid);
-        (void)fp->fops.early_release(0, &fp->priv_filep);
-    }
-    ka_task_mutex_unlock(&proc->res_lock);
-
-    ka_task_up_write(&cb->cb_sem);
-    log_intf_info("Early release exit. (owner_pid=%d)\n", file_private_data->owner_pid);
-    return 0;
-}
-#endif
-
 STATIC int drv_ascend_intf_release(ka_inode_t *inode, ka_file_t *file)
 {
     struct davinci_intf_private_stru *file_private_data = NULL;
@@ -1535,7 +1474,7 @@ STATIC unsigned int drv_ascend_intf_poll(ka_file_t *filep, ka_poll_table_struct_
         log_intf_warn("Module is not opened.\n");
         return KA_POLLERR;
     }
-    ret = file_private->fops.poll(filep, wait);
+    ret = file_private->fops.poll(&file_private->priv_filep, wait);
     drv_davinci_dec_work_count(file_private);
     return ret;
 }
@@ -1545,9 +1484,6 @@ static const ka_file_operations_t g_davinci_intf_fops = {
     ka_fs_init_f_owner(KA_THIS_MODULE)
     ka_fs_init_f_open(drv_ascend_intf_open)
     ka_fs_init_f_release(drv_ascend_intf_release)
-#if IS_ENABLED(CONFIG_KILL_MGR_V2)
-    ka_fs_init_f_early_release(drv_ascend_intf_early_release)
-#endif
     ka_fs_init_f_unlocked_ioctl(drv_ascend_intf_ioctl)
     ka_fs_init_f_mmap(drv_ascend_intf_mmap)
     ka_fs_init_f_get_unmapped_area(drv_ascend_intf_get_unmapped_area)

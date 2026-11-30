@@ -28,7 +28,6 @@
 static int ubmem_query_host_mem_id(u32 udevid, u32 *mem_id)
 {
     static u32 local_mem_id, flag = 0;
-    u32 udevid_ex = 0;
     u64 value;
     int ret;
 
@@ -37,9 +36,7 @@ static int ubmem_query_host_mem_id(u32 udevid, u32 *mem_id)
         return 0;
     }
 
-    (void)uda_get_cur_ns_udevids(&udevid_ex, 1);
-    udevid_ex = (udevid == uda_get_host_id()) ? udevid_ex : udevid; /* Not host_id real dev, change to first udevid. */
-    ret = soc_resmng_dev_get_key_value(udevid_ex, "UB_MEM_ID", &value);
+    ret = soc_resmng_dev_get_key_value(udevid, "UB_MEM_ID", &value);
     if (ret != 0) {
         svm_err("Get mem_id failed. (udevid=%u)\n", udevid);
         return ret;

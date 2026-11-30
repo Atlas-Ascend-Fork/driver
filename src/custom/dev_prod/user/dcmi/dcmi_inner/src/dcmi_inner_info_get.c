@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include <time.h>
 #include <fcntl.h>
 #include <math.h>
@@ -20,6 +21,7 @@
 #endif
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 
 #ifndef _WIN32
 #include "ascend_hal.h"
@@ -34,98 +36,101 @@
 #include "dcmi_i2c_operate.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_inner_cfg_manage.h"
+#include "dcmi_support_feature_map.h"
+#include "dcmi_attribute_set.h"
+#include "dcmi_symbol_control.h"
 #include "dcmi_inner_info_get.h"
 
 static struct dcmi_computing_template g_310p_24G_template[DCMI_310P_TEMPLATE_NUM] = {
     // name            spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir01",          "1/8",    1,    0xC00,           1,       1,     0,      1,      2,       1,       0},
-    {"vir02",          "1/4",    2,    0x1800,          2,       3,     1,      3,      4,       2,       0},
-    {"vir02_1c",       "1/4",    2,    0x1800,          1,       3,     0,      3,      4,       2,       0},
-    {"vir04",          "1/2",    4,    0x3000,          4,       6,     2,      6,      8,       4,       0},
-    {"vir04_3c",       "1/2",    4,    0x3000,          3,       6,     1,      6,      8,       4,       0},
-    {"vir04_3c_ndvpp", "1/2",    4,    0x3000,          3,       0,     0,      0,      0,       0,       0},
-    {"vir04_4c_dvpp",  "1/2",    4,    0x3000,          4,       12,    3,      12,     16,      8,       0},
+    {"vir01", "1/8", 1, 0xC00, 1, 1, 0, 1, 2, 1, 0},
+    {"vir02", "1/4", 2, 0x1800, 2, 3, 1, 3, 4, 2, 0},
+    {"vir02_1c", "1/4", 2, 0x1800, 1, 3, 0, 3, 4, 2, 0},
+    {"vir04", "1/2", 4, 0x3000, 4, 6, 2, 6, 8, 4, 0},
+    {"vir04_3c", "1/2", 4, 0x3000, 3, 6, 1, 6, 8, 4, 0},
+    {"vir04_3c_ndvpp", "1/2", 4, 0x3000, 3, 0, 0, 0, 0, 0, 0},
+    {"vir04_4c_dvpp", "1/2", 4, 0x3000, 4, 12, 3, 12, 16, 8, 0},
 };
 
 static struct dcmi_computing_template g_310p_48G_template[DCMI_310P_TEMPLATE_NUM] = {
     // name            spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir01",          "1/8",    1,    0x1800,          1,       1,     0,      1,      2,       1,       0},
-    {"vir02",          "1/4",    2,    0x3000,          2,       3,     1,      3,      4,       2,       0},
-    {"vir02_1c",       "1/4",    2,    0x3000,          1,       3,     0,      3,      4,       2,       0},
-    {"vir04",          "1/2",    4,    0x6000,          4,       6,     2,      6,      8,       4,       0},
-    {"vir04_3c",       "1/2",    4,    0x6000,          3,       6,     1,      6,      8,       4,       0},
-    {"vir04_3c_ndvpp", "1/2",    4,    0x6000,          3,       0,     0,      0,      0,       0,       0},
-    {"vir04_4c_dvpp",  "1/2",    4,    0x6000,          4,       12,    3,      12,     16,      8,       0},
+    {"vir01", "1/8", 1, 0x1800, 1, 1, 0, 1, 2, 1, 0},
+    {"vir02", "1/4", 2, 0x3000, 2, 3, 1, 3, 4, 2, 0},
+    {"vir02_1c", "1/4", 2, 0x3000, 1, 3, 0, 3, 4, 2, 0},
+    {"vir04", "1/2", 4, 0x6000, 4, 6, 2, 6, 8, 4, 0},
+    {"vir04_3c", "1/2", 4, 0x6000, 3, 6, 1, 6, 8, 4, 0},
+    {"vir04_3c_ndvpp", "1/2", 4, 0x6000, 3, 0, 0, 0, 0, 0, 0},
+    {"vir04_4c_dvpp", "1/2", 4, 0x6000, 4, 12, 3, 12, 16, 8, 0},
 };
 
 static struct dcmi_computing_template g_910_32G_template[DCMI_910_TEMPLATE_NUM] = {
     // 2个CtrlCPU 14个AICPU
     // name            spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir02",          "1/16",   2,    0x800,           1,       1,     0,      1,      1,       0,       1.5},
-    {"vir04",          "1/8",    4,    0x1000,          1,       2,     0,      2,      2,       1,       3},
-    {"vir08",          "1/4",    8,    0x2000,          3,       4,     0,      4,      4,       2,       6},
-    {"vir16",          "1/2",    16,   0x4000,          7,       8,     0,      8,      8,       4,       12},
+    {"vir02", "1/16", 2, 0x800, 1, 1, 0, 1, 1, 0, 1.5},
+    {"vir04", "1/8", 4, 0x1000, 1, 2, 0, 2, 2, 1, 3},
+    {"vir08", "1/4", 8, 0x2000, 3, 4, 0, 4, 4, 2, 6},
+    {"vir16", "1/2", 16, 0x4000, 7, 8, 0, 8, 8, 4, 12},
 };
 
 static struct dcmi_computing_template g_910_16G_template[DCMI_910_TEMPLATE_NUM] = {
     // 2个CtrlCPU 14个AICPU
     // name            spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir02",          "1/16",   2,    0x400,           1,       1,     0,      1,      1,       0,       1.5},
-    {"vir04",          "1/8",    4,    0x800,           1,       2,     0,      2,      2,       1,       3},
-    {"vir08",          "1/4",    8,    0x1000,          3,       4,     0,      4,      4,       2,       6},
-    {"vir16",          "1/2",    16,   0x2000,          7,       8,     0,      8,      8,       4,       12},
+    {"vir02", "1/16", 2, 0x400, 1, 1, 0, 1, 1, 0, 1.5},
+    {"vir04", "1/8", 4, 0x800, 1, 2, 0, 2, 2, 1, 3},
+    {"vir08", "1/4", 8, 0x1000, 3, 4, 0, 4, 4, 2, 6},
+    {"vir16", "1/2", 16, 0x2000, 7, 8, 0, 8, 8, 4, 12},
 };
 
 static struct dcmi_computing_template g_910B_bin0_show_template[DCMI_910B_BIN0_TEMPLATE_NUM] = {
     // name             spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir12_3c_32g",    "1/2",    12,   0x8000,        3,       5,     0,      1,      14,      2,       0},
-    {"vir06_1c_16g",    "1/4",    6,    0x4000,        1,       2,     0,      0,      7,       1,       0},
+    {"vir12_3c_32g", "1/2", 12, 0x8000, 3, 5, 0, 1, 14, 2, 0},
+    {"vir06_1c_16g", "1/4", 6, 0x4000, 1, 2, 0, 0, 7, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin2_show_template[DCMI_910B_BIN2_TEMPLATE_NUM] = {
     // name                spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir10_3c_16g",       "1/2",    10,   0x4000,        3,       4,     0,      1,      12,      2,       0},
-    {"vir10_4c_16g_m",     "1/2",    10,   0x4000,        4,       9,     0,      2,      24,      4,       0},
-    {"vir10_3c_16g_nm",    "1/2",    10,   0x4000,        3,       0,     0,      0,      0,       0,       0},
-    {"vir05_1c_8g",        "1/4",    5,    0x2000,        1,       2,     0,      0,      6,       1,       0},
+    {"vir10_3c_16g", "1/2", 10, 0x4000, 3, 4, 0, 1, 12, 2, 0},
+    {"vir10_4c_16g_m", "1/2", 10, 0x4000, 4, 9, 0, 2, 24, 4, 0},
+    {"vir10_3c_16g_nm", "1/2", 10, 0x4000, 3, 0, 0, 0, 0, 0, 0},
+    {"vir05_1c_8g", "1/4", 5, 0x2000, 1, 2, 0, 0, 6, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin2_1_show_template[DCMI_910B_BIN2_1_TEMPLATE_NUM] = {
     // name             spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir10_3c_32g",    "1/2",    10,   0x8000,        3,       4,     0,      1,      12,      2,       0},
-    {"vir05_1c_16g",    "1/4",    5,    0x4000,        1,       2,     0,      0,      6,       1,       0},
+    {"vir10_3c_32g", "1/2", 10, 0x8000, 3, 4, 0, 1, 12, 2, 0},
+    {"vir05_1c_16g", "1/4", 5, 0x4000, 1, 2, 0, 0, 6, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin1_show_template[DCMI_910B_BIN1_TEMPLATE_NUM] = {
     // name             spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir10_3c_32g",    "1/2",    10,   0x8000,        3,       4,     0,      1,      12,      2,       0},
-    {"vir05_1c_16g",    "1/4",    5,    0x4000,        1,       2,     0,      0,      6,       1,       0},
+    {"vir10_3c_32g", "1/2", 10, 0x8000, 3, 4, 0, 1, 12, 2, 0},
+    {"vir05_1c_16g", "1/4", 5, 0x4000, 1, 2, 0, 0, 6, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin0_template[DCMI_910B_BIN0_TEMPLATE_NUM] = {
     // name             spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir12_3c_32g",    "1/2",    12,   0x7800,        3,       5,     0,      1,      14,      2,       0},
-    {"vir06_1c_16g",    "1/4",    6,    0x3C00,        1,       2,     0,      0,      7,       1,       0},
+    {"vir12_3c_32g", "1/2", 12, 0x7800, 3, 5, 0, 1, 14, 2, 0},
+    {"vir06_1c_16g", "1/4", 6, 0x3C00, 1, 2, 0, 0, 7, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin2_template[DCMI_910B_BIN2_TEMPLATE_NUM] = {
     // name                 spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir10_3c_16g",       "1/2",    10,   0x3800,        3,       4,     0,      1,      12,      2,       0},
-    {"vir10_4c_16g_m",     "1/2",    10,   0x3800,        4,       9,     0,      2,      24,      4,       0},
-    {"vir10_3c_16g_nm",    "1/2",    10,   0x3800,        3,       0,     0,      0,      0,       0,       0},
-    {"vir05_1c_8g",        "1/4",    5,    0x1C00,        1,       2,     0,      0,      6,       1,       0},
+    {"vir10_3c_16g", "1/2", 10, 0x3800, 3, 4, 0, 1, 12, 2, 0},
+    {"vir10_4c_16g_m", "1/2", 10, 0x3800, 4, 9, 0, 2, 24, 4, 0},
+    {"vir10_3c_16g_nm", "1/2", 10, 0x3800, 3, 0, 0, 0, 0, 0, 0},
+    {"vir05_1c_8g", "1/4", 5, 0x1C00, 1, 2, 0, 0, 6, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin2_1_template[DCMI_910B_BIN2_1_TEMPLATE_NUM] = {
     // name             spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir10_3c_32g",    "1/2",    10,   0x7800,        3,       4,     0,      1,      12,      2,       0},
-    {"vir05_1c_16g",    "1/4",    5,    0x3C00,        1,       2,     0,      0,      6,       1,       0},
+    {"vir10_3c_32g", "1/2", 10, 0x7800, 3, 4, 0, 1, 12, 2, 0},
+    {"vir05_1c_16g", "1/4", 5, 0x3C00, 1, 2, 0, 0, 6, 1, 0},
 };
 
 static struct dcmi_computing_template g_910B_bin1_template[DCMI_910B_BIN1_TEMPLATE_NUM] = {
     // name             spec      aic   mem (MB)      aicpu    vpc    venc    vdec    jpegd    jpege    pngd
-    {"vir10_3c_32g",    "1/2",    10,   0x7800,        3,       4,     0,      1,      12,      2,       0},
-    {"vir05_1c_16g",    "1/4",    5,    0x3C00,        1,       2,     0,      0,      6,       1,       0},
+    {"vir10_3c_32g", "1/2", 10, 0x7800, 3, 4, 0, 1, 12, 2, 0},
+    {"vir05_1c_16g", "1/4", 5, 0x3C00, 1, 2, 0, 0, 6, 1, 0},
 };
 
 static struct dcmi_product_computing_template g_dcmi_product_template[] = {
@@ -194,10 +199,10 @@ int dcmi_get_device_count_in_one_card()
     return g_board_details.device_count_in_one_card;
 }
 
-int get_card_board_info(struct dcmi_card_info *card_info, unsigned int *slot_id)
+DCMIDLL_HIDDEN int get_card_board_info(struct dcmi_card_info *card_info, unsigned int *slot_id)
 {
     int ret, i;
-    struct dcmi_board_info board_info = { 0 };
+    struct dcmi_board_info board_info = {0};
     for (i = 0; i < card_info->device_count; i++) {
         ret = dcmi_get_device_board_info(card_info->card_id, i, &board_info);
         if ((ret == DCMI_OK) && (board_info.slot_id != -1)) {
@@ -333,11 +338,18 @@ int dcmi_get_boot_status(unsigned int mode, int device_id)
 {
     int ret;
     unsigned int health = HEALTH_UNKNOWN;
-    struct tag_pcie_idinfo str_pci_info = { 0 };
+    struct tag_pcie_idinfo str_pci_info = {0};
+    unsigned int boot_status = 0;
 
     // rc能执行NPU-SMI时，D芯片已经启动OK
     if (mode == DCMI_PCIE_RC_MODE) {
         return DCMI_OK;
+    }
+
+    ret = dsmi_get_npu_boot_status(device_id, &boot_status);
+    if (ret || boot_status != NPU_STATUS_ONLINE) {
+        gplog(LOG_ERR, "dsmi_get_npu_boot_status ret %d, device %d, boot status %d", ret, device_id, boot_status);
+        return DCMI_ERR_CODE_INVALID_DEVICE_ID;
     }
 
     ret = dsmi_get_pcie_info(device_id, &str_pci_info);
@@ -346,10 +358,9 @@ int dcmi_get_boot_status(unsigned int mode, int device_id)
         return DCMI_ERR_CODE_INNER_ERR;
     }
 
-    ret = dsmi_get_device_health(device_id, &health);  // 每个芯片均获的device_health
+    ret = dsmi_get_device_health(device_id, &health); // 每个芯片均获的device_health
     if (ret != DSMI_OK || health == DCMI_DEVICE_NOT_EXIST) {
-        gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_id,
-            health, ret);
+        gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_id, health, ret);
         return DCMI_ERR_CODE_INNER_ERR;
     }
 
@@ -357,7 +368,7 @@ int dcmi_get_boot_status(unsigned int mode, int device_id)
 }
 
 STATIC int query_device_hccs_status_with_others(int device_logic_id, int device_logic_count,
-    const int *device_logic_list, int *hccs_status)
+                                                const int *device_logic_list, int *hccs_status)
 {
     int ret;
     int i;
@@ -380,8 +391,8 @@ STATIC int query_device_hccs_status_with_others(int device_logic_id, int device_
         // hccs_status_one_device HCCS_ON(1) 表示hccs互联状态， HCCS_OFF(0)表示hccs互联状态断开
         ret = dsmi_get_hccs_status(device_logic_id, device_logic_list[i], &hccs_status_one_device);
         if (ret != DSMI_OK) {
-            gplog(LOG_ERR, "Get device hccs status failed. device_id1=%d, device_id2=%d, err=%d",
-                device_logic_id, device_logic_list[i], ret);
+            gplog(LOG_ERR, "Get device hccs status failed. device_id1=%d, device_id2=%d, err=%d", device_logic_id,
+                  device_logic_list[i], ret);
             return ret;
         }
         // 有一个HCCS_ON就是HCCS_ON，只有HCCS全部断才能输出为HCCS_OFF
@@ -421,7 +432,7 @@ int dcmi_get_hccs_status(int card_id, int device_id, int *hccs_status)
     }
 
     ret = memset_s(device_logic_list, device_logic_count * sizeof(int), INVALID_DEVICE_ID,
-        device_logic_count * sizeof(int));
+                   device_logic_count * sizeof(int));
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Invoke memset_s failed. err is %d.", ret);
         goto device_list_resource_free;
@@ -467,12 +478,12 @@ int dcmi_get_rc_ep_mode(unsigned int *mode)
 }
 
 // 获取version.info的相关字段内容
-STATIC int dcmi_version_info_by_field(FILE* fp, const char* field, unsigned char* item_out, unsigned int len)
+STATIC int dcmi_version_info_by_field(FILE *fp, const char *field, unsigned char *item_out, unsigned int len)
 {
     int ret;
     char line[COMPAT_ITEM_SIZE_MAX] = {0};
-    char* item_field = NULL;
-    char* item = NULL;
+    char *item_field = NULL;
+    char *item = NULL;
 
     if ((fp == NULL) || (field == NULL) || (item_out == NULL)) {
         gplog(LOG_ERR, "The input parameters are incorrect.");
@@ -500,7 +511,7 @@ STATIC int dcmi_version_info_by_field(FILE* fp, const char* field, unsigned char
     }
 
     item++; // 跳过空格
-    ret = strcpy_s((char*)item_out, len, item);
+    ret = strcpy_s((char *)item_out, len, item);
     if (ret != EOK) {
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
@@ -508,13 +519,13 @@ STATIC int dcmi_version_info_by_field(FILE* fp, const char* field, unsigned char
     return DCMI_OK;
 }
 
-STATIC int dcmi_get_install_path(const char* field, unsigned char* item_out, unsigned int len)
+STATIC int dcmi_get_install_path(const char *field, unsigned char *item_out, unsigned int len)
 {
     int ret;
     unsigned char buf_install_path[COMPAT_ITEM_SIZE_MAX] = {0};
     int str_len = 0;
     int i = 0;
-    FILE* fp = NULL;
+    FILE *fp = NULL;
 
     if ((field == NULL) || (item_out == NULL)) {
         gplog(LOG_ERR, "Field or item_out is NULL.");
@@ -536,7 +547,7 @@ STATIC int dcmi_get_install_path(const char* field, unsigned char* item_out, uns
     }
 
     // 去掉换行
-    str_len = strlen((const char*)buf_install_path);
+    str_len = strlen((const char *)buf_install_path);
     if (str_len >= COMPAT_ITEM_SIZE_MAX) {
         ret = DCMI_ERR_CODE_INNER_ERR;
         gplog(LOG_ERR, "path len failed,  ret %d.", ret);
@@ -549,7 +560,7 @@ STATIC int dcmi_get_install_path(const char* field, unsigned char* item_out, uns
         }
     }
 
-    ret = sprintf_s((char*)item_out, len, "%s%s", buf_install_path, DRV_VERSION_INFO_PATH);
+    ret = sprintf_s((char *)item_out, len, "%s%s", buf_install_path, DRV_VERSION_INFO_PATH);
     if (ret < 0) {
         gplog(LOG_ERR, "Call sprintf_s failed. ret %d", ret);
         ret = DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -564,12 +575,12 @@ install_path_free_fp:
 }
 
 // 获取驱动version.info的相关字段内容
-int dcmi_version_info_of_drv_by_field(const char* field, unsigned char* item_out, unsigned int len)
+int dcmi_version_info_of_drv_by_field(const char *field, unsigned char *item_out, unsigned int len)
 {
     int ret;
     char drv_install_path[COMPAT_ITEM_SIZE_MAX] = {0};
     char drv_install_path_real[PATH_MAX + 1] = {0};
-    FILE* fp = NULL;
+    FILE *fp = NULL;
 
     if ((field == NULL) || (item_out == NULL)) {
         gplog(LOG_ERR, "Field or item_out is NULL.");
@@ -578,7 +589,7 @@ int dcmi_version_info_of_drv_by_field(const char* field, unsigned char* item_out
     (void)memset_s(item_out, sizeof(unsigned char) * len, 0, sizeof(unsigned char) * len);
 
     // get install path of drvier
-    ret = dcmi_get_install_path(DRV_INSTALL_PATH_FIELD, (unsigned char*)drv_install_path, COMPAT_ITEM_SIZE_MAX);
+    ret = dcmi_get_install_path(DRV_INSTALL_PATH_FIELD, (unsigned char *)drv_install_path, COMPAT_ITEM_SIZE_MAX);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Get install path of driver failed.");
         return ret;
@@ -608,7 +619,7 @@ free_fp:
     return ret;
 }
 
-int dcmi_get_firmware_version(int card_id, int device_id, unsigned char* firmware_version, int len_firmware_version)
+int dcmi_get_firmware_version(int card_id, int device_id, unsigned char *firmware_version, int len_firmware_version)
 {
     int ret;
     // 查询一个组件版本---后续可支持查询多个组件版本
@@ -617,12 +628,11 @@ int dcmi_get_firmware_version(int card_id, int device_id, unsigned char* firmwar
 
     ret = dcmi_get_device_component_list(card_id, device_id, &comp, len_comp);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_component_list failed. card_id=%d, device_id=%d, err=%d",
-            card_id, device_id, ret);
+        gplog(LOG_ERR, "dcmi_get_device_component_list failed. card_id=%d, device_id=%d, err=%d", card_id, device_id,
+              ret);
         return ret;
     }
-    ret = dcmi_get_device_component_static_version(card_id, device_id, comp,
-        firmware_version, len_firmware_version);
+    ret = dcmi_get_device_component_static_version(card_id, device_id, comp, firmware_version, len_firmware_version);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "get firmware version failed. card_id=%d, device_id=%d, err=%d", card_id, device_id, ret);
         return ret;
@@ -642,8 +652,7 @@ int dcmi_get_rootkey_status(int card_id, int device_id, unsigned int key_type, u
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
     if (key_type != 0) {
-        gplog(LOG_ERR, "The key_type %u is not support. card_id=%d, device_id=%d.",
-            key_type, card_id, device_id);
+        gplog(LOG_ERR, "The key_type %u is not support. card_id=%d, device_id=%d.", key_type, card_id, device_id);
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -662,15 +671,15 @@ int dcmi_get_rootkey_status(int card_id, int device_id, unsigned int key_type, u
     if (device_type == NPU_TYPE) {
         ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "Failed to invoke dcmi_get_device_logic_id. card_id=%d, device_id=%d, err=%d.",
-                card_id, device_id, ret);
+            gplog(LOG_ERR, "Failed to invoke dcmi_get_device_logic_id. card_id=%d, device_id=%d, err=%d.", card_id,
+                  device_id, ret);
             return ret;
         }
 
         ret = dsmi_get_rootkey_status((unsigned int)device_logic_id, key_type, rootkey_status);
         if (ret != DSMI_OK) {
-            gplog(LOG_ERR, "Failed to invoke dsmi_get_rootkey_status. card_id=%d, device_id=%d, err=%d.",
-                card_id, device_id, ret);
+            gplog(LOG_ERR, "Failed to invoke dsmi_get_rootkey_status. card_id=%d, device_id=%d, err=%d.", card_id,
+                  device_id, ret);
             return DCMI_ERR_CODE_INNER_ERR;
         }
     } else {
@@ -687,30 +696,30 @@ STATIC int dcmi_get_chip_memory_size(int card_id, unsigned int *mem_size)
     int device_count = 0;
     int mcu_id = 0;
     int cpu_id = 0;
-    struct dcmi_get_memory_info_stru memory_info = { 0 };
+    struct dcmi_get_memory_info_stru memory_info = {0};
     int ret = 0;
- 
+
     ret = dcmi_get_device_id_in_card(card_id, &device_count, &mcu_id, &cpu_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_id_in_card card %d failed. err is %d", card_id, ret);
         return ret;
     }
- 
+
     for (chip_index = 0; chip_index < device_count; chip_index++) {
         ret = dcmi_get_device_memory_info_v3(card_id, chip_index, &memory_info);
         if (ret == DCMI_OK) {
             break;
         }
     }
- 
+
     if (ret == DCMI_OK) {
         if (memory_info.memory_size <= DCMI_MEM_16G_MB_VALUE) {
             *mem_size = DCMI_MEM_SIZE_16G;
         } else if ((memory_info.memory_size > DCMI_MEM_16G_MB_VALUE) &&
-            (memory_info.memory_size <= DCMI_MEM_24G_MB_VALUE)) {
+                   (memory_info.memory_size <= DCMI_MEM_24G_MB_VALUE)) {
             *mem_size = DCMI_MEM_SIZE_24G;
         } else if ((memory_info.memory_size > DCMI_MEM_24G_MB_VALUE) &&
-            (memory_info.memory_size <= DCMI_MEM_32G_MB_VALUE)) {
+                   (memory_info.memory_size <= DCMI_MEM_32G_MB_VALUE)) {
             *mem_size = DCMI_MEM_SIZE_32G;
         } else {
             *mem_size = DCMI_MEM_SIZE_48G;
@@ -720,35 +729,35 @@ STATIC int dcmi_get_chip_memory_size(int card_id, unsigned int *mem_size)
 }
 
 STATIC int dcmi_get_template_info_for_310P_910(int card_id, struct dcmi_computing_template *template_out,
-    unsigned int template_size, unsigned int *template_num)
+                                               unsigned int template_size, unsigned int *template_num)
 {
     int chip_type;
     unsigned int mem_size = 0;
     unsigned int i;
     int ret;
- 
+
     if (template_out == NULL || template_num == NULL) {
         gplog(LOG_ERR, "dcmi_get_template_info_for_310P_910 parameter is invalid.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
- 
+
     chip_type = dcmi_get_board_chip_type();
     if ((chip_type != DCMI_CHIP_TYPE_D310P) && (chip_type != DCMI_CHIP_TYPE_D910)) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
- 
+
     ret = dcmi_get_chip_memory_size(card_id, &mem_size);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_chip_memory_size failed, err is %d.", ret);
         return DCMI_ERR_CODE_INNER_ERR;
     }
- 
+
     unsigned int array_size = sizeof(g_dcmi_product_template) / sizeof(struct dcmi_product_computing_template);
     for (i = 0; i < array_size; i++) {
         if ((chip_type == (int)(g_dcmi_product_template[i].chip_type)) &&
             (mem_size == g_dcmi_product_template[i].mem_max_size)) {
             ret = memcpy_s(template_out, template_size, g_dcmi_product_template[i].split_template,
-                g_dcmi_product_template[i].template_num * sizeof(struct dcmi_computing_template));
+                           g_dcmi_product_template[i].template_num * sizeof(struct dcmi_computing_template));
             if (ret != EOK) {
                 gplog(LOG_ERR, "memcpy_s template_out failed. err is %d.", ret);
                 return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -764,25 +773,25 @@ STATIC int dcmi_get_template_info_for_310P_910(int card_id, struct dcmi_computin
 int dcmi_get_template_info_by_name(int card_id, const char *name, struct dcmi_computing_template *computing_template)
 {
     int ret;
-    struct dcmi_computing_template template_out[10] = { { { 0 } } };
+    struct dcmi_computing_template template_out[10] = {{{0}}};
     unsigned int template_num = 0;
     unsigned int j;
- 
+
     if (name == NULL || computing_template == NULL) {
         gplog(LOG_ERR, "dcmi_get_template_info_by_name parameter is invalid.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
- 
+
     ret = dcmi_get_template_info_all(card_id, template_out, sizeof(template_out), &template_num);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_template_info_all failed. ret is %d.", ret);
         return DCMI_ERR_CODE_INNER_ERR;
     }
- 
+
     for (j = 0; j < template_num; j++) {
         if (strcmp(name, template_out[j].name) == 0) {
             ret = memcpy_s(computing_template, sizeof(struct dcmi_computing_template), &template_out[j],
-                sizeof(struct dcmi_computing_template));
+                           sizeof(struct dcmi_computing_template));
             if (ret != EOK) {
                 gplog(LOG_ERR, "memcpy_s computing_template failed. err is %d.", ret);
                 return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -791,7 +800,7 @@ int dcmi_get_template_info_by_name(int card_id, const char *name, struct dcmi_co
             }
         }
     }
- 
+
     return DCMI_ERR_CODE_NOT_SUPPORT;
 }
 
@@ -843,35 +852,35 @@ STATIC int dcmi_get_910b_bin_type(unsigned int *bin_type)
 }
 
 STATIC int dcmi_get_template_info_for_910B(struct dcmi_computing_template *template_out, unsigned int template_size,
-    unsigned int *template_num)
+                                           unsigned int *template_num)
 {
     int chip_type;
     unsigned int i;
     int ret;
     unsigned int bin_type;
- 
+
     if (template_out == NULL || template_num == NULL) {
         gplog(LOG_ERR, "dcmi_get_template_info_for_910B parameter is invalid.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
- 
+
     chip_type = dcmi_get_board_chip_type();
     if (chip_type != DCMI_CHIP_TYPE_D910B) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
- 
+
     ret = dcmi_get_910b_bin_type(&bin_type);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_910b_bin_type error.");
         return ret;
     }
- 
-    unsigned int array_size =
-        sizeof(g_dcmi_product_template_for_910B) / sizeof(struct dcmi_product_computing_template_for_910B);
+
+    unsigned int array_size = sizeof(g_dcmi_product_template_for_910B) /
+                              sizeof(struct dcmi_product_computing_template_for_910B);
     for (i = 0; i < array_size; i++) {
         if (bin_type == (unsigned int)(g_dcmi_product_template_for_910B[i].bin_type_910b)) {
             ret = memcpy_s(template_out, template_size, g_dcmi_product_template_for_910B[i].split_template,
-                g_dcmi_product_template_for_910B[i].template_num * sizeof(struct dcmi_computing_template));
+                           g_dcmi_product_template_for_910B[i].template_num * sizeof(struct dcmi_computing_template));
             if (ret != EOK) {
                 gplog(LOG_ERR, "memcpy_s template_out failed. err is %d.", ret);
                 return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -881,39 +890,40 @@ STATIC int dcmi_get_template_info_for_910B(struct dcmi_computing_template *templ
             }
         }
     }
- 
+
     return DCMI_ERR_CODE_NOT_SUPPORT;
 }
 
 STATIC int dcmi_get_show_template_info_for_910B(struct dcmi_computing_template *template_out,
-    unsigned int template_size, unsigned int *template_num)
+                                                unsigned int template_size, unsigned int *template_num)
 {
     int chip_type;
     unsigned int i;
     int ret;
     unsigned int bin_type;
- 
+
     if (template_out == NULL || template_num == NULL) {
         gplog(LOG_ERR, "dcmi_get_template_info_for_910B parameter is invalid.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
- 
+
     chip_type = dcmi_get_board_chip_type();
     if (chip_type != DCMI_CHIP_TYPE_D910B) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
- 
+
     ret = dcmi_get_910b_bin_type(&bin_type);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_910b_bin_type error.");
         return ret;
     }
- 
-    unsigned int array_size =
-        sizeof(g_dcmi_product_show_template_for_910B) / sizeof(struct dcmi_product_computing_template_for_910B);
+
+    unsigned int array_size = sizeof(g_dcmi_product_show_template_for_910B) /
+                              sizeof(struct dcmi_product_computing_template_for_910B);
     for (i = 0; i < array_size; i++) {
         if (bin_type == (unsigned int)g_dcmi_product_show_template_for_910B[i].bin_type_910b) {
-            ret = memcpy_s(template_out, template_size, g_dcmi_product_show_template_for_910B[i].split_template,
+            ret = memcpy_s(
+                template_out, template_size, g_dcmi_product_show_template_for_910B[i].split_template,
                 g_dcmi_product_show_template_for_910B[i].template_num * sizeof(struct dcmi_computing_template));
             if (ret != EOK) {
                 gplog(LOG_ERR, "memcpy_s template_out failed. err is %d.", ret);
@@ -924,12 +934,12 @@ STATIC int dcmi_get_show_template_info_for_910B(struct dcmi_computing_template *
             }
         }
     }
- 
+
     return DCMI_ERR_CODE_NOT_SUPPORT;
 }
- 
+
 int dcmi_get_template_info_all(int card_id, struct dcmi_computing_template *template_out, unsigned int template_size,
-    unsigned int *template_num)
+                               unsigned int *template_num)
 {
     int ret;
     switch (dcmi_get_board_chip_type()) {
@@ -945,9 +955,9 @@ int dcmi_get_template_info_all(int card_id, struct dcmi_computing_template *temp
     }
     return ret;
 }
- 
+
 int dcmi_get_show_template_info_all(int card_id, struct dcmi_computing_template *template_out,
-    unsigned int template_size, unsigned int *template_num)
+                                    unsigned int template_size, unsigned int *template_num)
 {
     int ret;
     switch (dcmi_get_board_chip_type()) {
@@ -994,11 +1004,11 @@ int dcmi_hilens_cpu_get_board_info(struct dcmi_board_info *board_info)
     while (fgets(info_line, BOARD_INFO_LINE_LEN, fp) != NULL) {
         if (dcmi_get_hex_single_value_by_key(info_line, "board_id=", (int *)(void *)&board_info->board_id) == DCMI_OK) {
             read_flag |= BOARD_ID_READ_SUCCESS_FLAG;
-        } else if (dcmi_get_hex_single_value_by_key(info_line, "pcb_id=",
-                                                    (int *)(void *)&board_info->pcb_id) == DCMI_OK) {
+        } else if (dcmi_get_hex_single_value_by_key(info_line, "pcb_id=", (int *)(void *)&board_info->pcb_id) ==
+                   DCMI_OK) {
             read_flag |= PCB_ID_READ_SUCCESS_FLAG;
-        } else if (dcmi_get_hex_single_value_by_key(info_line, "bom_id=",
-                                                    (int *)(void *)&board_info->bom_id) == DCMI_OK) {
+        } else if (dcmi_get_hex_single_value_by_key(info_line, "bom_id=", (int *)(void *)&board_info->bom_id) ==
+                   DCMI_OK) {
             read_flag |= BOM_ID_READ_SUCCESS_FLAG;
         }
 
@@ -1115,7 +1125,7 @@ int dcmi_3559_himd(unsigned long phy_addr, struct dcmi_die_id *device_die)
 {
 #ifndef _WIN32
     int i;
-    void* mem  = NULL;
+    void *mem = NULL;
     const unsigned int size = 24; // 6个die_id, 6*4=24
     unsigned int *data = NULL;
     unsigned long phy_addr_in_page;
@@ -1222,8 +1232,8 @@ int dcmi_cpu_get_memory_info(int card_id, struct dcmi_memory_info *memory_info)
         }
 
         // 读出来的结果是kb，转换成MB。对装备而言，需要的是总内存容量，向上取整
-        memory_info->memory_size =
-            (unsigned long)(ceil((double)total / BYTE_TO_KB_TRANS_VALUE / KB_TO_MB_TRANS_VALUE) * KB_TO_MB_TRANS_VALUE);
+        memory_info->memory_size = (unsigned long)(ceil((double)total / BYTE_TO_KB_TRANS_VALUE / KB_TO_MB_TRANS_VALUE) *
+                                                   KB_TO_MB_TRANS_VALUE);
 
         (void)fclose(fp);
         return DCMI_OK;
@@ -1281,7 +1291,7 @@ int dcmi_copy_npu_chip_name_v2(struct dsmi_chip_info_stru *dsmi_chip_info, struc
     }
 
     ret = memcpy_s(chip_info->chip_name + add_str_len, sizeof(chip_info->chip_name) - add_str_len,
-        dsmi_chip_info->chip_name, delim_pos);
+                   dsmi_chip_info->chip_name, delim_pos);
     if (ret != EOK) {
         gplog(LOG_ERR, "memcpy a3/a5 npuname first failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -1294,7 +1304,7 @@ int dcmi_copy_npu_chip_name_v2(struct dsmi_chip_info_stru *dsmi_chip_info, struc
     chip_info->chip_name[end] = '\0';
 
     ret = memcpy_s(chip_info->npu_name, sizeof(chip_info->npu_name), dsmi_chip_info->chip_name + delim_pos + 1,
-        strlen((const char*)dsmi_chip_info->chip_name) - delim_pos);
+                   strlen((const char *)dsmi_chip_info->chip_name) - delim_pos);
     if (ret != EOK) {
         gplog(LOG_ERR, "memcpy a3/a5 npuname second failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -1305,14 +1315,14 @@ int dcmi_copy_npu_chip_name_v2(struct dsmi_chip_info_stru *dsmi_chip_info, struc
 int dcmi_copy_npu_chip_name_common(struct dsmi_chip_info_stru *dsmi_chip_info, struct dcmi_chip_info_v2 *chip_info)
 {
     int ret = memcpy_s(chip_info->chip_name, sizeof(chip_info->chip_name), dsmi_chip_info->chip_name,
-            sizeof(dsmi_chip_info->chip_name));
+                       sizeof(dsmi_chip_info->chip_name));
     if (ret != EOK) {
         gplog(LOG_ERR, "memcpy common chipname failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
 
     ret = memcpy_s(chip_info->npu_name, sizeof(chip_info->npu_name), dsmi_chip_info->chip_name,
-            sizeof(dsmi_chip_info->chip_name));
+                   sizeof(dsmi_chip_info->chip_name));
     if (ret != EOK) {
         gplog(LOG_ERR, "memcpy common npuname failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -1322,7 +1332,7 @@ int dcmi_copy_npu_chip_name_common(struct dsmi_chip_info_stru *dsmi_chip_info, s
 
 #ifdef ORIENT_CH
 STATIC int dcmi_copy_npu_chip_name_310p_ch(struct dsmi_chip_info_stru *dsmi_chip_info,
-    struct dcmi_chip_info_v2 *chip_info)
+                                           struct dcmi_chip_info_v2 *chip_info)
 {
     int ret;
     char head_310P[] = "I2";
@@ -1342,7 +1352,7 @@ STATIC int dcmi_copy_npu_chip_name_310p_ch(struct dsmi_chip_info_stru *dsmi_chip
 }
 
 STATIC int dcmi_copy_npu_chip_name_910b_ch(struct dsmi_chip_info_stru *dsmi_chip_info,
-    struct dcmi_chip_info_v2 *chip_info)
+                                           struct dcmi_chip_info_v2 *chip_info)
 {
     int ret;
     char head_910B[] = "A2G";
@@ -1365,14 +1375,14 @@ STATIC int dcmi_copy_npu_chip_name_910b_ch(struct dsmi_chip_info_stru *dsmi_chip
         gplog(LOG_ERR, "memcpy A2Gx chipname failed. ");
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
-    ret = memcpy_s(chip_info->chip_name + head_910B_len, sizeof(chip_info->chip_name) -
-        sizeof(head_910B), tail_pos_910B + 1, strlen(tail_pos_910B + 1) + 1);
+    ret = memcpy_s(chip_info->chip_name + head_910B_len, sizeof(chip_info->chip_name) - sizeof(head_910B),
+                   tail_pos_910B + 1, strlen(tail_pos_910B + 1) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "memcpy A2Gx chipname failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
-    ret = memcpy_s(chip_info->npu_name + head_910B_len, sizeof(chip_info->npu_name) -
-        sizeof(head_910B), tail_pos_910B + 1, strlen(tail_pos_910B + 1) + 1);
+    ret = memcpy_s(chip_info->npu_name + head_910B_len, sizeof(chip_info->npu_name) - sizeof(head_910B),
+                   tail_pos_910B + 1, strlen(tail_pos_910B + 1) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "memcpy A2Gx npuname failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -1407,7 +1417,7 @@ int dcmi_copy_npu_chip_name(struct dsmi_chip_info_stru *dsmi_chip_info, struct d
     // 判断一下是否是Ascend 910_93/ a5芯片
     // 910_93: dsmi_chip_info->chip_name = "910_93xx" ==> chip_info->chip_name = "Ascend910", chip_info->npu_name = "A3"
     // 910b: dsmi_chip_info->chip_name = "910Bx" ==> chip_info->chip_name = "910Bx", chip_info->npu_name = "910Bx"
-    if (dcmi_board_chip_type_is_ascend_910_93() == TRUE || dcmi_board_chip_type_is_ascend_950() == TRUE) {
+    if (dcmi_get_support_feature_map()->supports_copy_chip_name_v2) {
         ret = dcmi_copy_npu_chip_name_v2(dsmi_chip_info, chip_info);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "copy a3/a5 chipname failed.. err is %d.", ret);
@@ -1435,7 +1445,7 @@ int dcmi_copy_npu_chip_info(struct dsmi_chip_info_stru *dsmi_chip_info, struct d
     }
 #else
     ret = memcpy_s(chip_info->chip_type, sizeof(chip_info->chip_type), dsmi_chip_info->chip_type,
-        sizeof(dsmi_chip_info->chip_type));
+                   sizeof(dsmi_chip_info->chip_type));
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -1448,7 +1458,7 @@ int dcmi_copy_npu_chip_info(struct dsmi_chip_info_stru *dsmi_chip_info, struct d
     }
 
     ret = memcpy_s(chip_info->chip_ver, sizeof(chip_info->chip_ver), dsmi_chip_info->chip_ver,
-        sizeof(dsmi_chip_info->chip_ver));
+                   sizeof(dsmi_chip_info->chip_ver));
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed. err is %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -1460,26 +1470,17 @@ int dcmi_get_npu_chip_info(int card_id, int device_id, struct dcmi_chip_info_v2 
 {
     int ret;
     int device_logic_id = 0;
-    struct dsmi_chip_info_stru dsmi_chip_info = { { 0 } };
+    struct dsmi_chip_info_stru dsmi_chip_info = {{0}};
 #ifndef _WIN32
     struct dsmi_computing_power_info computing_power_info = {0};
 #endif
     const int aicore_cnt_type = 1;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-#ifndef ENABLE_EQUIPMENT
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-#else
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-#endif
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
-
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
+    }
 
     ret = dsmi_get_chip_info(device_logic_id, &dsmi_chip_info);
     if (ret != DSMI_OK) {
@@ -1562,18 +1563,10 @@ int dcmi_get_npu_pcie_info_v2(int card_id, int device_id, struct dcmi_pcie_info_
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 #ifndef _WIN32
     ret = dsmi_get_pcie_info_v2(device_logic_id, (struct tag_pcie_idinfo_all *)pcie_idinfo);
@@ -1631,18 +1624,10 @@ int dcmi_get_npu_board_info(int card_id, int device_id, struct dcmi_board_info *
 #endif
     } else {
         int device_logic_id = 0;
-        if (dcmi_board_chip_type_is_ascend_950()) {
-#ifndef ENABLE_EQUIPMENT
-            ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-#else
-            ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-#endif
-        } else {
-            ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        }
+        ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
         if (ret != DCMI_OK) {
-                gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
-                return ret;
+            gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+            return ret;
         }
 
         ret = dsmi_get_board_info(device_logic_id, (struct dsmi_board_info_stru *)board_info);
@@ -1663,18 +1648,13 @@ int dcmi_get_npu_device_power_info(int card_id, int device_id, int *power)
 {
     int ret;
     int device_logic_id = 0;
-    struct dsmi_power_info_stru  device_power_info = {0};
+    struct dsmi_power_info_stru device_power_info = {0};
 
     /* The validity of the parameter is guaranteed by the caller, and the internal function is not judged */
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
-
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
@@ -1745,11 +1725,7 @@ int dcmi_get_npu_device_die(int card_id, int device_id, enum dcmi_die_type input
     char *die_type[] = {"ndie", "die", "ddie"};
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call dcmi_get_device_logic_id failed.err is %d.", ret);
         return ret;
@@ -1758,8 +1734,7 @@ int dcmi_get_npu_device_die(int card_id, int device_id, enum dcmi_die_type input
     switch (input_type) {
 #ifndef _WIN32
         case NDIE:
-            if (dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-                dcmi_board_chip_type_is_ascend_950()) {
+            if (!dcmi_get_support_feature_map()->supports_ndie) {
                 gplog(LOG_ERR, "This device does not support.");
                 return DCMI_ERR_CODE_NOT_SUPPORT;
             }
@@ -1768,10 +1743,12 @@ int dcmi_get_npu_device_die(int card_id, int device_id, enum dcmi_die_type input
             break;
 #endif
         case VDIE:
-            if (dcmi_board_chip_type_is_ascend_950()) {
+            // 950 不支持获取vdie信息
+            if (!dcmi_get_support_feature_map()->supports_vdie) {
                 gplog(LOG_ERR, "This device does not support get vdie info.");
                 return DCMI_ERR_CODE_NOT_SUPPORT;
             }
+            // 非950往下走DDIE分支调用接口
         case DDIE:
             ret = dsmi_get_device_die(device_logic_id, (struct dsmi_soc_die_stru *)die_id);
             break;
@@ -1793,28 +1770,15 @@ int dcmi_get_npu_device_health(int card_id, int device_id, unsigned int *health)
     int device_logic_id = 0;
 
     *health = HEALTH_UNKNOWN;
-    if (dcmi_board_chip_type_is_ascend_950()) {
-#ifndef ENABLE_EQUIPMENT
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. err is %d", ret);
-            return ret;
-        }
-#else
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-#endif
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
     ret = dsmi_get_device_health(device_logic_id, health);
     if ((ret != DSMI_OK || *health == DCMI_DEVICE_NOT_EXIST) && (ret != DSMI_ERR_NOT_SUPPORT)) {
-        gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_logic_id,
-            *health, ret);
+        gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_logic_id, *health, ret);
     }
 
     return dcmi_convert_error_code(ret);
@@ -1825,18 +1789,10 @@ int dcmi_get_npu_aicore_info(int card_id, int device_id, struct dcmi_aicore_info
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
     ret = dsmi_get_aicore_info(device_logic_id, (struct dsmi_aicore_info_stru *)aicore_info);
@@ -1904,24 +1860,24 @@ int dcmi_get_npu_system_time(int card_id, int device_id, unsigned int *time)
     return dcmi_convert_error_code(ret);
 }
 
+STATIC bool dcmi_support_get_temp_by_soc()
+{
+    return dcmi_board_chip_type_is_ascend_950();
+}
+
 int dcmi_get_npu_device_temperature(int card_id, int device_id, int *temperature)
 {
     int ret;
     int device_logic_id = 0;
     union tag_sensor_info sensor_info = {0};
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
-
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_support_get_temp_by_soc()) {
         ret = dsmi_get_soc_sensor_info(device_logic_id, DCMI_SOC_TEMP_ID, &sensor_info);
         if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
             gplog(LOG_ERR, "call dsmi_get_soc_sensor_info failed. err is %d.", ret);
@@ -1942,13 +1898,9 @@ int dcmi_get_npu_device_voltage(int card_id, int device_id, unsigned int *voltag
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return DCMI_ERR_CODE_INNER_ERR;
     }
 
@@ -1960,25 +1912,22 @@ int dcmi_get_npu_device_voltage(int card_id, int device_id, unsigned int *voltag
     return dcmi_convert_error_code(ret);
 }
 
-STATIC int dcmi_get_npu_ecc_info_datails(int card_id, int device_id,
-    int device_logic_id, enum dcmi_device_type input_type, struct dcmi_ecc_info *device_ecc_info)
+STATIC int dcmi_get_npu_ecc_info_datails(int card_id, int device_id, int device_logic_id,
+                                         enum dcmi_device_type input_type, struct dcmi_ecc_info *device_ecc_info)
 {
     int ret;
     unsigned int ecc_count = 0;
     struct dsmi_ecc_pages_stru device_ecc_pages_info = {0};
     struct dcmi_ecc_common_data ddr_ecc_common_info[MAX_RECORD_ECC_ADDR_COUNT] = {0};
-    struct dcmi_ecc_record_type type = {
-        .read_type = MULTI_ECC_INFO_READ,
-        .module_type = DCMI_DEVICE_TYPE_DDR
-    };
+    struct dcmi_ecc_record_type type = {.read_type = MULTI_ECC_INFO_READ, .module_type = DCMI_DEVICE_TYPE_DDR};
 
     ret = dsmi_get_total_ecc_isolated_pages_info(device_logic_id, input_type, &device_ecc_pages_info);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
         gplog(LOG_ERR, "call dsmi_get_total_ecc_isolated_pages_info failed.(ret=%d)", ret);
         return ret;
     }
-    
-    if (dcmi_board_chip_type_is_ascend_950() == TRUE) {
+
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = dcmiv2_get_multi_ecc_record_info(device_logic_id, type, &ecc_count, ddr_ecc_common_info);
     } else {
         ret = dcmi_get_multi_ecc_record_info_v2(card_id, device_id, type, &ecc_count, ddr_ecc_common_info);
@@ -1999,27 +1948,23 @@ STATIC int dcmi_get_npu_ecc_info_datails(int card_id, int device_id,
     return ret;
 }
 
-int dcmi_get_npu_ecc_info(
-    int card_id, int device_id, enum dcmi_device_type input_type, struct dcmi_ecc_info *device_ecc_info)
+int dcmi_get_npu_ecc_info(int card_id, int device_id, enum dcmi_device_type input_type,
+                          struct dcmi_ecc_info *device_ecc_info)
 {
     int ret, device_logic_id = 0;
-    bool support_chip_type = (dcmi_board_chip_type_is_ascend_910() || dcmi_board_chip_type_is_ascend_910b() ||
-                              dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910_93() ||
-                              dcmi_board_chip_type_is_ascend_950());
+    bool support_chip_type = dcmi_get_support_feature_map()->supports_ecc_info;
 
-    if (dcmi_board_chip_type_is_ascend_950() == TRUE) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
         return ret;
     }
-    bool type_not_support = ((dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-                              dcmi_board_chip_type_is_ascend_950()) && (input_type == DCMI_DEVICE_TYPE_DDR)) ||
-                (dcmi_board_chip_type_is_ascend_310p() && (input_type == DCMI_DEVICE_TYPE_HBM)) ||
-                (support_chip_type && (input_type != DCMI_DEVICE_TYPE_DDR && input_type != DCMI_DEVICE_TYPE_HBM));
+    bool type_not_support = ((dcmi_get_attribute_set()->memory_type == DCMI_MEMORY_TYPE_DDR &&
+                              input_type != DCMI_DEVICE_TYPE_DDR) ||
+                             (dcmi_get_attribute_set()->memory_type == DCMI_MEMORY_TYPE_HBM &&
+                              input_type != DCMI_DEVICE_TYPE_HBM) ||
+                             (dcmi_get_attribute_set()->memory_type == DCMI_MEMORY_TYPE_DDR_HBM &&
+                              (input_type != DCMI_DEVICE_TYPE_HBM && input_type != DCMI_DEVICE_TYPE_DDR)));
     if (type_not_support) {
         gplog(LOG_ERR, "input type is not support. input_type=%d", input_type);
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -2061,18 +2006,10 @@ int dcmi_get_npu_device_frequency(int card_id, int device_id, int device_type, u
 {
     int ret, device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
     ret = dsmi_get_device_frequency(device_logic_id, device_type, frequency);
@@ -2083,7 +2020,7 @@ int dcmi_get_npu_device_frequency(int card_id, int device_id, int device_type, u
     return dcmi_convert_error_code(ret);
 }
 
-void hbm_data_transform(unsigned long long* hbm_total, unsigned long long* hbm_used)
+STATIC void hbm_data_transform(unsigned long long *hbm_total, unsigned long long *hbm_used)
 {
     if (*hbm_total == MEMORY_SIZE_7GB_TO_MB) {
         *hbm_total += NOISE_7GB_TO_MB;
@@ -2108,8 +2045,7 @@ void hbm_data_transform(unsigned long long* hbm_total, unsigned long long* hbm_u
     return;
 }
 
-int dcmi_get_npu_hbm_info_for_950(int card_id, int device_id, int device_logic_id,
-                                  struct dcmi_hbm_info *hbm_info)
+int dcmi_get_npu_hbm_info_for_950(int card_id, int device_id, int device_logic_id, struct dcmi_hbm_info *hbm_info)
 {
     int ret;
     union dcmi_sensor_info sensor_info;
@@ -2123,8 +2059,8 @@ int dcmi_get_npu_hbm_info_for_950(int card_id, int device_id, int device_logic_i
         return DCMI_ERR_CODE_INNER_ERR;
     }
 
-    ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_MEMORY, DSMI_SUB_CMD_HBM_MEMORY,
-        (void*)&device_hbm_info, &device_hbm_size);
+    ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_MEMORY, DSMI_SUB_CMD_HBM_MEMORY, (void *)&device_hbm_info,
+                               &device_hbm_size);
     if (ret == DSMI_OK) {
         hbm_info->memory_size = device_hbm_info.total_size;
         hbm_info->memory_usage = device_hbm_info.used_size;
@@ -2139,8 +2075,8 @@ int dcmi_get_npu_hbm_info_for_950(int card_id, int device_id, int device_logic_i
         return ret;
     }
 
-    ret = dcmi_get_npu_device_utilization_rate(card_id, device_id,
-        DCMI_UTILIZATION_RATE_HBM_BANDWIDTH, &bandwidth_util_rate);
+    ret = dcmi_get_npu_device_utilization_rate(card_id, device_id, DCMI_UTILIZATION_RATE_HBM_BANDWIDTH,
+                                               &bandwidth_util_rate);
     if (ret == DCMI_OK) {
         hbm_info->bandwith_util_rate = bandwidth_util_rate;
     } else {
@@ -2148,7 +2084,7 @@ int dcmi_get_npu_hbm_info_for_950(int card_id, int device_id, int device_logic_i
         return ret;
     }
 
-    ret = dcmiv2_get_device_sensor_info(device_logic_id, DCMI_HBM_TEMP_ID, &sensor_info);
+    ret = dcmiv2_get_device_sensor_info(device_logic_id, DCMI_ARRAY_TEMP_ID, &sensor_info);
     if (ret == DCMI_OK) {
         hbm_info->temp = sensor_info.iint;
     } else {
@@ -2163,21 +2099,13 @@ int dcmi_get_npu_hbm_info(int card_id, int device_id, struct dcmi_hbm_info *hbm_
 {
     int ret, device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call get_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_support_feature_map()->supports_hbm_info_v2) {
         ret = dcmi_get_npu_hbm_info_for_950(card_id, device_id, device_logic_id, hbm_info);
     } else {
         ret = dsmi_get_hbm_info(device_logic_id, (struct dsmi_hbm_info_stru *)hbm_info);
@@ -2204,7 +2132,7 @@ int dcmi_get_npu_device_memory_info_v2(int card_id, int device_id, struct dcmi_m
         return ret;
     }
 
-    struct dcmi_get_memory_info_stru pdevice_memory_info = { 0 };
+    struct dcmi_get_memory_info_stru pdevice_memory_info = {0};
     ret = dcmi_get_npu_device_memory_info_v3(card_id, device_id, &pdevice_memory_info);
     if (ret == DCMI_OK) {
         memory_info->memory_size = pdevice_memory_info.memory_size;
@@ -2218,7 +2146,7 @@ int dcmi_get_npu_device_memory_info_v2(int card_id, int device_id, struct dcmi_m
 }
 
 void dcmi_output_memory_info(struct dsmi_get_memory_info_stru dsmi_memory_info,
-    struct dcmi_get_memory_info_stru *memory_info)
+                             struct dcmi_get_memory_info_stru *memory_info)
 {
     memory_info->memory_size = dsmi_memory_info.memory_size / KB_TO_MB_TRANS_VALUE;
     memory_info->memory_available = dsmi_memory_info.memory_available / KB_TO_MB_TRANS_VALUE;
@@ -2229,11 +2157,11 @@ void dcmi_output_memory_info(struct dsmi_get_memory_info_stru dsmi_memory_info,
     if (dsmi_memory_info.memory_available == DCMI_INVALID_VALUE) {
         memory_info->utiliza = DCMI_INVALID_VALUE;
     } else if ((dsmi_memory_info.memory_size == 0) ||
-        (dsmi_memory_info.memory_size < dsmi_memory_info.memory_available)) {
+               (dsmi_memory_info.memory_size < dsmi_memory_info.memory_available)) {
         memory_info->utiliza = 0;
     } else {
-        memory_info->utiliza = (dsmi_memory_info.memory_size - dsmi_memory_info.memory_available) *
-        DIGITAL_NUM_TO_PER / dsmi_memory_info.memory_size;
+        memory_info->utiliza = (dsmi_memory_info.memory_size - dsmi_memory_info.memory_available) * DIGITAL_NUM_TO_PER /
+                               dsmi_memory_info.memory_size;
     }
 }
 
@@ -2247,8 +2175,7 @@ int dcmi_get_npu_device_memory_info_v3(int card_id, int device_id, struct dcmi_g
         return ret;
     }
 
-    if (dcmi_board_chip_type_is_ascend_910b() == TRUE || dcmi_board_chip_type_is_ascend_910_93() == TRUE ||
-            dcmi_board_chip_type_is_ascend_950() == TRUE) {
+    if (!dcmi_get_support_feature_map()->supports_memory_info_v3) {
         gplog(LOG_ERR, "Device 910b 910_93 950 is not support.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -2266,7 +2193,7 @@ int dcmi_get_npu_device_memory_info_v3(int card_id, int device_id, struct dcmi_g
     ret = dsmi_get_memory_info(device_logic_id, &pdevice_memory_info);
     if (ret == DSMI_OK) {
         bool support_chip_type = (dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910b() ||
-            dcmi_board_chip_type_is_ascend_910());
+                                  dcmi_board_chip_type_is_ascend_910());
         if (support_chip_type) {
             memory_info->memory_size = pdevice_memory_info.memory_size / KB_TO_MB_TRANS_VALUE;
         } else {
@@ -2275,7 +2202,7 @@ int dcmi_get_npu_device_memory_info_v3(int card_id, int device_id, struct dcmi_g
         memory_info->freq = pdevice_memory_info.freq;
         memory_info->utiliza = pdevice_memory_info.utiliza;
         memory_info->memory_available = memory_info->memory_size -
-            memory_info->memory_size * memory_info->utiliza / DIGITAL_NUM_TO_PER;
+                                        memory_info->memory_size * memory_info->utiliza / DIGITAL_NUM_TO_PER;
     } else if (ret != DSMI_ERR_NOT_SUPPORT) {
         gplog(LOG_ERR, "call dsmi_get_memory_info failed. err is %d.", ret);
     }
@@ -2290,18 +2217,10 @@ int dcmi_get_npu_device_utilization_rate(int card_id, int device_id, int input_t
     int device_logic_id = 0;
     unsigned int tmp_rate = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
     /* dsmi_get_device_utilization_rate接口310场景下DDR内存占用率未考虑大页内存，
     暂时从新接口dsmi_get_memory_info_v2获取，等海思修复该问题再修改回来 */
@@ -2321,7 +2240,7 @@ int dcmi_get_npu_device_utilization_rate(int card_id, int device_id, int input_t
         *utilization_rate = (ret == DSMI_ERR_NOT_SUPPORT) ? (tmp_rate | (0x1 << DCMI_VF_FLAG_BIT)) : tmp_rate;
         if (*utilization_rate > DCMI_USAGE_MAX) {
             gplog(LOG_INFO, "Invalid usage obtained through dsmi_get_device_utilization_rate. usage is %u",
-                *utilization_rate);
+                  *utilization_rate);
             *utilization_rate = 0;
         }
     }
@@ -2329,24 +2248,16 @@ int dcmi_get_npu_device_utilization_rate(int card_id, int device_id, int input_t
     return dcmi_convert_error_code(ret);
 }
 
-int dcmi_get_npu_soc_sensor_info(
-    int card_id, int device_id, enum dcmi_manager_sensor_id sensor_id, union dcmi_sensor_info *sensor_info)
+int dcmi_get_npu_soc_sensor_info(int card_id, int device_id, enum dcmi_manager_sensor_id sensor_id,
+                                 union dcmi_sensor_info *sensor_info)
 {
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
     ret = dsmi_get_soc_sensor_info(device_logic_id, sensor_id, (TAG_SENSOR_INFO *)(void *)sensor_info);

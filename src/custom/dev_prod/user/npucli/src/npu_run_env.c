@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -33,7 +33,7 @@
 #include "npu_common.h"
 #include "npu_error_code.h"
 
-#define NPU_DOCKERENV_FILE    "/.dockerenv"
+#define NPU_DOCKERENV_FILE "/.dockerenv"
 
 int npu_is_in_docker_by_cgroup_file()
 {
@@ -133,8 +133,9 @@ int check_valid_info_operation_env(struct npu_smi_operate_info *operate_info)
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
 
-    if (npu_get_chip_type() == NPU_CHIP_910B && (npu_is_in_virtual_machine() ||
-        env_flag == ENV_PHYSICAL_PLAIN_CONTAINER || env_flag == ENV_VIRTUAL_PLAIN_CONTAINER)) {
+    if (npu_get_chip_type() == NPU_CHIP_910B &&
+        (npu_is_in_virtual_machine() || env_flag == ENV_PHYSICAL_PLAIN_CONTAINER ||
+         env_flag == ENV_VIRTUAL_PLAIN_CONTAINER)) {
         printf("This command cannot be executed on a VM or container.\n");
         return NPU_ERR_CODE_NOT_SUPPORT;
     }

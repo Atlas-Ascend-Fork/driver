@@ -149,11 +149,6 @@ static int svm_host_register_enable(u32 devid)
         return 0;
     }
 
-    /* Bounce-buffer mappings are limited and must be created explicitly through HOST_PINNED. */
-    if (svm_dbi_is_cc_vm()) {
-        return 0;
-    }
-
     g_support_register[devid] = true; /* svm_try_host_register* will call svm_host_register, which will judge if
                                          support_register */
     ret = svm_for_each_valid_handle(svm_try_host_register_existed_mem, (void *)&devid);

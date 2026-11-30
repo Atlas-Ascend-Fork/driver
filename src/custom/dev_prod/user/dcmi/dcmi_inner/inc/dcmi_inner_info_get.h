@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -12,8 +12,10 @@
 #define __DCMI_INNER_INFO_GET_H__
 
 #include <stdbool.h>
+#include "dcmi_symbol_control.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_common.h"
+#include "dcmi_network_intf.h"
 
 #ifdef __cplusplus
 #if __cplusplus
@@ -106,13 +108,10 @@ extern "C" {
 
 #define URMA_MAX_NAME 64
 
+#define NPU_PROCESS_NAME_MAX 16
+
 /* 单bit错误隔离页数量 */
 #define SINGLE_BIT_ERROR 0
-
-#define DCMI_QOS_MAIN_INDEX_OFFSET 8U
-#define DCMI_QOS_SUB_INDEX_OFFSET 16U
-#define DCMI_QOS_THIRD_INDEX_OFFSET 24U
-#define DCMI_QOS_INDEX_LEN 8U
 
 enum dcmi_tops_type {
     IS_310B_8TOPS_TYPE = 0,
@@ -195,6 +194,21 @@ struct dcmi_multi_utilization_rate {
     unsigned char aic_max_util;
     unsigned char aiv_max_util;
     unsigned char npu_util;
+};
+
+#define MAX_PERIOD 4
+
+struct dsmi_util_info_all {
+    unsigned int aic_util;
+    unsigned int aiv_util;
+    unsigned int aicore_util;
+    unsigned int npu_util;
+};
+
+struct npu_process_name_info {
+    int pid_count;
+    int pids[MAX_PROC_NUM_IN_DEVICE];
+    char names[MAX_PROC_NUM_IN_DEVICE][NPU_PROCESS_NAME_MAX];
 };
 
 extern struct dcmi_board_details_info g_board_details;
@@ -385,8 +399,7 @@ int dcmi_get_npu_current_fault_event(int card_id, int device_id, struct dcmi_eve
 
 int dcmi_get_npu_device_dvpp_ratio_info(int card_id, int device_id, struct dcmi_dvpp_ratio *usage);
 
-int dcmi_get_npu_proc_mem_info(int card_id, int device_id, struct dcmi_proc_mem_info *proc_info, int *proc_num,
-                               int proc_info_capacity);
+int dcmi_get_npu_proc_mem_info(int card_id, int device_id, struct dcmi_proc_mem_info *proc_info, int *proc_num);
 
 int dcmi_get_npu_device_cpu_freq_info(int card_id, int device_id, int *enable_flag);
 
@@ -437,9 +450,43 @@ int dcmiv2_get_device_chip_slot(int dev_id, int *chip_pos_id);
 
 int dcmiv2_get_fault_device_num_in_card(int dev_id, int *device_num);
 
-int dcmi_get_device_port_list_info_inner(unsigned int *main_board_id, struct dcmi_port_list_info *port_list_info);
+int dcmiv2_get_npu_container_pids(int card_id, int container_pids[], int max_proc_num);
+
+int dcmi_get_device_port_count_inner(unsigned int *mainboard_id, int *port_count);
+
+int dcmi_get_port_list_info_common(int dev_id, unsigned int phyid, unsigned int mainboard_id,
+                                   const struct dcmi_port_info **port_list_info_ptr);
+
+int dcmi_get_port_list_info_a5_pod_1d(int dev_id, unsigned int phyid, unsigned int mainboard_id,
+                                      const struct dcmi_port_info **port_list_info_ptr);
+
+int dcmi_get_port_list_info_a_k_950_non_1825_exp(int dev_id, unsigned int phyid, unsigned int mainboard_id,
+                                                 const struct dcmi_port_info **port_list_info_ptr);
+
+int dcmi_get_device_port_list_info_inner(int dev_id, unsigned int phyid, unsigned int *mainboard_id, int *port_nums,
+                                         struct dcmi_port_info *port_list_info);
+
+int dcmi_get_port_mode(int dev_id, struct dcmi_ub_port_info *ub_port_info, int *port_mode);
+
+int dcmi_copy_port_stats(struct ds_port_pkt_stats_info *ds_pkt_info, struct dcmi_port_pkt_stats_info *pkt_info);
+
+int dcmi_copy_port_avail_credit_info(struct dsmi_credit_info *dsmi_port_avail_credit_info,
+                                     struct dcmi_credit_info *port_avail_credit_info);
+
+DCMIDLL_HIDDEN int copy_rx_stats(struct ds_port_pkt_stats_info *ds_pkt_info, struct dcmi_port_pkt_stats_info *pkt_info);
+
+DCMIDLL_HIDDEN int copy_tx_stats(struct ds_port_pkt_stats_info *ds_pkt_info, struct dcmi_port_pkt_stats_info *pkt_info);
+
+DCMIDLL_HIDDEN int copy_core_mib_stats(struct ds_port_pkt_stats_info *ds_pkt_info,
+                                       struct dcmi_port_pkt_stats_info *pkt_info);
 
 int dcmi_get_ub_cpu_affinity_by_device_id(int dev_id, char *affinity_cpu, int *length);
+
+int dcmi_get_saturation_mode(int card_id, int device_id, unsigned int *enable_flag, unsigned int msg_type);
+
+int dcmiv2_get_dpucount_info(int dev_id, unsigned int *dpu_count);
+
+int dcmi_fill_npu_proc_names(const struct dcmi_proc_mem_info *proc_info, int proc_num, char (*proc_names)[16]);
 
 #ifndef _WIN32
 /* 新增的内部dsmi接口（未对外暴露），临时定义使用 */

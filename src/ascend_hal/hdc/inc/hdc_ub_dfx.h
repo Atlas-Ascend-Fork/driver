@@ -14,6 +14,7 @@
 #ifndef HDC_UT_TEST
 #include "mmpa_api.h"
 #endif
+#include "drv_user_common.h"
 
 #ifdef CFG_FEATURE_SUPPORT_UB
 

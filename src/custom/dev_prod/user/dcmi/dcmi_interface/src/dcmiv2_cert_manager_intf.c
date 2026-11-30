@@ -18,6 +18,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -29,6 +30,8 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_cert_manage_intf.h"
+#include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 
 int dcmiv2_revoke_device_sec_key(int dev_id, enum dcmi_revo_type input_type, const unsigned char *file_data,
                                  unsigned int file_size)
@@ -58,7 +61,7 @@ int dcmiv2_revoke_device_sec_key(int dev_id, enum dcmi_revo_type input_type, con
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -69,6 +72,7 @@ int dcmiv2_revoke_device_sec_key(int dev_id, enum dcmi_revo_type input_type, con
             if (err != DSMI_ERR_NOT_SUPPORT) {
                 gplog(LOG_ERR, "call dsmi_set_sec_revocation failed. err is %d.", err);
             }
+            gplog(LOG_OP, "set sec revocation failed. dev_id=%d, revo_type=%d, err=%d", dev_id, input_type, err);
             return dcmi_convert_error_code(err);
         }
     } else {
@@ -99,7 +103,7 @@ int dcmiv2_get_attest_akcert(int dev_id, unsigned char *ak_cert, unsigned int *a
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -115,12 +119,13 @@ int dcmiv2_get_attest_akcert(int dev_id, unsigned char *ak_cert, unsigned int *a
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    ret = memcpy_s(ak_cert, buffer_len, rep.data, rep.data_len);
+    *ak_cert_len = rep.data_len;
+
+    ret = memcpy_s(ak_cert, buffer_len, rep.data, *ak_cert_len);
     if (ret != 0) {
         gplog(LOG_ERR, "memcpy_s failed.(buffer_len=%d, ret=%d", buffer_len, ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
-    *ak_cert_len = rep.data_len;
 
     return ret;
 }
@@ -145,7 +150,7 @@ int dcmiv2_get_attest_evidence(int dev_id, struct attest_ctx *ctx, unsigned char
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }

@@ -684,22 +684,12 @@ static void trs_dfx_recv_timeout_print(struct trs_core_ts_inst *ts_inst, struct 
     u32 logic_cqid = logic_cq->cqid;
     u64 wait_start_ms = trs_tick_to_millisecond(recv_start_tick);
     u64 wait_end_ms = trs_tick_to_millisecond(trs_get_cpu_tick());
-    u32 head;
-    u32 tail;
 
     if (trs_sqcq_dfx_ratelimited()) {
         return;
     }
 
     if (err == -ETIMEDOUT) {
-        ka_task_spin_lock_bh(&logic_cq->lock);
-        head = logic_cq->head;
-        tail = logic_cq->tail;
-        ka_task_spin_unlock_bh(&logic_cq->lock);
-        if (head == tail) {
-            return;
-        }
-
         trs_info("wait logic cq result show, (tsid=%u, logic_cq_id=%u, version=%u, cqe_num=%u, timeout=%dms, "
                  "streamid=%u, taskid=%u, err=%d, wait_start_timestamp=%llums, wait_end_timestamp=%llums).\n",
                  tsid, logic_cqid, para->res[0], para->cqe_num, para->timeout, para->stream_id, para->task_id, err,

@@ -37,7 +37,6 @@ ADX_API AdxCommHandle AdxCreateCommHandle(AdxHdcServiceType type, int32_t devId,
 ADX_API int32_t AdxIsCommHandleValid(AdxCommConHandle handle);
 ADX_API void AdxDestroyCommHandle(AdxCommHandle handle);
 ADX_API int32_t AdxSendMsg(AdxCommConHandle handle, AdxString data, uint32_t len);
-ADX_API int32_t AdxSendMsgTimeout(AdxCommConHandle handle, AdxString data, uint32_t len, uint32_t timeout);
 ADX_API int32_t AdxRecvMsg(AdxCommHandle handle, IdeStrBufAddrT data, uint32_t *len, uint32_t timeout);
 ADX_API int32_t AdxGetAttrByCommHandle(AdxCommConHandle handle, int32_t attr, int32_t *value);
 ADX_API int32_t AdxRecvDevFileTimeout(AdxCommHandle handle, AdxString desPath, uint32_t timeout,

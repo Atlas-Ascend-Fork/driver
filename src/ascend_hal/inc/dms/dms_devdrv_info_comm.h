@@ -373,9 +373,6 @@ int dmanage_create_capability_group(int dev_id, int ts_id, struct capability_gro
 int dmanage_delete_capability_group(int dev_id, int ts_id, int group_id);
 int dmanage_get_capability_group_info(int dev_id, int ts_id, int group_id, struct capability_group_info *group_info,
                                       int group_count);
-int dms_create_capability_multi_group(int dev_id, struct capability_multi_group_info *multi_group_info);
-int dms_delete_capability_multi_group(int dev_id, struct capability_multi_group_info *multi_group_info);
-int dms_get_capability_multi_group(int dev_id, struct capability_multi_group_info *multi_group_info);
 int dmanage_get_ts_group_check_para(int group_id, int group_count);
 int dmanage_get_ts_group_num(unsigned int dev_id, unsigned int vfid, unsigned int sub_cmd, void *out_buf,
                              unsigned int *ret_size);

@@ -537,8 +537,7 @@ STATIC void devdrv_dma_fill_sq_desc(struct devdrv_dma_channel *dma_chan, struct 
     }
 
     if ((chip_type == HISI_CLOUD_V2) || (chip_type == HISI_CLOUD_V4) || (chip_type == HISI_MINI_V3) ||
-        (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4) || (chip_type == HISI_MINI_V5) ||
-        (chip_type == HISI_CLOUD_V6)) {
+        (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4)) {
         attr = DEVDRV_DMA_RO_RELEX_ORDER;
     }
 

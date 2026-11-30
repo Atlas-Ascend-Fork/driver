@@ -25,4 +25,10 @@ int show_ascend_chip_custom_op_secverify_enable_info(struct npu_smi_operate_info
 int show_ascend_chip_custom_op_secverify_mode_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_op_timeout_info(struct npu_smi_operate_info *operate_info);
 int show_custom_op_secverify_cert_info(struct npu_smi_operate_info *operate_info);
+int show_bf16_saturation_mode(struct npu_smi_operate_info *operate_info);
+int show_int_saturation_mode(struct npu_smi_operate_info *operate_info);
+void print_npu_spod_info_910_93(struct dcmi_spod_info *spod_info, int dpu_count);
+void print_npu_spod_info_950(struct dcmi_spod_info *spod_info, int dpu_count);
+int show_ascend_qos_mata_config_info(struct npu_smi_operate_info *operate_info);
+int show_ascend_swplugin_policy_info(struct npu_smi_operate_info *operate_info);
 #endif

@@ -1102,7 +1102,7 @@ STATIC int ubdrv_host_notifier_func(u32 udevid, enum uda_notified_action action)
 
     if (action == UDA_UPDATE_P2P_ADDR) {
         ka_base_atomic_inc(&g_decoder_info.query_stats.uda_trigger_cnt);
-        ret = ubdrv_query_host_mem_decoder_info(udevid, UBDRV_WARN_LEVEL); // D2H is enable, return 0
+        ret = ubdrv_query_host_mem_decoder_info(udevid, UBDRV_WARN_LEVEL);
         (void)ubdrv_query_device_mem_decoder_info(udevid, UBDRV_WARN_LEVEL);
     }
 

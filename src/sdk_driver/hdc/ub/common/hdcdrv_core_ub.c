@@ -25,7 +25,6 @@
 #include "hdcdrv_core_com_ub.h"
 #include "hdcdrv_cmd.h"
 #include "hdcdrv_cmd_ioctl.h"
-#include "hdcdrv_feature.h"
 #include "hdcdrv_proc_fs_ub.h"
 #include "hdcdrv_mem_pool_ub.h"
 #include "hdcdrv_ctrl_msg.h"
@@ -1656,11 +1655,6 @@ STATIC int hdcdrv_init_instance(u32 dev_id, ka_device_t *dev)
         return -EINVAL;
     }
 
-    if (hdcdrv_feature_init_by_chip(dev_id) != 0) {
-        hdcdrv_err("Calling hdcdrv_feature_init_by_chip failed\n");
-        return HDCDRV_ERR;
-    }
-
     hdc_dev = (struct hdcdrv_dev *)hdcdrv_vzalloc(sizeof(struct hdcdrv_dev), KA_SUB_MODULE_TYPE_0);
     if (hdc_dev == NULL) {
         hdcdrv_err("Alloc hdc dev failed. (dev_id=%u)\n", dev_id);
@@ -1795,8 +1789,6 @@ STATIC int hdcdrv_uninit_instance(u32 dev_id)
     g_hdc_ctrl.dev[dev_id] = NULL;
     hdcdrv_vfree(hdc_dev, KA_SUB_MODULE_TYPE_0);
     ka_task_mutex_unlock(&g_hdc_ctrl.dev_lock[dev_id]);
-
-    (void)hdcdrv_feature_uninit_by_chip(dev_id);
     return 0;
 }
 

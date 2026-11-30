@@ -87,7 +87,14 @@ static int rmo_mremap(ka_vm_area_struct_t *area)
     return -ENOTSUPP;
 }
 
-static ka_vm_operations_struct_t rmo_vm_ops = {ka_vm_ops_init_mremap(rmo_mremap)};
+int rmo_may_split(ka_vm_area_struct_t *vma, unsigned long addr);
+int rmo_may_split(ka_vm_area_struct_t *vma, unsigned long addr)
+{
+    return -EPERM;
+}
+
+static ka_vm_operations_struct_t rmo_vm_ops = {ka_vm_ops_init_mremap(rmo_mremap) ka_vm_ops_init_may_split(rmo_may_split)
+                                                   ka_vm_ops_init_split(rmo_may_split)};
 
 static int rmo_mmap(ka_file_t *file, ka_vm_area_struct_t *vma)
 {

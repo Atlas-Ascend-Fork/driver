@@ -14,6 +14,7 @@
 #if defined(CA_CONFIG_LLT) || defined(CONFIG_LLT)
 #include "stub_ssl.h"
 #else
+#include <openssl/ossl_typ.h>
 #include <openssl/rand.h>
 #include <openssl/ssl.h>
 #include <openssl/ossl_typ.h>
@@ -34,9 +35,7 @@
 
 #define MAX_TLS_CFG_COUNT 18
 #define MAX_TLS_CA_ALIAS_LEN 63
-#define TLS_RES_LEN 160
 
-#define MAX_CERT_COUNT (15U)
 #define MAX_SHOW_INFO_COUNT 16
 #define MAX_CA_CERT_INDEX 14
 #define CA_CERT_BEGIN_INDEX 2
@@ -51,20 +50,12 @@
 #define TIME_LEN 26
 #define TLS_TYPE_LEN 10
 
-#define TLS_MAGIC_WORDS_LEN 8
-
-#define TLS_SALT_LEN 48
-#define IV_LEN 16
-
 #define BLOCK_KY_LEN 32
 
 #define PWD_MIN_LEN 8
 #define PWD_MAX_LEN 15
 #define PWD_MAX_ENC_LEN 15
 #define FGETS_MAX_LEN 32
-#define PWD_ENC_LEN 256
-#define WORK_KEY_LEN 516
-#define TAG_LEN 16
 
 #define ENVELOPE_SYMM_KY_LEN 32
 #define ENVELOPE_SYMM_ENC_KY_LEN 512
@@ -76,8 +67,6 @@
 #define PWD_SYMBOL_INDEX 3
 
 #define PWD_COMPLEXITY_THR 2
-
-#define TLS_ITER_MAX_NUM 10000
 
 #define START_TIME 0
 #define END_TIME 1
@@ -109,17 +98,6 @@ struct cert_status_info {
     unsigned int tls_status;
     unsigned int crl_status;
     unsigned int tlsca_status;
-};
-
-enum tls_err_num {
-    TLS_CERT_LOAD_ERR = -101,
-    TLS_CERT_VERIFY_ERR = -102,
-    TLS_CERT_KYMATCH_ERR = -103,
-    TLS_CERT_LACK_PUB_ERR = -104,
-    TLS_CERT_DISCONSEQ_ERR = -105,
-    TLS_CERT_CTX_INIT_ERR = -106,
-    TLS_CERT_EXPIRED_ERR = -107,
-    TLS_CERT_ILLEGAL_ERR = -108,
 };
 
 #define TLS_CA_CERT (-1)
@@ -155,6 +133,20 @@ enum tls_cert_tpye {
 // flash mode won't use kmc
 #define TLS_MNG_INFO_VERSION_1 0x00010000
 
+#ifndef HCCN_TLS_H
+#define TLS_RES_LEN 160
+#define MAX_CERT_COUNT (15U)
+
+#define TLS_MAGIC_WORDS_LEN 8
+
+#define TLS_SALT_LEN 48
+#define IV_LEN 16
+#define PWD_ENC_LEN 256
+#define WORK_KEY_LEN 516
+#define TAG_LEN 16
+
+#define TLS_ITER_MAX_NUM 10000
+
 struct tls_cert_mng_info {
     char magic_words[TLS_MAGIC_WORDS_LEN]; /* 1234567 */
     unsigned int cert_count;               /* num of certs */
@@ -189,6 +181,7 @@ struct tls_cert_mng_info {
     unsigned int version;
     char res[TLS_RES_LEN];
 };
+#endif
 
 #define TLS_CA_SSL_NEW_CERT_LEN 3072
 #define TLS_CA_SSL_MAX_NEW_CERT_NUM 8

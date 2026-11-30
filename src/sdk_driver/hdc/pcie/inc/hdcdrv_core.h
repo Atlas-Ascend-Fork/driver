@@ -29,7 +29,6 @@
 #include "hdcdrv_mem_com.h"
 #include "hdcdrv_dfx.h"
 #include "hdcdrv_chan.h"
-#include "hdcdrv_feature.h"
 
 #ifdef CFG_FEATURE_VFIO
 #include "hdcdrv_adapter.h"
@@ -89,12 +88,18 @@
 #if defined(CFG_FEATURE_VFIO) || defined(CFG_FEATURE_VFIO_DEVICE) || defined(CFG_FEATURE_SRIOV)
 #define HDCDRV_SERVER_PROCESS_MAX_NUM (32 * HDCDRV_DEV_MAX_VDEV_PER_DEVICE)
 #else
+#ifdef CFG_FEATURE_PROCESS_NUM_LITE
+#define HDCDRV_SERVER_PROCESS_MAX_NUM 32
+#else
 #define HDCDRV_SERVER_PROCESS_MAX_NUM 64
+#endif
 #endif
 
 #define HDCDRV_SESSION_UNIQUE_VALUE_MASK 0x3FFFFFFFU
 #define HDCDRV_SESSION_UNIQUE_VALUE_HOST_FLAG 0x80000000U
 #define HDCDRV_SESSION_UNIQUE_VALUE_DEVICE_FLAG 0xC0000000U
+
+#define DEVDRV_STATUS_HDC_CLOSE_FLAG 0xEEEEDDDDU
 
 #define HDCDRV_DEVID_MASK 0x3FULL
 #define HDCDRV_FID_MASK 0x1FULL
@@ -158,7 +163,6 @@ struct hdcdrv_dev {
     struct hdcdrv_dev_fmem fmem;
     u32 host_pm_or_vm_flag;
     bool is_mdev_vm_boot_mode;
-    u32 chip_type;
 };
 
 struct hdcdrv_fast_rx {
@@ -343,7 +347,6 @@ struct hdcdrv_peer_st_ctrl {
 
 extern struct hdcdrv_ctrl *hdc_ctrl;
 extern struct hdcdrv_node_tree_ctrl *hdc_node_tree;
-
 extern int hdcdrv_get_service_level(u32 service_type);
 extern long hdcdrv_session_alive_check(int session_fd, int dev_id, u32 unique_val);
 
@@ -470,6 +473,10 @@ int hdcdrv_service_log_limit_init(int service_type);
 void hdcdrv_service_init(struct hdcdrv_service *service);
 long hdcdrv_server_free(struct hdcdrv_service *service, int dev_id, int service_type);
 void hdcdrv_service_res_uninit(struct hdcdrv_service *service, int server_type);
+typedef int (*wake_up_context_status)(ka_pid_t pid, u32 devid, u32 status);
+typedef int (*report_process_status)(ka_pid_t pid, u32 status);
+typedef int (*bandwidth_limit_check)(struct vmng_bandwidth_check_info *info);
+int hdcdrv_report_process_status(ka_pid_t pid, u32 status);
 
 void hdcdrv_get_mempool_size(u32 *small_packet_num, u32 *huge_packet_num);
 u32 hdcdrv_get_hdc_mempool_level(void);
@@ -499,6 +506,5 @@ int hdcdrv_peer_fault_notify(u32 status);
 int hdcdrv_get_peer_id_by_devid(u32 devid, u32 *peer_id);
 int hdcdrv_get_devid_by_peer_id(u32 peer_id, u32 *devid);
 struct hdcdrv_node_tree_ctrl *hdcdrv_new_tree_init(void);
-void hdcdrv_wake_up_context_status(const struct hdcdrv_session *session);
 
 #endif // _DEVDRV_MAIN_H_

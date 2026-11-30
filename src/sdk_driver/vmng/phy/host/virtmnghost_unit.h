@@ -18,7 +18,6 @@
 #include "ka_memory_pub.h"
 #include "ka_kernel_def_pub.h"
 #include "vmng_kernel_interface.h"
-#include "virtmnghost_feature.h"
 #include "ascend_dev_num.h"
 #include "hw_vdavinci.h"
 
@@ -116,7 +115,6 @@ struct vmngh_pci_dev {
     void *ctrl_msg_chan;
     struct vmng_bandwith_ctrl bw_ctrl;
     u32 vm_full_spec_enable;
-    vmng_feature_bitmap_t features;
 };
 
 struct vmngh_unit {

@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -27,16 +27,16 @@
 #define write _write
 #define close _close
 #define unlink _unlink
-#define R_OK 4   /* Test for read permission.  */
-#define W_OK 2   /* Test for write permission.  */
-#define F_OK 0   /* Test for existence.  */
+#define R_OK 4 /* Test for read permission.  */
+#define W_OK 2 /* Test for write permission.  */
+#define F_OK 0 /* Test for existence.  */
 #define ROOT_UID 0
 #define FILE_PERMISSION_755 (_S_IREAD | _S_IWRITE)
 #define MCU_LOG_PATH "C:\\Program Files\\Huawei\\npu-smi\\log\\mcu_log\\"
 #define MCU_UPDATE_TEMP_PATH "C:\\Program Files\\Huawei\\npu-smi\\update\\mcu_update\\"
-#define CRL_PATH  "C:\\Program Files\\Huawei\\npu-smi\\hwsipcrl\\ascendsip.crl"
+#define CRL_PATH "C:\\Program Files\\Huawei\\npu-smi\\hwsipcrl\\ascendsip.crl"
 #define CRL_PATH_PSS "C:\\Program Files\\Huawei\\npu-smi\\hwsipcrl\\ascendsip_new.crl"
-#define CRL_SAVE_PATH  "C:\\Program Files\\Huawei\\npu-smi\\hwsipcrl\\"
+#define CRL_SAVE_PATH "C:\\Program Files\\Huawei\\npu-smi\\hwsipcrl\\"
 #define pid_t DWORD
 #define GETTID GetCurrentThreadId
 #define S_IRUSR 0400
@@ -82,4 +82,4 @@ int chown(const char *path, int owner, int group);
 
 pid_t GETTID(void);
 #endif
-#endif      /* __DCMI_OS_ADAPTER_H__ */
+#endif /* __DCMI_OS_ADAPTER_H__ */

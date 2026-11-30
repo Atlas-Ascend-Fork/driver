@@ -24,9 +24,6 @@
 #include "svm_proc_mng.h"
 #include "svm_heap_mng.h"
 #include "svm_mem_mng.h"
-#ifndef UVM_OPEN
-#include "uvm_heap_mng.h"
-#endif
 #include "svm_cgroup_mng.h"
 #include "svm_mem_query.h"
 #include "svm_kernel_interface.h"
@@ -71,31 +68,11 @@ STATIC void devmm_chan_update_msg_process_id(struct devmm_chan_msg_head *msg_hea
         msg_head->process_id.vfid = 0;
     }
 }
-#ifndef UVM_OPEN
-bool devmm_is_static_uvm_reserve_addr(struct devmm_svm_process *svm_proc, u64 va)
-{
-    return ((va >= svm_proc->uvm_start_addr) && (va <= svm_proc->uvm_end_addr));
-}
-#endif
 bool devmm_is_static_reserve_addr(struct devmm_svm_process *svm_proc, u64 va)
 {
     return ((va >= svm_proc->start_addr && va <= svm_proc->end_addr) ||
             (va >= svm_proc->host_pin_start_addr && va <= svm_proc->host_pin_end_addr));
 }
-#ifndef UVM_OPEN
-bool devmm_va_is_not_uvm_process_addr(const struct devmm_svm_process *svm_process, unsigned long va)
-{
-    if (svm_process == NULL) {
-        return DEVMM_TRUE;
-    }
-
-    if (devmm_is_static_uvm_reserve_addr((struct devmm_svm_process *)svm_process, va)) {
-        return false;
-    }
-
-    return true;
-}
-#endif
 bool devmm_va_is_not_svm_process_addr(const struct devmm_svm_process *svm_process, unsigned long va)
 {
     if (svm_process == NULL) {
@@ -430,58 +407,33 @@ void devmm_unmap_page_from_vma_owner(struct devmm_svm_process *svm_proc, ka_vm_a
     u32 stamp = (u32)ka_jiffies;
     u64 i, temp_addr, paddr;
     ka_page_t *pg = NULL;
-#ifndef UVM_OPEN
-    if (devmm_is_static_uvm_reserve_addr(svm_proc, vaddr)) {
-        devmm_phy_addr_attr_pack(svm_proc, DEVMM_HUGE_PAGE_TYPE, 0, false, &attr);
-    } else {
-#endif
-        if (devmm_try_cont_unmap_page(svm_proc, vma, vaddr, num, true) == true) {
-            return;
-        }
-        devmm_phy_addr_attr_pack(svm_proc, DEVMM_NORMAL_PAGE_TYPE, 0, false, &attr);
-#ifndef UVM_OPEN
+    if (devmm_try_cont_unmap_page(svm_proc, vma, vaddr, num, true) == true) {
+        return;
     }
-#endif
+#ifndef EMU_ST
+    devmm_phy_addr_attr_pack(svm_proc, DEVMM_NORMAL_PAGE_TYPE, 0, false, &attr);
 
     for (i = 0; i < num; i++) {
         int ret;
-#ifndef UVM_OPEN
-        if (devmm_is_static_uvm_reserve_addr(svm_proc, vaddr)) {
-            temp_addr = vaddr + (i << UVM_PAGE_SHIFT);
-        } else {
-#endif
-            temp_addr = vaddr + (i << KA_MM_PAGE_SHIFT);
-#ifndef UVM_OPEN
-        }
-#endif
+        temp_addr = vaddr + (i << KA_MM_PAGE_SHIFT);
         ret = devmm_va_to_pa(vma, temp_addr, &paddr);
         if (ret != 0) {
             devmm_drv_err("Devmm_va_to_pa fail. (va=0x%llx; ret=%d)\n", temp_addr, ret);
             continue;
         }
-#ifndef UVM_OPEN
-        if (devmm_is_static_uvm_reserve_addr(svm_proc, vaddr)) {
-            devmm_zap_vma_ptes(vma, temp_addr, DEVMM_UVM_PAGE_SIZE);
+        devmm_zap_vma_ptes(vma, temp_addr, KA_MM_PAGE_SIZE);
+        if (devmm_va_is_in_svm_range(temp_addr)) {
+            if (devmm_pa_is_remote_addr(paddr)) {
+                continue;
+            }
             pg = devmm_pa_to_page(paddr);
             devmm_proc_free_pages(svm_proc, &attr, &pg, 1);
             devmm_try_cond_resched(&stamp);
-        } else {
-#endif
-            devmm_zap_vma_ptes(vma, temp_addr, KA_MM_PAGE_SIZE);
-            if (devmm_va_is_in_svm_range(temp_addr)) {
-                if (devmm_pa_is_remote_addr(paddr)) {
-                    continue;
-                }
-                pg = devmm_pa_to_page(paddr);
-                devmm_proc_free_pages(svm_proc, &attr, &pg, 1);
-                devmm_try_cond_resched(&stamp);
-            }
-#ifndef UVM_OPEN
         }
-#endif
     }
 
     return;
+#endif
 }
 
 void devmm_unmap_page_from_vma_custom(struct devmm_svm_process *svm_proc, ka_vm_area_struct_t *vma, u64 vaddr, u64 num)
@@ -528,27 +480,18 @@ static void _devmm_unmap_pages_owner(struct devmm_svm_process *svm_proc, u64 vad
 void devmm_unmap_pages_owner(struct devmm_svm_process *svm_proc, u64 vaddr, u64 num)
 {
     u32 i;
-#ifndef UVM_OPEN
-    if (devmm_is_static_uvm_reserve_addr(svm_proc, vaddr)) {
-        _devmm_unmap_pages_owner(svm_proc, vaddr, num);
-        return;
-    } else {
-#endif
-        for (i = 0; i < DEVMM_CUSTOM_PROCESS_NUM; i++) {
-            ka_task_mutex_lock(&svm_proc->custom[i].proc_lock);
-        }
-        if (devmm_is_support_double_pgtable() && devmm_is_static_reserve_addr(svm_proc, vaddr)) {
-            _devmm_unmap_pages_owner(svm_proc, devmm_double_pgtable_get_offset_addr(vaddr), num);
-        }
-        _devmm_unmap_pages_owner(svm_proc, vaddr, num);
-        for (i = 0; i < DEVMM_CUSTOM_PROCESS_NUM; i++) {
-            ka_task_mutex_unlock(&svm_proc->custom[i].proc_lock);
-        }
-
-        return;
-#ifndef UVM_OPEN
+    for (i = 0; i < DEVMM_CUSTOM_PROCESS_NUM; i++) {
+        ka_task_mutex_lock(&svm_proc->custom[i].proc_lock);
     }
-#endif
+    if (devmm_is_support_double_pgtable() && devmm_is_static_reserve_addr(svm_proc, vaddr)) {
+        _devmm_unmap_pages_owner(svm_proc, devmm_double_pgtable_get_offset_addr(vaddr), num);
+    }
+    _devmm_unmap_pages_owner(svm_proc, vaddr, num);
+    for (i = 0; i < DEVMM_CUSTOM_PROCESS_NUM; i++) {
+        ka_task_mutex_unlock(&svm_proc->custom[i].proc_lock);
+    }
+
+    return;
 }
 
 static void devmm_unmap_pages_custom(struct devmm_svm_process *svm_proc, u64 vaddr, u64 num)
@@ -573,28 +516,11 @@ static void devmm_unmap_pages_custom(struct devmm_svm_process *svm_proc, u64 vad
 
     return;
 }
-#ifndef UVM_OPEN
-static void devmm_unmap_pages_all(struct devmm_svm_process *svm_proc, u64 vaddr, u64 page_num)
-{
-    devmm_unmap_pages_custom(svm_proc, vaddr, page_num);
-    devmm_unmap_pages_owner(svm_proc, vaddr, page_num);
-}
-
-void devmm_unmap_pages(struct devmm_svm_process *svm_proc, u64 vaddr, u64 page_num)
-{
-    if (devmm_is_static_uvm_reserve_addr(svm_proc, vaddr)) {
-        devmm_unmap_pages_owner(svm_proc, vaddr, page_num);
-    } else {
-        devmm_unmap_pages_all(svm_proc, vaddr, page_num);
-    }
-}
-#else
 void devmm_unmap_pages(struct devmm_svm_process *svm_proc, u64 vaddr, u64 page_num)
 {
     devmm_unmap_pages_custom(svm_proc, vaddr, page_num);
     devmm_unmap_pages_owner(svm_proc, vaddr, page_num);
 }
-#endif
 static void _devmm_zap_owner_ptes_range(struct devmm_svm_process *svm_proc, u64 va, u64 page_num)
 {
     ka_vm_area_struct_t *vma = NULL;
@@ -631,28 +557,6 @@ static u64 devmm_get_cont_page_num(ka_page_t **inpages, u64 page_num)
     }
     return cont_num;
 }
-#ifndef UVM_OPEN
-static int devmm_insert_uvm_pages_to_vma_owner(ka_vm_area_struct_t *vma, u64 va, u64 page_num, ka_page_t **inpages,
-                                               ka_pgprot_t vm_page_prot)
-{
-    u64 i;
-    u32 stamp = (u32)ka_jiffies;
-    int ret;
-
-    for (i = 0; i < page_num; ++i) {
-        ret = ka_mm_remap_pfn_range(vma, va + DEVMM_UVM_PAGE_SIZE * i, ka_mm_page_to_pfn(inpages[i]),
-                                    DEVMM_UVM_PAGE_SIZE, vm_page_prot);
-        if (ret != 0) {
-            devmm_drv_err("Remap_pfn_range failed. (ret=%d, va=0x%llx, i=%llu, page_num=%llu)\n", ret, va, i, page_num);
-            devmm_zap_vma_ptes(vma, va, DEVMM_UVM_PAGE_SIZE * i);
-            return -ENOMEM;
-        }
-        devmm_try_cond_resched(&stamp);
-    }
-
-    return 0;
-}
-#endif
 static int devmm_insert_svm_pages_to_vma_owner(ka_vm_area_struct_t *vma, u64 va, u64 page_num, ka_page_t **inpages,
                                                ka_pgprot_t vm_page_prot)
 {
@@ -680,15 +584,7 @@ static int devmm_insert_svm_pages_to_vma_owner(ka_vm_area_struct_t *vma, u64 va,
 int devmm_insert_pages_to_vma_owner(ka_vm_area_struct_t *vma, u64 va, u64 page_num, ka_page_t **inpages,
                                     ka_pgprot_t vm_page_prot)
 {
-#ifndef UVM_OPEN
-    if (devmm_va_is_in_uvm_range(va)) {
-        return devmm_insert_uvm_pages_to_vma_owner(vma, va, page_num, inpages, vm_page_prot);
-    } else {
-#endif
-        return devmm_insert_svm_pages_to_vma_owner(vma, va, page_num, inpages, vm_page_prot);
-#ifndef UVM_OPEN
-    }
-#endif
+    return devmm_insert_svm_pages_to_vma_owner(vma, va, page_num, inpages, vm_page_prot);
 }
 
 static int _devmm_pages_remap_owner(struct devmm_svm_process *svm_proc, u64 va, u64 page_num, ka_page_t **inpages,
@@ -704,7 +600,9 @@ static int _devmm_pages_remap_owner(struct devmm_svm_process *svm_proc, u64 va, 
 
     ret = devmm_insert_pages_to_vma_owner(vma, va, page_num, inpages, vm_page_prot);
     if (ret != 0) {
+#ifndef EMU_ST
         devmm_drv_info("Insert pages vma cp completed. (ret=%d; va=0x%llx)\n", ret, va);
+#endif
         return ret;
     }
 
@@ -833,21 +731,17 @@ int devmm_pages_remap(struct devmm_svm_process *svm_proc, u64 va, u64 page_num, 
 
     ret = devmm_pages_remap_owner(svm_proc, va, page_num, inpages, page_prot);
     if (ret != 0) {
+#ifndef EMU_ST
         devmm_drv_info("Devmm insert pages to vma completed. (ret=%d; page_num=%llu)\n", ret, page_num);
+#endif
         return ret;
     }
-#ifndef UVM_OPEN
-    if (!devmm_is_static_uvm_reserve_addr(svm_proc, va)) {
-#endif
-        ret = devmm_pages_remap_custom(svm_proc, va, page_num, inpages, page_prot);
-        if (ret != 0) {
-            devmm_drv_err("Devmm_insert_pages_custom fail. (page_num=%llu; ret=%d)\n", page_num, ret);
-            devmm_zap_owner_ptes_range(svm_proc, va, page_num);
-            return ret;
-        }
-#ifndef UVM_OPEN
+    ret = devmm_pages_remap_custom(svm_proc, va, page_num, inpages, page_prot);
+    if (ret != 0) {
+        devmm_drv_err("Devmm_insert_pages_custom fail. (page_num=%llu; ret=%d)\n", page_num, ret);
+        devmm_zap_owner_ptes_range(svm_proc, va, page_num);
+        return ret;
     }
-#endif
 
     return 0;
 }
@@ -915,65 +809,21 @@ STATIC struct devmm_svm_heap *devmm_svm_get_heap_proc(struct devmm_svm_process *
     u32 heap_idx;
 
     if (devmm_is_in_host_pin_range(va)) {
-        heap_idx = (u32)((va - svm_proc->host_pin_start_addr) / DEVMM_HEAP_SIZE);
-        if (heap_idx < DEVMM_MAX_HOST_PIN_HEAP_NUM) {
-            heap = svm_proc->host_pin_heaps[heap_idx];
-            if (devmm_check_heap_is_entity(heap)) {
-                return heap; /* reserve uva: SUB_RESERVE_TYPE */
-            }
-        }
-        return svm_proc->host_pin_heap; /* halMemAlloc uva: SUB_HOST_TYPE */
+        return svm_proc->host_pin_heap;
     }
 
     heap_idx = (u32)((va - svm_proc->start_addr) / DEVMM_HEAP_SIZE);
-    heap = devmm_get_heap_by_idx(svm_proc, heap_idx, false);
+    heap = devmm_get_heap_by_idx(svm_proc, heap_idx);
     if (devmm_check_heap_is_entity(heap) == false) {
         return NULL;
     }
 
     return heap;
 }
-#ifndef UVM_OPEN
-struct devmm_uvm_heap *devmm_uvm_get_heap(struct devmm_svm_process *svm_proc, unsigned long va)
-{
-    if (devmm_va_is_not_uvm_process_addr(svm_proc, va)) {
-        return NULL;
-    }
-    return svm_proc->uvm_heap;
-}
-#endif
-struct devmm_svm_heap *devmm_soma_get_heap(struct devmm_svm_process *svm_proc, unsigned long va)
-{
-    if (devmm_va_is_not_soma_process_addr(svm_proc, va)) {
-        return NULL;
-    }
-    return svm_proc->soma_heap;
-}
-
-bool devmm_is_static_soma_reserve_addr(struct devmm_svm_process *svm_proc, u64 va)
-{
-    return ((va >= svm_proc->soma_start_addr) && (va < svm_proc->soma_end_addr));
-}
-
-bool devmm_va_is_not_soma_process_addr(const struct devmm_svm_process *svm_process, unsigned long va)
-{
-    if (svm_process == NULL) {
-        return DEVMM_TRUE;
-    }
-
-    if (devmm_is_static_soma_reserve_addr((struct devmm_svm_process *)svm_process, va)) {
-        return false;
-    }
-
-    return true;
-}
-
 struct devmm_svm_heap *devmm_svm_get_heap(struct devmm_svm_process *svm_proc, unsigned long va)
 {
-    if (devmm_va_is_in_soma_range(va)) {
-        devmm_drv_info("try to visit soma heap on device, va= 0x%lx, soma_start=0x%lx, soma_end=0x%lx\n", va,
-                       svm_proc->soma_start_addr, svm_proc->soma_end_addr);
-        return svm_proc->soma_heap;
+    if (devmm_is_in_host_pin_range(va)) {
+        return svm_proc->host_pin_heap;
     }
     if (devmm_va_is_not_svm_process_addr(svm_proc, va)) {
         return NULL;
@@ -1017,11 +867,7 @@ int devmm_svm_proc_and_heap_get(struct devmm_svm_process_id *process_id, u64 va,
                       process_id->devid, process_id->vfid);
         return -ESRCH;
     }
-    if (devmm_is_static_soma_reserve_addr(*svm_proc, va)) {
-        *heap = devmm_soma_get_heap(*svm_proc, va);
-    } else {
-        *heap = devmm_svm_heap_get(*svm_proc, va);
-    }
+    *heap = devmm_svm_heap_get(*svm_proc, va);
     if (*heap == NULL) {
         devmm_svm_proc_put(*svm_proc);
         devmm_drv_err("Vaddress is error. (va=0x%llx; hostpid=%d; devid=%d; vfid=%d)\n", va, process_id->hostpid,
@@ -1049,9 +895,11 @@ void devmm_chan_set_host_device_page_size(void)
     devmm_svm->svm_page_shift = DEVMM_MAX(devmm_svm->host_page_shift, devmm_svm->device_page_shift);
 
     if (devmm_svm->device_hpage_shift < devmm_svm->host_page_shift) {
+#ifndef EMU_ST
         devmm_drv_err("Device_huge_page_shift less than host_page_shift. (device_hpage_shift=%u; "
                       "host_page_shift=%u)\n",
                       devmm_svm->device_hpage_shift, devmm_svm->host_page_shift);
+#endif
         return;
     } else {
         /* device huge page size is 2M ,host do not has huge page,just 4k/16k/64k */
@@ -1078,11 +926,13 @@ void devmm_chan_set_host_device_page_size(void)
 
     devmm_svm->page_size_inited = 1;
 
+#ifndef EMU_ST
     devmm_drv_info("Shift info. (host_page_shift=%u; host_hpage_shift=%u; device_page_shift=%u; "
                    "device_hpage_shift=%u; h2dh_adjustorder=%u; h2d_adjustorder=%u) \n",
                    devmm_svm->host_page_shift, devmm_svm->host_hpage_shift, devmm_svm->device_page_shift,
                    devmm_svm->device_hpage_shift, devmm_svm->host_page2device_hpage_order,
                    devmm_svm->host_page2device_page_order);
+#endif
 
     devmm_drv_info("Size info. (host_page_size=%u; host_hpage_size=%u; "
                    "device_page_size=%u; device_hpage_size=%u; svm_page_size=%u)\n",
@@ -1238,9 +1088,7 @@ STATIC int devmm_chan_get_heap(struct devmm_chan_addr_head *addr_head, const str
         *heap = NULL;
         return 0;
     }
-
     *heap = devmm_svm_get_heap(svm_proc, addr_head->va);
-
     if (*heap == NULL) {
         devmm_drv_err_if(
             ((msg_bitmap & DEVMM_MSG_RETURN_OK_MASK) == 0),
@@ -1312,7 +1160,9 @@ int devmm_chan_msg_dispatch(void *msg, u32 in_data_len, u32 out_data_len, u32 *a
 #endif
 
     if (head_msg->process_id.vfid >= DEVMM_MAX_VF_NUM) {
+#ifndef EMU_ST
         devmm_drv_err("Message_id is invalid (msg_id=%u; vfid=%d)\n", msg_id, head_msg->process_id.vfid);
+#endif
         ret = -EINVAL;
         goto save_msg_ret;
     }

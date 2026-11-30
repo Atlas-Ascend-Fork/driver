@@ -14,6 +14,7 @@ set(hccn_tool_list
     tool_cmd_err.c
     tool_cmd_parse.c
     tool_shell_ops.c
+    tool_shell_depend.c
     tool_tcpip_ops.c
     tool_ubase_ops.c
     tool_bw_ops.c
@@ -29,6 +30,9 @@ set(hccn_tool_list
     ${DRIVER_CUST_DIR}/network/common/ascend950/ascend_hal_dl.c
     ${DRIVER_CUST_DIR}/network/common/ascend950/file_opt.c
     ${DRIVER_CUST_DIR}/network/common/ascend950/network_comm.c
+    ${DRIVER_CUST_DIR}/network/hccn/ascend950/common/hccn_media_comm.c
+    ${DRIVER_CUST_DIR}/network/dsmi/ascend950/ds_net_interface.c
+    ${DRIVER_CUST_DIR}/network/dsmi/ascend950/dsmi_common.c
 )
 
 add_executable(hccn_tool ${hccn_tool_list})
@@ -78,6 +82,8 @@ target_link_directories(hccn_tool PRIVATE
 
 target_compile_definitions(hccn_tool PRIVATE
     DRV_HOST
+    NETWORK_HOST
+    COMM_ERR_FULL
     OPENSSL_SUPPRESS_DEPRECATED
 )
 

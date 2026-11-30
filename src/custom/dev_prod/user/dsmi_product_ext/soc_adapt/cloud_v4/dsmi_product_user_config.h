@@ -20,7 +20,7 @@
 #define GUID_INFO_CONFIG_SIZE 32
 
 #define DEFAULT_EXPIERD_THRESHOLD ("0x5A")    // default: 90 days
-#define MB_CONFIG_MAIN_BLOCK_OFFSET 0x21D0000 // 具体范围查看 g_flash_ctrl
+#define MB_CONFIG_MAIN_BLOCK_OFFSET 0x23D0000 // 具体范围查看 g_flash_ctrl
 #define MB_CONFIG_EXPIRED_OFFSET 0
 
 #ifdef DSMI_PRODUCT_USER_INTERFACE

@@ -239,52 +239,14 @@ static void destroy_share_mbuf(struct share_mbuf *s_mbuf)
     (void)buff_free(s_mbuf->blk_id, s_mbuf, s_mbuf_head);
 }
 
-static void mbuf_alloc_info_set(struct mem_info_t *info, int grp_id, unsigned long flag, uint64_t size,
-                                unsigned int align)
-{
-    int grp_id_val = grp_id;
-    if (grp_id != buff_get_default_pool_id()) {
-        buff_warn("Grp_id is not alloc_id. (grp_id=%d; alloc_id=%d)\n", grp_id_val, buff_get_default_pool_id());
-        grp_id_val = buff_get_default_pool_id();
-    }
-    info->grp_id = grp_id_val;
-    info->flag = flag;
-    info->size = size;
-    info->align = align;
-    info->alloc_type = MZ_ALLOC_TYPE_NORMAL;
-}
-
-static drvError_t mbuf_data_block_alloc(struct mem_info_t *info, char **buff_data, uint32_t *data_blk_id,
-                                        struct uni_buff_head_t **data_head)
-{
-    char *data = NULL;
-    drvError_t ret;
-
-    ret = memzone_alloc_buff(info, (void **)&data, data_blk_id);
-    if (ret != DRV_ERROR_NONE) {
-        buff_err("buff_alloc buff_data error:%d!\n", ret);
-        return ret;
-    }
-
-    *data_head = (struct uni_buff_head_t *)(((uintptr_t)data - info->offset) - sizeof(**data_head));
-    if (*data_head == NULL) {
-        buff_err("set data type error, get head failed\n");
-        (void)halBuffFree(data);
-        return DRV_ERROR_INVALID_VALUE;
-    }
-    (*data_head)->mbuf_data_flag = UNI_MBUF_DATA_ENABLE;
-    *buff_data = data;
-
-    return DRV_ERROR_NONE;
-}
-
 int halMbufAllocEx(uint64_t size, unsigned int align, unsigned long flag, int grp_id, Mbuf **mbuf)
 {
+    struct uni_buff_head_t *data_head = NULL;
     struct share_mbuf *s_mbuf = NULL;
     struct Mbuf *tmp_mbuf = NULL;
     char *buff_data = NULL;
-    struct uni_buff_head_t *data_head = NULL;
     struct mem_info_t info;
+    int grp_id_val = grp_id;
     drvError_t ret;
     uint32_t data_blk_id;
 
@@ -298,16 +260,33 @@ int halMbufAllocEx(uint64_t size, unsigned int align, unsigned long flag, int gr
         return (int)DRV_ERROR_INVALID_VALUE;
     }
 
-    mbuf_alloc_info_set(&info, grp_id, flag, size, align);
-    ret = mbuf_data_block_alloc(&info, &buff_data, &data_blk_id, &data_head);
+    if (grp_id_val != buff_get_default_pool_id()) {
+        buff_warn("Grp_id is not alloc_id. (grp_id=%d; alloc_id=%d)\n", grp_id_val, buff_get_default_pool_id());
+        grp_id_val = buff_get_default_pool_id();
+    }
+
+    info.grp_id = grp_id_val;
+    info.flag = flag;
+    info.size = size;
+    info.align = align;
+    info.alloc_type = MZ_ALLOC_TYPE_NORMAL;
+    ret = memzone_alloc_buff(&info, (void **)&buff_data, &data_blk_id);
     if (ret != DRV_ERROR_NONE) {
+        buff_err("buff_alloc buff_data error:%d!\n", ret);
         return (int)ret;
     }
+
+    data_head = (struct uni_buff_head_t *)(((uintptr_t)buff_data - info.offset) - sizeof(*data_head));
+    if (data_head == NULL) {
+        buff_err("set data type error, get head failed\n");
+        (void)halBuffFree(buff_data);
+        return (int)DRV_ERROR_INVALID_VALUE;
+    }
+    data_head->mbuf_data_flag = UNI_MBUF_DATA_ENABLE;
 
     s_mbuf = create_share_mbuf((uint32_t)buff_get_devid_from_flags(flag), buff_data, size, 0, MBUF_NORMAL);
     if (s_mbuf == NULL) {
         buff_err("buff_alloc buff_ctrl error!\n");
-        data_head->mbuf_data_flag = UNI_MBUF_DATA_DISABLE;
         (void)halBuffFree(buff_data);
         return (int)DRV_ERROR_INVALID_VALUE;
     }
@@ -316,7 +295,6 @@ int halMbufAllocEx(uint64_t size, unsigned int align, unsigned long flag, int gr
     tmp_mbuf = create_priv_mbuf(s_mbuf, buff_data, size, 0, MBUF_NORMAL);
     if (tmp_mbuf == NULL) {
         buff_err("Create priv mbuf failed\n");
-        data_head->mbuf_data_flag = UNI_MBUF_DATA_DISABLE;
         (void)halBuffFree(buff_data);
         destroy_share_mbuf(s_mbuf);
         return (int)DRV_ERROR_INVALID_VALUE;

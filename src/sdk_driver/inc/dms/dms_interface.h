@@ -13,8 +13,6 @@
 #ifndef __DMS_INTERFACE_H__
 #define __DMS_INTERFACE_H__
 
-#include "fms/fms_dtm.h"
-
 /************************************* sensor interface ********************************************************/
 
 /* generation threshold and recovery threshold types for statistical sensors */

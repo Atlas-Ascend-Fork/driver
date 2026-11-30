@@ -190,6 +190,7 @@ int devmm_set_dev_capability(const u32 did, const u32 vfid, struct devmm_chan_ex
     devmm_svm->dev_capability[did].feature_mem_host_uva = info->device_capability.feature_mem_host_uva;
     devmm_svm->dev_capability[did].feature_host_mem_map_cap = info->device_capability.feature_host_mem_map_cap;
 
+#ifndef EMU_ST
     devmm_drv_info(
         "Device capability info. (did=%u; vfid=%u; ts_shm_map_bar=%u; ts_shm_data_num=%u; "
         "feature_physical_address=0x%x; feature_pcie_th=%u; feature_bar_mem=%x; "
@@ -206,6 +207,7 @@ int devmm_set_dev_capability(const u32 did, const u32 vfid, struct devmm_chan_ex
         devmm_svm->dev_capability[did].double_pgtable_offset, devmm_svm->dev_capability[did].feature_giant_page,
         devmm_svm->dev_capability[did].feature_remote_mmap, devmm_svm->dev_capability[did].feature_shmem_repair,
         devmm_svm->dev_capability[did].feature_mem_host_uva, devmm_svm->dev_capability[did].feature_host_mem_map_cap);
+#endif
     return 0;
 }
 

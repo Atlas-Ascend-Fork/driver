@@ -99,9 +99,6 @@ static int devmm_vmma_insert(struct devmm_vmma_mng *mng, struct devmm_vmma_struc
 int devmm_vmma_create(struct devmm_vmma_mng *mng, struct devmm_vmma_info *info)
 {
     struct devmm_vmma_struct *vmma = NULL;
-#ifdef DRV_HOST
-    u32 udevid;
-#endif
     int ret;
 
     vmma = devmm_kvzalloc_ex(sizeof(struct devmm_vmma_struct), KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
@@ -113,11 +110,6 @@ int devmm_vmma_create(struct devmm_vmma_mng *mng, struct devmm_vmma_info *info)
     ka_base_kref_init(&vmma->ref);
     ka_task_init_rwsem(&vmma->rw_sem);
     ka_task_mutex_init(&vmma->mutex);
-#ifdef DRV_HOST
-    for (udevid = 0; udevid < DEVMM_MAX_ACCESS_DEVICE_NUM; udevid++) {
-        vmma->device_access_type[udevid] = MEM_ACCESS_TYPE_NONE;
-    }
-#endif
     vmma->info = *info;
 
     ret = devmm_vmma_insert(mng, vmma);

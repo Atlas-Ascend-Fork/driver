@@ -175,7 +175,7 @@ int dsmi_dump_optical_info_cmd(int logic_id, int port, struct ds_optical_registe
     return trans_data.result;
 }
 
-int dsmi_get_hccs_ping_mesh_info(int logic_id, int task_id, struct ping_mesh_stat *info)
+DLLEXPORT int dsmi_get_hccs_ping_mesh_info(int logic_id, int task_id, struct ping_mesh_stat *info)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -205,7 +205,7 @@ int dsmi_get_hccs_ping_mesh_info(int logic_id, int task_id, struct ping_mesh_sta
     return trans_data.result;
 }
 
-int dsmi_get_hccs_ping_mesh_state(int logic_id, int task_id, unsigned int *state)
+DLLEXPORT int dsmi_get_hccs_ping_mesh_state(int logic_id, int task_id, unsigned int *state)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -235,7 +235,7 @@ int dsmi_get_hccs_ping_mesh_state(int logic_id, int task_id, unsigned int *state
     return trans_data.result;
 }
 
-int dsmi_stop_hccs_ping_mesh(int logic_id, int task_id)
+DLLEXPORT int dsmi_stop_hccs_ping_mesh(int logic_id, int task_id)
 {
     struct ds_trans_data trans_data = {0};
     int ret;
@@ -262,7 +262,7 @@ int dsmi_stop_hccs_ping_mesh(int logic_id, int task_id)
     return trans_data.result;
 }
 
-int dsmi_start_hccs_ping_mesh(int logic_id, struct hccs_ping_mesh_operate *operate_info)
+DLLEXPORT int dsmi_start_hccs_ping_mesh(int logic_id, struct hccs_ping_mesh_operate *operate_info)
 {
     struct ds_trans_data trans_data = {0};
     unsigned int size_in, size_out = 0;

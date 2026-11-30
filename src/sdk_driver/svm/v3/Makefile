@@ -77,8 +77,6 @@ SVM_KERNEL_MASTER_SRCS += $(subst $(SVM_KERNEL_DIR)/,,$(wildcard $(SVM_KERNEL_DI
 SVM_KERNEL_MASTER_SRCS += $(subst $(SVM_KERNEL_DIR)/,,$(wildcard $(SVM_KERNEL_DIR)/pma/*.c))
 SVM_KERNEL_MASTER_SRCS += $(subst $(SVM_KERNEL_DIR)/,,$(wildcard $(SVM_KERNEL_DIR)/mms/*.c))
 SVM_KERNEL_MASTER_SRCS += $(subst $(SVM_KERNEL_DIR)/,,$(wildcard $(SVM_KERNEL_DIR)/kapi_stats/*.c))
-SVM_KERNEL_MASTER_SRCS += $(subst $(SVM_KERNEL_DIR)/,,$(wildcard $(SVM_KERNEL_DIR)/soma/host/*.c))
-SVM_KERNEL_MASTER_SRCS += $(subst $(SVM_KERNEL_DIR)/,,$(wildcard $(SVM_KERNEL_DIR)/dma_map/master/*.c))
 
 EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/framework/
 EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/host_dev/
@@ -128,8 +126,6 @@ EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/ksvmm
 EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/pma
 EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/mms
 EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/kapi_stats
-EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/soma/host
-EXTRA_CFLAGS += -I$(SVM_KERNEL_DIR)/dma_map/master
 
 EXTRA_CFLAGS += -DCFG_FEATURE_SHARE_LOG
 EXTRA_CFLAGS += -DCFG_FEATURE_HOST_LOG

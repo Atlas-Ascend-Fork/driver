@@ -15,7 +15,7 @@
 
 #include "ka_type.h"
 #ifdef CFG_FEATURE_SUPPORT_UB_CONNECTION
-#include "uba/ubcore_adapt.h"
+#include "ubcore_uapi.h"
 #endif
 #include "trs_chan.h"
 #include "trs_pm_adapt.h"

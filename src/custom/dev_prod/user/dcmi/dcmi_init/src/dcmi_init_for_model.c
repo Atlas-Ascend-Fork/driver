@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_os_adapter.h"
 #include "dcmi_fault_manage_intf.h"
 #include "dcmi_log.h"
@@ -27,7 +28,6 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_init_basic.h"
-
 
 STATIC void dcmi_init_board_info_by_minid_present(int present)
 {
@@ -148,17 +148,20 @@ int dcmi_init_for_model(const int *device_id_list, int device_count)
         device_id_logic = device_id_list[num_id];
         ret = dsmi_get_device_health(device_id_logic, &health);
         if (ret != DSMI_OK || health == DCMI_DEVICE_NOT_EXIST) {
-            gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).",
-                device_id_logic, health, ret);
+            gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_id_logic, health,
+                  ret);
             continue;
         }
 
         ret = dsmi_get_board_info(device_id_logic, &board_info);
         if (ret != DSMI_OK) {
-            gplog(LOG_ERR,
-                "dsmi_get_board_info failed.%d. %s %d %s.", ret, "get chip", device_id_logic,
-                "board information failed. Reboot OS to repair if necessary");
+            gplog(LOG_ERR, "dsmi_get_board_info failed.%d. %s %d %s.", ret, "get chip", device_id_logic,
+                  "board information failed. Reboot OS to repair if necessary");
             continue;
+        }
+
+        if (dcmi_scene_is_950_uboe(device_id_logic)) {
+            g_board_details.mcu_access_chan = DCMI_MCU_ACCESS_BY_NPU;
         }
 
         if (num_id == 0) {
@@ -173,10 +176,11 @@ int dcmi_init_for_model(const int *device_id_list, int device_count)
             return dcmi_convert_error_code(ret);
         }
         g_board_details.card_info[num_id].device_info[0].phy_id = device_phy_id;
-        g_board_details.card_info[num_id].elabel_pos =
-            (dcmi_board_type_is_soc_develop()) ? DCMI_ELABEL_ACCESS_BY_CPU : DCMI_ELABEL_ACCESS_BY_NPU;
-        g_board_details.card_info[num_id].board_id_pos =
-            (dcmi_board_type_is_soc_develop()) ? DCMI_ELABEL_ACCESS_BY_CPU : DCMI_ELABEL_ACCESS_BY_NPU;
+        g_board_details.card_info[num_id].elabel_pos = (dcmi_board_type_is_soc_develop()) ? DCMI_ELABEL_ACCESS_BY_CPU :
+                                                                                            DCMI_ELABEL_ACCESS_BY_NPU;
+        g_board_details.card_info[num_id].board_id_pos = (dcmi_board_type_is_soc_develop()) ?
+                                                             DCMI_ELABEL_ACCESS_BY_CPU :
+                                                             DCMI_ELABEL_ACCESS_BY_NPU;
         g_board_details.card_count++;
     }
     return DCMI_OK;

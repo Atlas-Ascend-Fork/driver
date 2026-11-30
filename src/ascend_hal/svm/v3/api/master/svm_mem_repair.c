@@ -101,7 +101,6 @@ static u32 mem_repair_tranform_mpl_flag(u64 flag)
     mpl_flag |= svm_flag_attr_is_p2p(flag) ? SVM_MPL_FLAG_P2P : 0;
     mpl_flag |= svm_flag_attr_is_pg_nc(flag) ? SVM_MPL_FLAG_PG_NC : 0;
     mpl_flag |= svm_flag_attr_is_pg_rdonly(flag) ? SVM_MPL_FLAG_PG_RDONLY : 0;
-    mpl_flag |= svm_flag_is_dev_private(flag) ? SVM_MPL_FLAG_DEV_PRIVATE : 0;
 
     return mpl_flag;
 }
@@ -219,7 +218,6 @@ static int mem_repair_try_unmap_vmm_va(void *va_handle, u64 start, struct svm_pr
 
 static int mem_repair_vmm_pa(u32 devid, u64 va, u64 page_size, struct svm_prop *prop)
 {
-    u32 mpl_flag = mem_repair_tranform_mpl_flag(prop->flag);
     int ret;
 
     ret = svm_for_each_valid_handle(mem_repair_try_unmap_vmm_va, (void *)prop);
@@ -228,14 +226,14 @@ static int mem_repair_vmm_pa(u32 devid, u64 va, u64 page_size, struct svm_prop *
         return ret;
     }
 
-    ret = svm_mpl_client_depopulate_no_unpin(devid, va, page_size, mpl_flag);
+    ret = svm_mpl_client_depopulate_no_unpin(devid, va, page_size);
     if (ret != 0) {
         (void)svm_for_each_handle(mem_repair_try_map_vmm_va, (void *)prop);
         svm_err("Mpl client depopulate failed. (devid=%u; va=%llx; size=%llx; ret=%d)\n", devid, va, page_size, ret);
         return ret;
     }
 
-    ret = svm_mpl_client_populate_no_pin(devid, va, page_size, mpl_flag);
+    ret = svm_mpl_client_populate_no_pin(devid, va, page_size, mem_repair_tranform_mpl_flag(prop->flag));
     if (ret != 0) {
         svm_err("Mpl client populate failed. (devid=%u; va=%llx; size=%llx; ret=%d)\n", devid, va, page_size, ret);
         return ret;
@@ -308,7 +306,6 @@ static bool is_support_mem_repair_normal_pa(u64 va)
 
 static int mem_repair_normal_pa(u32 devid, u64 va, u64 page_size, struct svm_prop *prop)
 {
-    u32 mpl_flag = mem_repair_tranform_mpl_flag(prop->flag);
     int ret;
 
     if (is_support_mem_repair_normal_pa(va) == false) {
@@ -319,13 +316,13 @@ static int mem_repair_normal_pa(u32 devid, u64 va, u64 page_size, struct svm_pro
         g_ops->normal_unmap(va, prop);
     }
 
-    ret = svm_mpl_client_depopulate_no_unpin(devid, va, page_size, mpl_flag);
+    ret = svm_mpl_client_depopulate_no_unpin(devid, va, page_size);
     if (ret != 0) {
         svm_err("Mpl client depopulate failed. (devid=%u; va=%llx; size=%llx; ret=%d)\n", devid, va, page_size, ret);
         return ret;
     }
 
-    ret = svm_mpl_client_populate_no_pin(devid, va, page_size, mpl_flag);
+    ret = svm_mpl_client_populate_no_pin(devid, va, page_size, mem_repair_tranform_mpl_flag(prop->flag));
     if (ret != 0) {
 #ifndef EMU_ST
         svm_err("Mpl client populate failed. (devid=%u; va=0x%llx; size=0x%llx; ret=%d)\n", devid, va, page_size, ret);

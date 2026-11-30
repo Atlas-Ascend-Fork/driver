@@ -13,7 +13,6 @@
 #include "npu_smi.h"
 
 int set_chip_reset(struct npu_smi_operate_info *operate_info);
-int set_chip_ssh_enable(struct npu_smi_operate_info *operate_info);
 int set_chip_boot_area(struct npu_smi_operate_info *operate_info);
 int set_chip_mcu_monitor(struct npu_smi_operate_info *operate_info);
 int set_chip_err_count_clear(struct npu_smi_operate_info *operate_info);
@@ -39,4 +38,14 @@ int set_chip_custom_op(struct npu_smi_operate_info *operate_info);
 int set_op_timeout(struct npu_smi_operate_info *operate_info);
 int set_custom_op_secverify_cert(struct npu_smi_operate_info *operate_info);
 int set_qos_master(struct npu_smi_operate_info *operate_info);
+int set_bf16_saturation_mode(struct npu_smi_operate_info *operate_info);
+int set_int_saturation_mode(struct npu_smi_operate_info *operate_info);
+int set_chip_create_vdevice_for_310P_910(struct npu_smi_operate_info *operate_info);
+int set_chip_create_vdevice_for_910B(struct npu_smi_operate_info *operate_info);
+int set_chip_destroy_vdevice_for_310P_910(struct npu_smi_operate_info *operate_info);
+int set_chip_destroy_vdevice_for_910B(struct npu_smi_operate_info *operate_info);
+int reset_server_for_910(struct npu_smi_operate_info *operate_info);
+int reset_server_for_910b(struct npu_smi_operate_info *operate_info);
+int reset_server_for_910_93(struct npu_smi_operate_info *operate_info);
+int reset_server_for_new(struct npu_smi_operate_info *operate_info);
 #endif /* _NPU_CHIP_SET_H_ */

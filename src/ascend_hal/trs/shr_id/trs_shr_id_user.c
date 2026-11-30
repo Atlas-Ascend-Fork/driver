@@ -284,11 +284,6 @@ drvError_t halShrIdClose(const char *name)
         if ((ioctl_info.flag & TSDRV_FLAG_REMOTE_ID) != 0) {
             struct drvShrIdInfo info;
 
-            if (ioctl_info.opened_devid >= TRS_DEV_NUM) {
-                trs_err("Param invalid. (devid=%u)\n", ioctl_info.opened_devid);
-                return DRV_ERROR_INVALID_VALUE;
-            }
-
             info.devid = ioctl_info.devid;
             info.tsid = ioctl_info.tsid;
             info.shrid = ioctl_info.shr_id;

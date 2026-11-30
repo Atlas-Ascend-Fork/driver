@@ -348,12 +348,21 @@ void devmm_share_id_map_node_destroy_by_devid(struct devmm_svm_process *svm_proc
     mng = devmm_get_share_id_map_mng(master_data, devid);
 
     while (1) {
+        bool is_local_blk = true;
+
         map_node = devmm_erase_one_share_id_map_node(mng, NULL);
         if (map_node == NULL) {
             break;
         }
 
-        if (map_node->is_local_blk) {
+#ifdef CFG_SOC_PLATFORM_CLOUD_V2
+        if ((map_node->blk_type == SVM_PYH_ADDR_BLK_IMPORT_TYPE) &&
+            (!svm_is_sdid_in_local_server(devid, map_node->shid_map_node_info.share_sdid))) {
+            is_local_blk = false;
+        }
+#endif
+
+        if (is_local_blk) {
             (void)devmm_share_agent_blk_put_with_share_id(
                 map_node->shid_map_node_info.share_devid, map_node->shid_map_node_info.share_id, map_node->hostpid,
                 map_node->shid_map_node_info.devid, need_pid_erase, SVM_INVALID_SDID);
@@ -435,7 +444,7 @@ void devmm_share_id_map_node_destroy(struct devmm_svm_process *svm_proc, u32 dev
 
 static struct devmm_share_id_map_node *devmm_share_id_map_node_create(struct devmm_svm_process *svm_proc,
                                                                       struct devmm_shid_map_node_info *info,
-                                                                      u32 blk_type, bool is_local_blk)
+                                                                      u32 blk_type)
 {
     struct devmm_svm_proc_master *master_data = svm_proc->priv_data;
     struct devmm_share_id_map_mng *mng = devmm_get_share_id_map_mng(master_data, info->devid);
@@ -451,7 +460,6 @@ static struct devmm_share_id_map_node *devmm_share_id_map_node_create(struct dev
     map_node->shid_map_node_info = *info;
     map_node->blk_type = blk_type;
     map_node->hostpid = svm_proc->process_id.hostpid;
-    map_node->is_local_blk = is_local_blk;
 
     ka_task_down_write(&mng->sem);
     ret = devmm_rb_insert(&mng->rbtree, &map_node->proc_node, rb_handle_of_share_id_map_node);
@@ -1121,14 +1129,13 @@ static int devmm_share_mem_de_import(struct devmm_svm_process *svm_proc, struct 
 }
 
 static void devmm_shid_map_node_info_pack(struct devmm_shid_map_node_info *info, u32 devid, int id, u32 share_sdid,
-                                          u32 share_devid, int share_id, u64 pa_pg_size)
+                                          u32 share_devid, int share_id)
 {
     info->devid = devid;
     info->id = id;
     info->share_sdid = share_sdid;
     info->share_devid = share_devid;
     info->share_id = share_id;
-    info->pa_pg_size = pa_pg_size;
 }
 
 static int devmm_ioctl_mem_import_local_server(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg)
@@ -1184,9 +1191,8 @@ static int devmm_ioctl_mem_import_local_server(struct devmm_svm_process *svm_pro
         goto mem_import_fail;
     }
 
-    devmm_shid_map_node_info_pack(&info, arg->head.devid, id, para->share_sdid, share_devid, blk->share_id,
-                                  blk->pa_pg_size);
-    map_node = devmm_share_id_map_node_create(svm_proc, &info, SVM_PYH_ADDR_BLK_IMPORT_TYPE, true);
+    devmm_shid_map_node_info_pack(&info, arg->head.devid, id, para->share_sdid, share_devid, blk->share_id);
+    map_node = devmm_share_id_map_node_create(svm_proc, &info, SVM_PYH_ADDR_BLK_IMPORT_TYPE);
     if (map_node == NULL) {
         ret = -EINVAL;
         goto share_id_map_node_fail;
@@ -1396,9 +1402,8 @@ static int devmm_ioctl_mem_import_remote_server(struct devmm_svm_process *svm_pr
         return ret;
     }
 
-    devmm_shid_map_node_info_pack(&info, arg->head.devid, id, para->share_sdid, para->share_phy_devid, para->share_id,
-                                  share_info.pa_pg_size);
-    map_node = devmm_share_id_map_node_create(svm_proc, &info, SVM_PYH_ADDR_BLK_IMPORT_TYPE, false);
+    devmm_shid_map_node_info_pack(&info, arg->head.devid, id, para->share_sdid, para->share_phy_devid, para->share_id);
+    map_node = devmm_share_id_map_node_create(svm_proc, &info, SVM_PYH_ADDR_BLK_IMPORT_TYPE);
     if (map_node == NULL) {
         (void)devmm_share_mem_de_import(svm_proc, &arg->head, share_info.pg_num, id);
         return -EINVAL;
@@ -1569,8 +1574,8 @@ int devmm_ioctl_mem_export(struct devmm_svm_process *svm_proc, struct devmm_ioct
         return ret;
     }
 
-    devmm_shid_map_node_info_pack(&node_info, info.devid, info.id, 0, info.devid, info.share_id, info.pa_pg_size);
-    map_node = devmm_share_id_map_node_create(svm_proc, &node_info, SVM_PYH_ADDR_BLK_EXPORT_TYPE, true);
+    devmm_shid_map_node_info_pack(&node_info, info.devid, info.id, 0, info.devid, info.share_id);
+    map_node = devmm_share_id_map_node_create(svm_proc, &node_info, SVM_PYH_ADDR_BLK_EXPORT_TYPE);
     if (map_node == NULL) {
         (void)devmm_share_mem_release(para->side, info.devid, info.share_id, (u32)info.pg_num,
                                       SVM_PYH_ADDR_BLK_FREE_NO_PAGE);

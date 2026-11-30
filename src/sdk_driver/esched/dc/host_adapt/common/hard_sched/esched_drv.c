@@ -262,50 +262,14 @@ static void esched_finish_thread_cpu(struct sched_thread_ctx *thread_ctx, struct
     }
 }
 
-static bool esched_drv_try_finish_event_in_list(struct sched_event_list *event_list, struct sched_event *event)
-{
-    struct sched_event *match_event = NULL;
-    struct sched_event *tmp = NULL;
-
-    ka_task_spin_lock_bh(&event_list->lock);
-    ka_list_for_each_entry_safe(match_event, tmp, &event_list->head, list)
-    {
-        if (match_event == event) { /* event not sched to thread_ctx yet, only need list_del */
-            ka_list_del(&event->list);
-            event_list->cur_num--;
-            event_list->sched_num++;
-            ka_task_spin_unlock_bh(&event_list->lock);
-            (void)sched_event_enque_lock(event->que, event);
-            return true;
-        }
-    }
-    ka_task_spin_unlock_bh(&event_list->lock);
-    return false;
-}
-
-static void esched_drv_finish_thread_task(struct sched_grp_ctx *grp_ctx, struct sched_event *event)
-{
-    struct sched_thread_ctx *thread_ctx = NULL;
-    u32 i;
-
-    for (i = 0; i < grp_ctx->cfg_thread_num; i++) {
-        thread_ctx = sched_get_thread_ctx(grp_ctx, i);
-        if (thread_ctx->event == event) {
-            break;
-        }
-    }
-
-    if (thread_ctx != NULL) {
-        esched_finish_thread_cpu(thread_ctx, event);
-    }
-}
-
 static void esched_drv_finish_task_inner(struct topic_data_chan *topic_chan)
 {
     struct sched_proc_ctx *proc_ctx = NULL;
     struct sched_grp_ctx *grp_ctx = NULL;
+    struct sched_thread_ctx *thread_ctx = NULL;
     struct sched_event_list *event_list = NULL;
-    struct sched_event *event = NULL;
+    struct sched_event *event = NULL, *match_event = NULL, *tmp = NULL;
+    u32 i = 0;
 
     event = topic_chan->event;
     if (event == NULL) {
@@ -320,24 +284,37 @@ static void esched_drv_finish_task_inner(struct topic_data_chan *topic_chan)
     }
 
     grp_ctx = sched_get_grp_ctx(proc_ctx, event->gid);
-    if (grp_ctx->sched_mode == SCHED_MODE_UNINIT) {
-        sched_info("grp sched_mode is uninit. (chip_id=%u; pid=%d)\n", topic_chan->hard_res->dev_id, event->pid);
-        esched_chip_proc_put(proc_ctx);
-        return;
-    }
-
     if (grp_ctx->sched_mode == SCHED_MODE_SCHED_CPU) {
         event_list = sched_get_sched_event_list(proc_ctx->node, proc_ctx->pri, proc_ctx->event_pri[event->event_id]);
     } else {
         event_list = sched_get_non_sched_event_list(grp_ctx, proc_ctx->event_pri[event->event_id]);
     }
 
-    if (esched_drv_try_finish_event_in_list(event_list, event)) {
-        esched_chip_proc_put(proc_ctx);
-        return;
+    ka_task_spin_lock_bh(&event_list->lock);
+    ka_list_for_each_entry_safe(match_event, tmp, &event_list->head, list)
+    {
+        if (match_event == event) { /* event not sched to thread_ctx yet, only need list_del */
+            ka_list_del(&event->list);
+            event_list->cur_num--;
+            event_list->sched_num++;
+            ka_task_spin_unlock_bh(&event_list->lock);
+            (void)sched_event_enque_lock(event->que, event);
+            esched_chip_proc_put(proc_ctx);
+            return;
+        }
+    }
+    ka_task_spin_unlock_bh(&event_list->lock);
+
+    for (i = 0; i < grp_ctx->cfg_thread_num; i++) {
+        thread_ctx = sched_get_thread_ctx(grp_ctx, i);
+        if (thread_ctx->event == event) {
+            break;
+        }
     }
 
-    esched_drv_finish_thread_task(grp_ctx, event);
+    if (thread_ctx != NULL) {
+        esched_finish_thread_cpu(thread_ctx, event);
+    }
 
     esched_chip_proc_put(proc_ctx);
     esched_drv_mb_intr_enable(topic_chan);
@@ -670,7 +647,7 @@ STATIC int esched_drv_submit_normal_event(struct sched_numa_node *node, u32 even
     return ret;
 }
 
-void esched_drv_try_to_report_get_status(struct topic_data_chan *topic_chan)
+static void esched_drv_try_to_report_get_status(struct topic_data_chan *topic_chan)
 {
     if (topic_chan->report_flag == SCHED_DRV_REPORT_GET_EVENT) {
 #ifndef EMU_ST
@@ -680,7 +657,7 @@ void esched_drv_try_to_report_get_status(struct topic_data_chan *topic_chan)
     }
 }
 
-void esched_drv_try_to_report_wait_status(struct topic_data_chan *topic_chan, u32 status)
+static void esched_drv_try_to_report_wait_status(struct topic_data_chan *topic_chan, u32 status)
 {
     if (topic_chan->report_flag == SCHED_DRV_REPORT_NONE) {
         esched_drv_cpu_report(topic_chan, 0, status);
@@ -832,8 +809,8 @@ STATIC void esched_drv_fill_event_msg(struct sched_event *event, struct topic_da
                 mb->gid, mb->topic_id, mb->subtopic_id, (u32)mb->kernel_type, event->msg_len);
 }
 
-struct sched_event *esched_drv_fill_event(struct topic_data_chan *topic_chan, struct topic_sched_mailbox *mb,
-                                          struct sched_grp_ctx *grp_ctx, u32 tid)
+static struct sched_event *esched_drv_fill_event(struct topic_data_chan *topic_chan, struct topic_sched_mailbox *mb,
+                                                 struct sched_grp_ctx *grp_ctx, u32 tid)
 {
     struct sched_event *event = NULL;
     int ret;
@@ -897,7 +874,8 @@ STATIC struct sched_grp_ctx *esched_drv_get_grp(struct sched_proc_ctx *proc_ctx,
     return grp_ctx;
 }
 
-struct sched_thread_ctx *esched_drv_aicpu_get_thread(struct sched_proc_ctx *proc_ctx, u32 gid, u32 cpuid, u32 event_id)
+static struct sched_thread_ctx *esched_drv_aicpu_get_thread(struct sched_proc_ctx *proc_ctx, u32 gid, u32 cpuid,
+                                                            u32 event_id)
 {
     struct sched_grp_ctx *grp_ctx = NULL;
     struct sched_thread_ctx *thread_ctx = NULL;

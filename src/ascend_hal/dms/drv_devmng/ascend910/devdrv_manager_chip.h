@@ -19,7 +19,6 @@ drvError_t drv_get_osc_freq(uint32_t devId, int32_t info_type, uint64_t *value);
 drvError_t drv_get_cc_info(uint32_t devId, int32_t info_type, void *buf, unsigned int *size);
 drvError_t drv_set_l_2_buff_info(uint32_t devId, int32_t info_type, void *buf, unsigned int size);
 drvError_t drv_get_l_2_buff_info(uint32_t devId, int32_t info_type, void *buf, unsigned int *size);
-drvError_t drv_get_l2_info(uint32_t devId, int32_t info_type, int64_t *value);
 drvError_t hal_get_uuid_cmd(unsigned int dev_id, unsigned int main_cmd, unsigned int sub_cmd, void *buf,
                             unsigned int *size);
 drvError_t halGetChipInfo(unsigned int devId, halChipInfo *chipInfo);

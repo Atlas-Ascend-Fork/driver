@@ -20,10 +20,8 @@
 #include "res_drv_cloud_v1.h"
 #include "res_drv_cloud_v2.h"
 #include "res_drv_cloud_v4.h"
-#include "res_drv_cloud_v6.h"
 #include "res_drv_mini_v2.h"
 #include "res_drv_mini_v3.h"
-#include "res_drv_mini_v5.h"
 #include "devdrv_adapt.h"
 
 const ka_pci_device_id_t g_devdrv_tbl[] = {
@@ -38,9 +36,7 @@ const ka_pci_device_id_t g_devdrv_tbl[] = {
     {KA_PCI_VDEVICE(HUAWEI, MINI_V3_DEVICE), HISI_MINI_V3},
     {KA_PCI_VDEVICE(HUAWEI, CLOUD_V4_DEVICE), HISI_CLOUD_V4},
     {KA_PCI_VDEVICE(HUAWEI, CLOUD_V5_DEVICE), HISI_CLOUD_V5},
-    {KA_PCI_VDEVICE(HUAWEI, CLOUD_V6_DEVICE), HISI_CLOUD_V6},
     {KA_PCI_VDEVICE(HUAWEI, MINI_V4_DEVICE), HISI_MINI_V4},
-    {KA_PCI_VDEVICE(HUAWEI, MINI_V5_DEVICE), HISI_MINI_V5},
     {DEVDRV_PCI_SUBSYS_PRIVATE_VENDOR_HK, MINI_V2_DEVICE, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, HISI_MINI_V2},
     {DEVDRV_PCI_SUBSYS_PRIVATE_VENDOR_KL, MINI_V2_DEVICE, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, HISI_MINI_V2},
     {DEVDRV_PCI_SUBSYS_PRIVATE_VENDOR_HK, CLOUD_V2_DEVICE, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, HISI_CLOUD_V2},
@@ -64,8 +60,6 @@ int (*devdrv_res_init_func[HISI_CHIP_NUM])(struct devdrv_pci_ctrl *pci_ctrl) = {
     [HISI_CLOUD_V4] = devdrv_cloud_v4_res_init,
     [HISI_CLOUD_V5] = devdrv_cloud_v4_res_init,
     [HISI_MINI_V4] = devdrv_cloud_v4_res_init,
-    [HISI_CLOUD_V6] = devdrv_cloud_v6_res_init,
-    [HISI_MINI_V5] = devdrv_mini_v5_res_init,
 };
 // clang-format on
 

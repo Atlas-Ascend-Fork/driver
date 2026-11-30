@@ -17,7 +17,6 @@ enum svm_share_type {
     SVM_SHARE_TYPE_IPC_OPENED, /* ipc opened va */
     SVM_SHARE_TYPE_PREFETCH,
     SVM_SHARE_TYPE_REGISTER,
-    SVM_SHARE_TYPE_SOMA,
     SVM_SHARE_TYPE_MAX
 };
 

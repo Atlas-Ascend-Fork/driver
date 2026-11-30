@@ -164,16 +164,8 @@ static bool cgroup_mount_is_ro(void)
     return is_ro;
 }
 
-STATIC bool uda_current_is_admin(void)
+static bool uda_current_is_admin(void)
 {
-    /* In the process exit path (after exit_fs/exit_task_namespaces), current->fs and current->nsproxy may be NULL.
-     * At this point, cgroup_mount_is_ro() → ka_fs_kern_path() will access the NULL pointer of current->fs,
-     * so capability checks are used instead (RCU protects credentials, ensuring safety) */
-    if (ka_task_get_current()->flags & PF_EXITING) {
-        uda_warn("Current task is exiting.\n");
-        return uda_is_admin_task(ka_task_get_current());
-    }
-
     if (!uda_is_admin_task(ka_task_get_current())) {
         return false;
     }

@@ -104,6 +104,7 @@ int devdrv_register_communication_ops(struct devdrv_comm_ops *ops)
         return -EINVAL;
     }
     type = ops->comm_type;
+
     ka_task_write_lock_irqsave(&g_comm_ops[type].rwlock, flags);
     (void)memcpy_s(&g_comm_ops[type].ops, sizeof(g_comm_ops[type].ops), ops, sizeof(*ops));
     g_comm_ops[type].status = DEVDRV_COMM_OPS_TYPE_INIT;
@@ -130,6 +131,7 @@ void devdrv_unregister_communication_ops(struct devdrv_comm_ops *ops)
         return;
     }
     type = ops->comm_type;
+
     for (i = 0; i < COMMU_WAIT_MAX_CNT; ++i) {
         if (ka_base_atomic_read(&g_comm_ops[type].ops.ref_cnt) == 0) {
             break;

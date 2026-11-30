@@ -79,6 +79,7 @@ static int async_copy_subtask_submit(struct svm_copy_task *copy_task, struct cop
             (void)svm_copy_task_wait(copy_task);
             return -EINVAL;
         }
+
         ret = svm_copy_subtask_submit(subtask);
         if (ret != 0) {
             svm_err("Submit subtask failed. (ret=%d)\n", ret);

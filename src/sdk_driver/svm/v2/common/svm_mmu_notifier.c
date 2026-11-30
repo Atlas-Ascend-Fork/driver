@@ -42,17 +42,6 @@ void devmm_mmu_notifier_unregister_no_release(struct devmm_svm_process *svm_proc
 #endif
 }
 
-STATIC void devmm_svm_soma_unreg(struct devmm_svm_process *svm_proc)
-{
-    if (svm_proc->soma_clean_resource_handler != NULL) {
-        devmm_drv_info("Invoke soma handler. (devpid=%d)\n", svm_proc->devpid);
-        svm_proc->soma_clean_resource_handler(svm_proc->devpid);
-    } else {
-        devmm_drv_info("Soma handler is NULL. (devpid=%d)\n", svm_proc->devpid);
-    }
-    return;
-}
-
 void devmm_svm_mmu_notifier_unreg(struct devmm_svm_process *svm_proc)
 {
     bool notifier_release_flag = false;
@@ -66,7 +55,6 @@ void devmm_svm_mmu_notifier_unreg(struct devmm_svm_process *svm_proc)
      * with user unmap, trace: do_munmap->devmm_notifier_start->devmm_svm_mmu_notifier_unreg
      * without user unmap, trace: exit->devmm_notifier_release->devmm_svm_mmu_notifier_unreg
      */
-    devmm_svm_soma_unreg(svm_proc);
     devmm_wait_exit_and_del_from_hashtable_lock(svm_proc);
 
     ka_task_mutex_lock(&svm_proc->proc_lock);
@@ -119,10 +107,6 @@ static bool devmm_mem_is_in_readonly_vma_range(u64 start, u64 end)
     }
     return false;
 }
-static bool devmm_mem_is_soma_range(u64 start, u64 end)
-{
-    return (start == DEVMM_SOMA_MEM_START) && (end == DEVMM_SOMA_MEM_START + DEVMM_SOMA_MEM_SIZE);
-}
 static bool devmm_mem_is_host_pin_range(u64 start, u64 end)
 {
     return (start == DEVMM_HOST_PIN_START) && (end == DEVMM_HOST_PIN_END);
@@ -157,12 +141,6 @@ static bool _devmm_mem_is_in_vma_range(ka_vm_area_struct_t *vma[], u32 vma_num, 
         if (devmm_mem_is_host_pin_range(start, end)) {
             ka_vm_area_struct_t *tmp_vma = NULL;
             tmp_vma = _devmm_find_vma_proc(vma, vma_num, DEVMM_HOST_PIN_START);
-            return (tmp_vma != NULL);
-        }
-    } else if (size == DEVMM_SOMA_MEM_SIZE) {
-        if (devmm_mem_is_soma_range(start, end)) {
-            ka_vm_area_struct_t *tmp_vma = NULL;
-            tmp_vma = _devmm_find_vma_proc(vma, vma_num, DEVMM_SOMA_MEM_START);
             return (tmp_vma != NULL);
         }
     }
@@ -318,7 +296,7 @@ int devmm_mmu_notifier_register(struct devmm_svm_process *svm_proc)
     } else {
         if (svm_proc->notifier == NULL) {
             svm_proc->notifier = devmm_alloc_notifier(svm_proc->mm);
-            if (KA_IS_ERR_OR_NULL(svm_proc->notifier)) {
+            if (svm_proc->notifier == NULL) {
                 return -ENOMEM;
             }
         }

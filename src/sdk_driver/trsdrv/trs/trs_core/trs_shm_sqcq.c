@@ -204,7 +204,7 @@ static int trs_shm_sq_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_in
     struct trs_mem_map_para map_para;
     int ret;
 
-    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_RO_DEV_MEM, true, alloc_para->uio_info->sq_que_addr, shm_ctx->sq_pa,
+    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_RO_DEV_MEM, alloc_para->uio_info->sq_que_addr, shm_ctx->sq_pa,
                         KA_MM_PAGE_ALIGN(para->sqeDepth * para->sqeSize));
     ret = trs_remap_sq(proc_ctx, ts_inst, &map_para);
     if (ret != 0) {

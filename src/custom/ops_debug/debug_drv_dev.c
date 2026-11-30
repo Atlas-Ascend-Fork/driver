@@ -56,10 +56,10 @@
 #define ERR_INVALID_PARAM (-5)
 #define ERR_SWITCH_CLOSE (-6)
 
-#define TD_PRINT_ERR(fmt, ...) ka_dfx_printk(KERN_ERR "[ts_debug][ERROR]<%s:%d> " \
-    fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define TD_PRINT_INFO(fmt, ...) ka_dfx_printk(KERN_INFO "[ts_debug][INFO]<%s:%d> " \
-    fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define TD_PRINT_ERR(fmt, ...) \
+    ka_dfx_printk(KERN_ERR "[ts_debug][ERROR]<%s:%d> " fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define TD_PRINT_INFO(fmt, ...) \
+    ka_dfx_printk(KERN_INFO "[ts_debug][INFO]<%s:%d> " fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 
 DECLARE_WAIT_QUEUE_HEAD(g_wq);
 
@@ -88,9 +88,11 @@ struct debug_cq_report_310P {
 
 static struct debug_cq_report g_cq_queue[CQ_QUEUE_DEPTH];
 
-static struct devdrv_func_sqcq_alloc_para_in __attribute__((unused)) para_in[DEVICE_NUM_MAX];
-static struct devdrv_func_sqcq_alloc_para_out __attribute__((unused)) para_out[DEVICE_NUM_MAX];
-static struct devdrv_func_sqcq_free_para __attribute__((unused)) para[DEVICE_NUM_MAX];
+#ifndef CFG_SOC_PLATFORM_CLOUD
+static struct devdrv_func_sqcq_alloc_para_in para_in[DEVICE_NUM_MAX];
+static struct devdrv_func_sqcq_alloc_para_out para_out[DEVICE_NUM_MAX];
+static struct devdrv_func_sqcq_free_para para[DEVICE_NUM_MAX];
+#endif
 
 struct sqcq_chn_info {
     int enable_debug;
@@ -105,11 +107,10 @@ struct sqcq_chn_info {
 };
 
 static struct sqcq_chn_info g_sqcq_chn_info_list[DEVICE_NUM_MAX]; // phy_dev_id as index
-static ka_mutex_t g_sqcq_chn_info_mtx;
+
 static void cq_queue_info_init(void)
 {
     int i;
-    ka_task_mutex_init(&g_sqcq_chn_info_mtx);
     for (i = 0; i < DEVICE_NUM_MAX; ++i) {
         struct sqcq_chn_info *info = &g_sqcq_chn_info_list[i];
         info->enable_debug = 0;
@@ -132,10 +133,10 @@ struct ms_debug_info {
 };
 
 #define TS_DEBUG_MAGIC_WORD 'D'
-#define CMD_SQ_SEND _KA_IOR(TS_DEBUG_MAGIC_WORD, 0, struct ms_debug_info*) // 发送SQ
-#define CMD_CQ_RECV _KA_IOWR(TS_DEBUG_MAGIC_WORD, 1, struct ms_debug_info*) // 读取CQ
-#define CMD_GM_COPY _KA_IOR(TS_DEBUG_MAGIC_WORD, 2, struct ms_debug_info*) // 读写GM
-#define CMD_DEV_REGISTER _KA_IOR(TS_DEBUG_MAGIC_WORD, 3, struct ms_debug_info*) // 注册device id
+#define CMD_SQ_SEND _KA_IOR(TS_DEBUG_MAGIC_WORD, 0, struct ms_debug_info *)      // 发送SQ
+#define CMD_CQ_RECV _KA_IOWR(TS_DEBUG_MAGIC_WORD, 1, struct ms_debug_info *)     // 读取CQ
+#define CMD_GM_COPY _KA_IOR(TS_DEBUG_MAGIC_WORD, 2, struct ms_debug_info *)      // 读写GM
+#define CMD_DEV_REGISTER _KA_IOR(TS_DEBUG_MAGIC_WORD, 3, struct ms_debug_info *) // 注册device id
 #define CMD_QUIT _KA_IOR(TS_DEBUG_MAGIC_WORD, 4, struct ms_debug_info *)         // 退出debug模式
 
 #define SQ_SEND_INFO_PAYLOAD_SIZE 48
@@ -162,7 +163,7 @@ static bool debug_cqe_is_valid(void *cqe, u32 round)
     }
     report = (struct debug_cq_report *)cqe;
     TD_PRINT_INFO("enter debug_cqe_is_valid phase=%u, round=%u ret=%d\n", report->phase, round,
-        (report->phase == ((round + 1) & 0x1)));
+                  (report->phase == ((round + 1) & 0x1)));
 
     return (report->phase == ((round + 1) & 0x1));
 }
@@ -176,7 +177,7 @@ static void debug_get_sq_head_in_cqe(void *cqe, u32 *sq_head)
     }
     report = (struct debug_cq_report *)cqe;
     TD_PRINT_INFO("enter debug_get_sq_head_in_cqe sq_head=%u cmd_type=%u return_val=%u\n", report->sq_head,
-        report->cmd_type, report->return_val);
+                  report->cmd_type, report->return_val);
     *sq_head = report->sq_head;
 }
 
@@ -217,8 +218,7 @@ static int debug_cq_0_recv(struct trs_id_inst *inst, u32 cqid, void *cqe)
     }
     TD_PRINT_INFO("copy to cq_queue cq_dst->cmd_type=%u\n", cq_dst->cmd_type);
     ka_task_wake_up_interruptible(&g_wq);
-    TD_PRINT_INFO("notify devid=%u cq_head=%d cq_tail=%d \n",
-        inst->devid, chn_info->cq_head, chn_info->cq_tail);
+    TD_PRINT_INFO("notify devid=%u cq_head=%d cq_tail=%d \n", inst->devid, chn_info->cq_head, chn_info->cq_tail);
     return CQ_RECV_FINISH;
 }
 
@@ -256,15 +256,14 @@ static int debug_cq_0_recv_for_310P(u32 devid, u32 ts_id, uint8_t *cqe, void *sq
     cq_dst = &(chn_info->cq_queue[chn_info->cq_head]);
 
     ret_s = memcpy_s(((u8 *)cq_dst) + PARTITION_CQ_DST_OFFSET, sizeof(struct debug_cq_report_310P), cq_report,
-        sizeof(struct debug_cq_report_310P));
+                     sizeof(struct debug_cq_report_310P));
     if (ret_s != EOK) {
         TD_PRINT_ERR("memcpy_s failed, ret = %d\n", ret_s);
         return ret_s;
     }
     TD_PRINT_INFO("copy to cq_queue cq_dst->cmd_type=%u\n", cq_dst->cmd_type);
     ka_task_wake_up_interruptible(&g_wq);
-    TD_PRINT_INFO("notify devid=%u, cq_head=%d cq_tail=%d \n",
-        devid, chn_info->cq_head, chn_info->cq_tail);
+    TD_PRINT_INFO("notify devid=%u, cq_head=%d cq_tail=%d \n", devid, chn_info->cq_head, chn_info->cq_tail);
     return CQ_RECV_FINISH;
 }
 #endif
@@ -324,7 +323,7 @@ static int send_sq(u32 phy_devid, struct ms_debug_info *info)
     para.timeout = info->timeout;
 
     TD_PRINT_INFO("send_sq devid=%u, tsid=%u, req_id=%u, is_return=%u, msg_id=%u data_len=%u\n", id_inst.devid,
-        id_inst.tsid, send_info->req_id, send_info->is_return, send_info->msg_id, send_info->data_len);
+                  id_inst.tsid, send_info->req_id, send_info->is_return, send_info->msg_id, send_info->data_len);
 
     ret = hal_kernel_trs_chan_send(&id_inst, chn_id, &para);
     TD_PRINT_INFO("hal_kernel_trs_chan_send chnid=%d ret=%d\n", chn_id, ret);
@@ -356,7 +355,7 @@ static int send_sq_for_310P(u32 phy_devid, struct ms_debug_info *info)
     sqe = (struct debug_send_info *)info->data;
 
     TD_PRINT_INFO("send_sq devid=%u, tsid=%u, req_id=%u, is_return=%u, msg_id=%u data_len=%u\n", phy_devid, g_tsid,
-        sqe->req_id, sqe->is_return, sqe->msg_id, sqe->data_len);
+                  sqe->req_id, sqe->is_return, sqe->msg_id, sqe->data_len);
 
     ret = devdrv_functional_sq_send(phy_devid, g_tsid, para_out[phy_devid].sq_id, (void *)sqe, DEBUG_SQ_BUF_LEN);
     TD_PRINT_INFO("devdrv_functional_sq_send chnid=%d ret=%d\n", para_out[phy_devid].sq_id, ret);
@@ -392,7 +391,7 @@ static int copy_cq_out(u32 devid, struct debug_cq_report *recv_info)
 
     cq_src = &(g_sqcq_chn_info_list[devid].cq_queue[chn_info->cq_tail]);
     TD_PRINT_INFO("before memcpy cq_src->cmd_type=%u devid=%u, cq_tail=%d\n", cq_src->cmd_type, devid,
-        chn_info->cq_tail);
+                  chn_info->cq_tail);
     ret_s = memcpy_s(recv_info, sizeof(struct debug_cq_report), cq_src, sizeof(struct debug_cq_report));
     if (ret_s != EOK) {
         TD_PRINT_ERR("memcpy_s failed, ret = %d\n", ret_s);
@@ -400,21 +399,18 @@ static int copy_cq_out(u32 devid, struct debug_cq_report *recv_info)
     }
 
     TD_PRINT_INFO("cq already copied out cq_head=%d, cq_tail=%d recv_info.cmd_type=%u\n", chn_info->cq_head,
-        chn_info->cq_tail, recv_info->cmd_type);
+                  chn_info->cq_tail, recv_info->cmd_type);
 
     return 0;
 }
 
 static int sqcq_chn_create(u32 devid, u32 tsid)
 {
-    struct trs_id_inst id_inst = {
-        .devid = devid,
-        .tsid = tsid
-    };
-    struct trs_chan_para para = { 0 };
+    TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
+    struct trs_id_inst id_inst = {.devid = devid, .tsid = tsid};
+    struct trs_chan_para para = {0};
     int ret;
 
-    TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
     if (devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid devid=%u\n", devid);
         return ERR_DEV_ID;
@@ -435,8 +431,9 @@ static int sqcq_chn_create(u32 devid, u32 tsid)
 #ifndef CFG_SOC_PLATFORM_CLOUD
 static int sqcq_chn_create_for_310P(u32 devid, u32 tsid)
 {
-    int ret;
     TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
+    int ret;
+
     if (devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid devid=%u\n", devid);
         return ERR_DEV_ID;
@@ -481,11 +478,9 @@ static int chan_destroy(void)
 
 static void sqcq_chn_destroy(u32 devid, u32 tsid)
 {
-    struct trs_id_inst id_inst = {
-        .devid = devid,
-        .tsid = tsid
-    };
     TD_PRINT_INFO("enter sqcq_chn_destroy devid=%u, tsid=%u\n", devid, tsid);
+    struct trs_id_inst id_inst = {.devid = devid, .tsid = tsid};
+
     if (devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid devid=%u\n", devid);
         return;
@@ -598,9 +593,9 @@ static int wait_for_cq_arrive(u32 phy_devid, int timeout)
 
     chn_info = &g_sqcq_chn_info_list[phy_devid];
     ret = ka_task_wait_event_interruptible_timeout(g_wq, (chn_info->cq_tail != chn_info->cq_head),
-        timeout * KA_HZ / HZ_TO_MS);
+                                                   timeout * KA_HZ / HZ_TO_MS);
     TD_PRINT_INFO("wake up phy_devid=%u ret=%d cq_head=%d cq_tail=%d\n", phy_devid, ret, chn_info->cq_head,
-        chn_info->cq_tail);
+                  chn_info->cq_tail);
     return ret;
 }
 
@@ -643,7 +638,7 @@ static int register_device_id(u32 phy_devid, u32 ts_id, int pid)
     if (pid_struct == NULL) {
         // 释放资源
         TD_PRINT_INFO("Device %d is free. pid=%d is not found.\n", phy_devid,
-            g_sqcq_chn_info_list[phy_devid].debugger_pid);
+                      g_sqcq_chn_info_list[phy_devid].debugger_pid);
         if (g_sqcq_chn_info_list[phy_devid].enable_debug == 1) {
             send_disable_debug_mode_cmd(phy_devid, g_sqcq_chn_info_list[phy_devid].chn_id);
             g_sqcq_chn_info_list[phy_devid].enable_debug = 0;
@@ -661,11 +656,11 @@ static int register_device_id(u32 phy_devid, u32 ts_id, int pid)
     }
     // 设备被占用，注册失败
     TD_PRINT_ERR("devid %u has been occupied by debugger pid %d,current pid %d\n", phy_devid,
-        g_sqcq_chn_info_list[phy_devid].debugger_pid, pid);
+                 g_sqcq_chn_info_list[phy_devid].debugger_pid, pid);
     return DEVICE_ALREADY_OCCUPIED;
 }
 
-static int __attribute__((unused)) check_process(u32 phy_devid, int pid)
+static __attribute__((unused)) int check_process(u32 phy_devid, int pid)
 {
     if (phy_devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid phy_devid=%u\n", phy_devid);
@@ -688,9 +683,8 @@ static int debug_drv_open(ka_inode_t *a, ka_file_t *fd)
 static int debug_drv_release(ka_inode_t *a, ka_file_t *fd)
 {
     int i;
-    int ret = 0;
+    int ret;
     TD_PRINT_INFO("misc file release pid=%d\n", ka_task_get_current_pid());
-    ka_task_mutex_lock(&g_sqcq_chn_info_mtx);
     for (i = 0; i < DEVICE_NUM_MAX; ++i) {
         TD_PRINT_INFO("debugger_pid = %d\n", g_sqcq_chn_info_list[i].debugger_pid);
         if (g_sqcq_chn_info_list[i].debugger_pid == ka_task_get_current_pid()) {
@@ -709,7 +703,6 @@ static int debug_drv_release(ka_inode_t *a, ka_file_t *fd)
             break;
         }
     }
-    ka_task_mutex_unlock(&g_sqcq_chn_info_mtx);
     return ret;
 }
 
@@ -766,7 +759,7 @@ static int get_switch_status(void)
 #endif
     loff_t pos = 0;
     int switch_status = -1;
-    char readBuffer[50] = { 0 };
+    char readBuffer[50] = {0};
     int ret;
 
     debug_switch = ka_fs_filp_open("/proc/debug_switch", O_RDONLY, 0);
@@ -860,14 +853,14 @@ static long debug_drv_ioctl(struct file *fd, unsigned int cmd, unsigned long arg
         TD_PRINT_ERR("ka_base_copy_from_user failed. ret=%d\n", ret);
         return ret;
     }
-    if (info.dev_id >= DEVICE_NUM_MAX) {
+    if (info.dev_id >= DEVICE_NUM_MAX || info.dev_id < 0) {
         TD_PRINT_ERR("ms_debug_info.devid=%u is out of range\n", info.dev_id);
         return ERR_DEV_ID;
     }
 
     if (info.timeout < 0 || info.pid < 0) {
-        TD_PRINT_ERR("Parameter out of range (must be >= 0), ms_debug_info:timeout=%d, pid=%d.\n",
-                     info.timeout, info.pid);
+        TD_PRINT_ERR("Parameter out of range (must be >= 0), ms_debug_info:timeout=%d, pid=%d.\n", info.timeout,
+                     info.pid);
         return ERR_INVALID_PARAM;
     }
 
@@ -878,37 +871,31 @@ static long debug_drv_ioctl(struct file *fd, unsigned int cmd, unsigned long arg
         TD_PRINT_ERR("uda_devid_to_phy_devid failed logic_devid=%u\n", info.dev_id);
         return ret;
     }
-    if (phy_devid >= DEVICE_NUM_MAX) {
+    if (phy_devid >= DEVICE_NUM_MAX || phy_devid < 0) {
         TD_PRINT_ERR("phy_devid=%u is out of range\n", phy_devid);
         return ERR_DEV_ID;
     }
 
-    ka_task_mutex_lock(&g_sqcq_chn_info_mtx);
+    mutex_lock(&(g_sqcq_chn_info_list[0].mtx));
     ret = check_dev_registered(phy_devid);
+    mutex_unlock(&(g_sqcq_chn_info_list[0].mtx));
     if (ret != 0) {
-        ka_task_mutex_unlock(&g_sqcq_chn_info_mtx);
         return ret;
     }
 
     ret = check_and_create_chan(cmd, phy_devid);
     if (ret != 0) {
-        ka_task_mutex_unlock(&g_sqcq_chn_info_mtx);
         return ret;
     }
-
     ka_task_mutex_lock((ka_mutex_t *)&(g_sqcq_chn_info_list[phy_devid].mtx)); // 防止多线程调用ioctl
     ret = parse_ioctl_cmd(phy_devid, &info, cmd, &arg);
     ka_task_mutex_unlock((ka_mutex_t *)&(g_sqcq_chn_info_list[phy_devid].mtx));
-    ka_task_mutex_unlock(&g_sqcq_chn_info_mtx);
+
     return ret;
 }
 
 static ka_file_operations_t g_debug_drv_fops = {
-    .owner = KA_THIS_MODULE,
-    .open = debug_drv_open,
-    .release = debug_drv_release,
-    .unlocked_ioctl = debug_drv_ioctl
-};
+    .owner = KA_THIS_MODULE, .open = debug_drv_open, .release = debug_drv_release, .unlocked_ioctl = debug_drv_ioctl};
 
 static ka_miscdevice_t g_debug_drv_dev = {
     .minor = MISC_DYNAMIC_MINOR,
@@ -949,11 +936,9 @@ static void ts_drv_module_exit(void)
         g_sqcq_chn_info_list[i].cq_tail = 0;
         g_sqcq_chn_info_list[i].pid = DEBUG_DEFAULT_PID;
         g_sqcq_chn_info_list[i].debugger_pid = DEBUG_DEFAULT_PID;
-        ka_task_mutex_destroy(&g_sqcq_chn_info_list[i].mtx);
     }
-    ka_task_mutex_destroy(&g_sqcq_chn_info_mtx);
     ret_s = memset_s(&g_cq_queue[0], sizeof(struct debug_cq_report) * CQ_QUEUE_DEPTH, 0,
-        sizeof(struct debug_cq_report) * CQ_QUEUE_DEPTH);
+                     sizeof(struct debug_cq_report) * CQ_QUEUE_DEPTH);
     if (ret_s != EOK) {
         TD_PRINT_ERR("memset_s failed, ret = %d\n", ret_s);
         return;
@@ -962,13 +947,11 @@ static void ts_drv_module_exit(void)
 
 #define PCI_VENDOR_ID_HUAWEI 0x19e5
 
-static const struct pci_device_id g_ts_debug_tbl[] = {
-    {KA_PCI_VDEVICE(HUAWEI, 0xd802), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd803), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd500), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd806), 0},
-    {}
-};
+static const struct pci_device_id g_ts_debug_tbl[] = {{KA_PCI_VDEVICE(HUAWEI, 0xd802), 0},
+                                                      {KA_PCI_VDEVICE(HUAWEI, 0xd803), 0},
+                                                      {KA_PCI_VDEVICE(HUAWEI, 0xd500), 0},
+                                                      {KA_PCI_VDEVICE(HUAWEI, 0xd806), 0},
+                                                      {}};
 KA_MODULE_DEVICE_TABLE(pci, g_ts_debug_tbl);
 
 ka_module_init(ts_drv_module_init);

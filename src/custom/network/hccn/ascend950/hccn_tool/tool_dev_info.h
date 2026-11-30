@@ -46,26 +46,27 @@ static inline int get_bond_id_from_name(const char *dev_name)
     return (int)id;
 }
 
-#define CHECK_BOND_DEV_RETURN(dev_name_var, slot_id_var) \
-do { \
-    if ((dev_name_var) == NULL || (dev_name_var)[0] == '\0') { \
-        TOOL_PRINT_ERR("Device name is empty, expected 'bond%d'.", (slot_id_var)); \
-        return TOOL_PUBLIC_ARGS_DEV_NAME_ERR; \
-    } \
-    if (strncmp((dev_name_var), BOND_IFACE_PREFIX, BOND_IFACE_PREFIX_LEN) != 0) { \
-        TOOL_PRINT_ERR("Command is only applicable to bond devices, expected 'bond%d'.", (slot_id_var)); \
-        return TOOL_PUBLIC_ARGS_DEV_NAME_ERR; \
-    } \
-    int bond_id = get_bond_id_from_name(dev_name_var); \
-    if (bond_id < 0) { \
-        TOOL_PRINT_ERR("Invalid bond device name format, expected 'bond%d'.", (slot_id_var)); \
-        return TOOL_PUBLIC_ARGS_DEV_NAME_ERR; \
-    } \
-    if (bond_id != (slot_id_var)) { \
-        TOOL_PRINT_ERR("Bond device ID mismatch: name='bond%d', expected 'bond%d'.", bond_id, (slot_id_var)); \
-        return TOOL_PUBLIC_ARGS_DEV_NAME_ERR; \
-    } \
-} while(0)
+#define CHECK_BOND_DEV_RETURN(dev_name_var, slot_id_var)                                                              \
+    do {                                                                                                              \
+        if ((dev_name_var) == NULL || (dev_name_var)[0] == '\0') {                                                    \
+            hccn_err("Invalid input: Device name is empty, expected 'bond%d'.", (slot_id_var));                       \
+            return TOOL_PUBLIC_ARGS_DEV_NAME_ERR;                                                                     \
+        }                                                                                                             \
+        if (strncmp((dev_name_var), BOND_IFACE_PREFIX, BOND_IFACE_PREFIX_LEN) != 0) {                                 \
+            hccn_err("Invalid input: Command is only applicable to bond devices, expected 'bond%d'.", (slot_id_var)); \
+            return TOOL_PUBLIC_ARGS_DEV_NAME_ERR;                                                                     \
+        }                                                                                                             \
+        int bond_id = get_bond_id_from_name(dev_name_var);                                                            \
+        if (bond_id < 0) {                                                                                            \
+            hccn_err("Invalid input: Invalid bond device name format, expected 'bond%d'.", (slot_id_var));            \
+            return TOOL_PUBLIC_ARGS_DEV_NAME_ERR;                                                                     \
+        }                                                                                                             \
+        if (bond_id != (slot_id_var)) {                                                                               \
+            hccn_err("Invalid input: Bond device ID mismatch: name='bond%d', expected 'bond%d'.", bond_id,            \
+                     (slot_id_var));                                                                                  \
+            return TOOL_PUBLIC_ARGS_DEV_NAME_ERR;                                                                     \
+        }                                                                                                             \
+    } while (0)
 
 void tool_info_print_help(struct command_context *ctx, unsigned int mode);
 int tool_info_exec(struct command_context *ctx);

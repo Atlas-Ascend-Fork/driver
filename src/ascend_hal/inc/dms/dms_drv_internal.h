@@ -84,9 +84,7 @@ struct devdrv_device_info {
     unsigned char product_type;
     unsigned char resv1[7];
     uint64_t real_time_ms;
-    unsigned int l2_num;
-    unsigned int hbm_num;
-    unsigned int resv2[69];
+    unsigned int resv2[71];
 };
 
 typedef enum tagDrvWorkStatus {

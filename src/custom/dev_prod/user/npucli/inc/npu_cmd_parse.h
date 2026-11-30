@@ -15,7 +15,7 @@
 
 #ifdef __cplusplus
 #if __cplusplus
-extern "C"{
+extern "C" {
 #endif
 #endif /* __cplusplus */
 
@@ -26,6 +26,9 @@ int parse_npu_clear_param(struct npu_smi_operate_info *operate_info, int argc, c
 int set_type(struct npu_smi_operate_info *operate_info, const char *tmp_type);
 int set_watch_type(struct npu_smi_operate_info *operate_info, const char *tmp_type);
 int set_qos_cfg_para_parse(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
+int query_qos_master_para_parse(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
+int parse_npu_info_qos_master_cfg_param(struct npu_smi_operate_info *operate_info, int cur, int argc, char **argv);
+int set_qos_mata_para_parse(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
 int type_support_in_vm_or_docker(int argc, char **argv);
 int type_unsupport_set_in_common_docker(int argc, char **argv);
 int type_unsupport_info_in_common_docker(int argc, char **argv);
@@ -40,4 +43,4 @@ int check_support_set_t_cmd_in_vm_or_docker(int argc, char **argv);
 #endif
 #endif /* __cplusplus */
 
-#endif          /* __NPU_COMMON_BASE_H__ */
+#endif /* __NPU_COMMON_BASE_H__ */

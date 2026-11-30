@@ -35,7 +35,4 @@ int devmm_ioctl_cpy_result_refresh(struct devmm_svm_process *svm_proc, struct de
 int devmm_ioctl_sumbit_convert_dma(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg);
 int devmm_ioctl_wait_convert_dma_result(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg);
 bool devmm_check_va_is_async_cpying(struct devmm_svm_process *svm_proc, u64 va);
-#ifndef UVM_OPEN
-int devmm_ioctl_uvm_memcpy_proc(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg);
-#endif
 #endif /* SVM_MASTER_MEMCPY_H */

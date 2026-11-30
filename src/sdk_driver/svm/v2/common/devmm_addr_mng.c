@@ -240,44 +240,6 @@ int devmm_dma_map_page(u32 dev_id, ka_page_t *page, u32 len, struct devmm_mem_no
     devmm_drv_debug("Dma map page details. (dev_id=%u; len=%x; addr=0x%llx)\n", dev_id, len, (u64)addr_info->addr);
     return 0;
 }
-#ifndef UVM_OPEN
-int devmm_dma_map_page_partial(u32 dev_id, ka_page_t *uvm_page, u32 offset, u32 len,
-                               struct devmm_mem_node *uvm_mem_node, struct devmm_addr_info *uvm_addr_info)
-{
-    ka_device_t *dev = NULL;
-    ka_dma_addr_t uvm_dma_addr = 0;
-    int ret;
-
-    if (uvm_addr_info == NULL) {
-        devmm_drv_err("Get device failed. (dev_id=%u)\n", dev_id);
-        return -EFAULT;
-    }
-
-    /* null of host agent dev is normal */
-    dev = devmm_device_get_by_devid(dev_id);
-    if (dev != NULL) {
-        uvm_dma_addr = hal_kernel_devdrv_dma_map_page(dev, uvm_page, offset, len, KA_DMA_BIDIRECTIONAL);
-        ret = ka_mm_dma_mapping_error(dev, uvm_dma_addr);
-        devmm_device_put_by_devid(dev_id);
-        if (ret != 0) {
-            devmm_drv_err("Dma map page failed. (dev_id=%u; len=%x; ret=%d)\n", dev_id, len, ret);
-            return -EFAULT;
-        }
-    } else {
-        uvm_dma_addr = 0;
-    }
-
-    uvm_addr_info->dev_id = dev_id;
-    uvm_addr_info->page = uvm_page;
-    uvm_addr_info->len = len;
-    uvm_addr_info->addr = uvm_dma_addr;
-    if (uvm_mem_node != NULL) {
-        ka_base_atomic_inc(&uvm_mem_node->valid_page_num);
-    }
-    devmm_drv_debug("Dma map page details. (dev_id=%u; len=%x; addr=0x%llx)\n", dev_id, len, (u64)uvm_addr_info->addr);
-    return 0;
-}
-#endif
 void devmm_dma_unmap_page(struct devmm_mem_node *mem_node, struct devmm_addr_info *addr_info)
 {
     if (addr_info != NULL) {
@@ -428,11 +390,11 @@ static bool devmm_mem_is_alloced(struct devmm_svm_process *svm_proc, struct devm
             if (vma == NULL) {
                 return false;
             }
-            if (devmm_va_to_pfn(vma, tmp_vaddr, &pfn, &kpg_size) != 0) {
+            if (devmm_va_to_pfn(vma, vaddr, &pfn, &kpg_size) != 0) {
                 return false;
             }
         } else {
-            addr_info = devmm_get_addr_info(mem_node, tmp_vaddr);
+            addr_info = devmm_get_addr_info(mem_node, vaddr);
             if (addr_info == NULL || addr_info->page == NULL) {
                 return false;
             }

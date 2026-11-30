@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include "dsmi_product_ext.h"
 #include <stdlib.h>
 #include <errno.h>
 #include <unistd.h>
@@ -29,17 +30,20 @@
 #include "dsmi_product_user_config.h"
 #include "pbl_uda_user.h"
 #include "udis_user.h"
-// clang-format off
+#include "dsmi_device_info.h"
+#if defined(CFG_SOC_PLATFORM_CLOUD_V2) || defined(CFG_SOC_PLATFORM_CLOUD_V4)
+#include "dms_product_common.h"
+#endif
 
 #ifdef CFG_SOC_PLATFORM_CLOUD
 #include "dms_user_interface.h"
 #endif
 
 #if defined(CFG_FEATURE_SERDES_INFO) || defined(CFG_FEATURE_SERDES_INFO_A5)
-int dsmi_cmd_set_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd,
-    const void *buf, unsigned int buf_size);
-int dsmi_cmd_get_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd,
-    void *buf, unsigned int *size);
+int dsmi_cmd_set_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd, const void *buf,
+                             unsigned int buf_size);
+int dsmi_cmd_get_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd, void *buf,
+                             unsigned int *size);
 #endif
 
 int get_nve_level_check_para(unsigned int config_cmd, unsigned char *buf, unsigned int buf_size)
@@ -156,7 +160,7 @@ int dsmi_get_computing_power_info(int device_id, int computing_power_type,
     }
     switch (computing_power_type) {
         case COMPUTING_POWER_AICORE_INDEX:
-            ret_t = drvGetDeviceSpec((unsigned int)device_id, &dev_aicore_info);
+            ret_t = drvGetDeviceSpec((uint32_t)device_id, &dev_aicore_info);
             if (ret_t) {
                 DEV_MON_ERR("Get device spec info error. (device_id=%d; ret=%d)\n", device_id, ret_t);
                 return ret_t;
@@ -332,7 +336,11 @@ STATIC int get_davinci_device_health(void)
             return ret;
         }
 
+#ifdef CFG_SOC_PLATFORM_CLOUD_V4
+        ret = sprintf_s(davinci_dev_path, DEV_PATH_MAX, "/dev/davinci%d", dev_id[i]);
+#else
         ret = sprintf_s(davinci_dev_path, DEV_PATH_MAX, "/dev/davinci%u", phyId);
+#endif
         if (ret < 0) {
             DEV_MON_ERR("Device id sprintf_s davinci_dev_path failed. (device_id=%d)\n", dev_id[i]);
             return ret;
@@ -363,12 +371,16 @@ bool dsmi_get_device_is_950(unsigned int main_board_id)
         case DEV_950_Server_A_K_2_4_UBoE_MAINBOARD_ID:
         case DEV_950_Server_A_K_2_6_MAINBOARD_ID:
         case DEV_950_Server_A_K_2_6_UBoE_MAINBOARD_ID:
+        case DEV_950_Server_A_K_0_0_MAINBOARD_ID:
+        case DEV_950_Server_A_K_0_0_UBoE_MAINBOARD_ID:
         case DEV_950_Server_A_X_2_4_MAINBOARD_ID:
         case DEV_950_Server_A_X_2_4_UBoE_MAINBOARD_ID:
         case DEV_950_Server_A_X_PCIE_MAINBOARD_ID:
         case DEV_950_Server_A_X_UBoE_MAINBOARD_ID:
         case DEV_950_UBX_PCIE_MAINBOARD_ID:
         case DEV_950_UBX_UBoE_MAINBOARD_ID:
+        case DEV_950_PC16_1825_EXP_MAINBOARD_ID:
+        case DEV_950_PC16_NON_1825_EXP_MAINBOARD_ID:
             return TRUE;
         default:
             return FALSE;
@@ -380,7 +392,7 @@ int dsmi_get_mainboard_id_950(int chip_id, unsigned int *main_board_id)
     int ret;
     struct devdrv_device_info data = {0};
 
-    ret = drvGetDevInfo((unsigned int)chip_id, &data);
+    ret = drvGetDevInfo((uint32_t)chip_id, &data);
     if (ret != DRV_ERROR_NONE) {
         DEV_MON_ERR("get dev mainboard_id info failed.(ret=%d)\n", ret);
         return ret;
@@ -410,8 +422,8 @@ int dsmi_get_driver_health(unsigned int *phealth)
         return DRV_ERROR_PARA_ERROR;
     }
 
-    dev_path_ep_num = sizeof(host_dev_path_ep) / sizeof(char*);
-    dev_path_rc_num = sizeof(host_dev_path_rc) / sizeof(char*);
+    dev_path_ep_num = sizeof(host_dev_path_ep) / sizeof(char *);
+    dev_path_rc_num = sizeof(host_dev_path_rc) / sizeof(char *);
 
 #ifdef CFG_RC_DRIVER_HEALTH
     board_type = BOARD_TYPE_RC;
@@ -465,8 +477,8 @@ int dsmi_get_driver_errorcode(int *errorcount, unsigned int *perrorcode)
         return DRV_ERROR_PARA_ERROR;
     }
 
-    dev_path_ep_num = sizeof(host_dev_path_ep) / sizeof(char*);
-    dev_path_rc_num = sizeof(host_dev_path_rc) / sizeof(char*);
+    dev_path_ep_num = sizeof(host_dev_path_ep) / sizeof(char *);
+    dev_path_rc_num = sizeof(host_dev_path_rc) / sizeof(char *);
 
 #ifdef CFG_RC_DRIVER_HEALTH
     board_type = BOARD_TYPE_RC;
@@ -547,24 +559,24 @@ int dsmi_get_pcie_bdf(int device_id, struct tag_pcie_bdfinfo *pcie_bdfinfo)
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
-
+// clang-format off
 STATIC int dsmi_cmd_set_user_config_product(int device_id, unsigned int config_name_len, const char *config_name,
-    unsigned int buf_size, const unsigned char *buf)
+                                            unsigned int buf_size, const unsigned char *buf)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_SET_USER_CONFIG_PRODUCT, device_id,
-        (config_name_len + buf_size + sizeof(char) + sizeof(int)), 0)
+                     (config_name_len + buf_size + sizeof(char) + sizeof(int)), 0)
     DM_COMMAND_ADD_REQ(&config_name_len, sizeof(char))
     DM_COMMAND_ADD_REQ(&buf_size, sizeof(int))
     DM_COMMAND_ADD_REQ(config_name, config_name_len)
     DM_COMMAND_ADD_REQ(buf, buf_size)
     DM_COMMAND_SEND()
     DM_COMMAND_END()
-}
+} 
 STATIC int dsmi_cmd_get_user_config_product(int device_id, unsigned int config_name_len, const char *config_name,
-    unsigned int *p_buf_size, unsigned char *buf)
+                                         unsigned int *p_buf_size, unsigned char *buf)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_GET_USER_CONFIG_PRODUCT, device_id, (config_name_len + sizeof(char) + sizeof(int)),
-        *p_buf_size)
+                     *p_buf_size)
     DM_COMMAND_ADD_REQ(p_buf_size, sizeof(int))
     DM_COMMAND_ADD_REQ(&config_name_len, sizeof(char))
     DM_COMMAND_ADD_REQ(config_name, config_name_len)
@@ -581,7 +593,7 @@ int dsmi_cmd_clear_user_config_product(int device_id, unsigned int config_name_l
     DM_COMMAND_SEND()
     DM_COMMAND_END()
 }
-
+// clang-format on
 #if defined(CFG_SOC_PLATFORM_MINI) && defined(CFG_SOC_PLATFORM_RC)
 static int read_shadow_password(struct password *passwd)
 {
@@ -598,8 +610,8 @@ static int read_shadow_password(struct password *passwd)
 
     while (fgets(line_buf, MAX_LINE_SIZE, fp) != NULL) {
         if (strstr(line_buf, passwd->user_name)) {
-            ret = sscanf_s(line_buf, "%[^:]:$%d$%[^:]\n",
-                passwd->user_name, MAX_NAME_LEN, &(passwd->crypt_type), passwd->encrypted_passwd, MAX_PASSWD_LEN);
+            ret = sscanf_s(line_buf, "%[^:]:$%d$%[^:]\n", passwd->user_name, MAX_NAME_LEN, &(passwd->crypt_type),
+                           passwd->encrypted_passwd, MAX_PASSWD_LEN);
             if (ret != SSCANF_NUM || passwd->crypt_type != CRYPT_SHA512) {
                 DEV_MON_ERR("Analysys passwd failed. (scanf_num=%d, crypt_type=%d)\n", ret, passwd->crypt_type);
                 ret = COMMON_ERR;
@@ -721,9 +733,9 @@ STATIC int check_user_cfg_para(int device_id, const char *config_name, unsigned 
         return DRV_ERROR_PARA_ERROR;
     }
 
-    if ((g_user_config_info_product[i].support_flag & (1U << config_cmd)) == 0) {
+    if ((g_user_config_info_product[i].support_flag & (1 << config_cmd)) == 0) {
         DEV_MON_ERR("Config not support the cmd. (config_name=\"%s\"; cfg_index=%d; cmd_index=%u; support_flag=%u)\n",
-            config_name, i, config_cmd, g_user_config_info_product[i].support_flag);
+                    config_name, i, config_cmd, g_user_config_info_product[i].support_flag);
         return DRV_ERROR_NOT_SUPPORT;
     }
     *cfg_index = i;
@@ -732,7 +744,7 @@ STATIC int check_user_cfg_para(int device_id, const char *config_name, unsigned 
 }
 
 STATIC int check_user_config_buff_para(int device_id, const char *config_name, unsigned int config_cmd,
-    unsigned int buf_size, unsigned char *buf)
+                                       unsigned int buf_size, unsigned char *buf)
 {
     int ret;
     unsigned int cmd_index = 0;
@@ -744,8 +756,8 @@ STATIC int check_user_config_buff_para(int device_id, const char *config_name, u
     }
 
     if ((buf == NULL) || (buf_size > DSMI_USER_CONFIG_BUF_MAX_LEN)) {
-        DEV_MON_ERR("Failed to check buff. (dev_id=%d; buf=%d; buf_size=%u)\n",
-            device_id, (int)(buf == NULL), buf_size);
+        DEV_MON_ERR("Failed to check buff. (dev_id=%d; buf=%d; buf_size=%u)\n", device_id, (int)(buf == NULL),
+                    buf_size);
         return DRV_ERROR_PARA_ERROR;
     }
 
@@ -852,7 +864,7 @@ int dsmi_product_clear_user_config(int device_id, const char *config_name)
     }
     return ret;
 }
-
+// clang-format off
 STATIC int dsmi_cmd_get_memory_info(int device_id, struct dsmi_get_memory_info_stru *pdevice_memory_info)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_MEM_INFO, device_id, 0, sizeof(struct dsmi_get_memory_info_stru))
@@ -860,6 +872,7 @@ STATIC int dsmi_cmd_get_memory_info(int device_id, struct dsmi_get_memory_info_s
     DM_COMMAND_PUSH_OUT(pdevice_memory_info, sizeof(struct dsmi_get_memory_info_stru))
     DM_COMMAND_END()
 }
+// clang-format on
 
 DLLEXPORT int dsmi_get_memory_info_v2(int device_id, struct dsmi_get_memory_info_stru *pdevice_memory_info)
 {
@@ -884,7 +897,7 @@ STATIC int dsmi_cmd_get_hbm_manufacturer_id_from_udis(unsigned int device_id, un
 {
     int ret = 0;
     struct udis_dev_info udis_hbm_info = {0};
- 
+
     udis_hbm_info.module_type = UDIS_MODULE_DEVMNG;
     ret = strcpy_s(udis_hbm_info.name, UDIS_MAX_NAME_LEN, "hbm_mfr_id");
     if (ret != 0) {
@@ -924,7 +937,7 @@ STATIC int dsmi_check_hbm_manufacturer_id(unsigned int manufacturer_id)
     }
 }
 #endif
-
+// clang-format off
 #ifdef CFG_SOC_PLATFORM_CLOUD_V2
 STATIC int dsmi_cmd_get_hbm_manufacturer_id(unsigned int device_id, unsigned int *manufacturer_id)
 {
@@ -934,7 +947,7 @@ STATIC int dsmi_cmd_get_hbm_manufacturer_id(unsigned int device_id, unsigned int
     DM_COMMAND_END()
 }
 #endif
-
+// clang-format on
 DLLEXPORT int dsmi_get_hbm_manufacturer_id(unsigned int device_id, unsigned int *manufacturer_id)
 {
 #ifdef CFG_FEATURE_HBM_MANUFACTURER_ID
@@ -969,13 +982,13 @@ DLLEXPORT int dsmi_get_hbm_manufacturer_id(unsigned int device_id, unsigned int 
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
-
+// clang-format off
 #ifdef CFG_ATTEST_EVIDENCE
 STATIC int dsmi_cmd_get_attest_evidence(unsigned int device_id, ATTEST_OPERATE_REQUEST *req,
-    ATTEST_OPERATE_RESPONSE *rep)
+                                        ATTEST_OPERATE_RESPONSE *rep)
 {
-    DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_ATTEST_EVIDENCE, device_id,
-        sizeof(ATTEST_OPERATE_REQUEST), sizeof(ATTEST_OPERATE_RESPONSE))
+    DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_ATTEST_EVIDENCE, device_id, sizeof(ATTEST_OPERATE_REQUEST),
+                     sizeof(ATTEST_OPERATE_RESPONSE))
     DM_COMMAND_ADD_REQ(req, sizeof(ATTEST_OPERATE_REQUEST))
     DM_COMMAND_SEND()
     DM_COMMAND_PUSH_OUT(rep, sizeof(ATTEST_OPERATE_RESPONSE))
@@ -993,7 +1006,7 @@ STATIC int dsmi_cmd_get_akcert(unsigned int device_id, unsigned int *akcertLen, 
 #endif
 
 DLLEXPORT int dsmi_attest_get_evidence(unsigned int device_id, ATTEST_OPERATE_REQUEST *req,
-    ATTEST_OPERATE_RESPONSE *rep)
+                                       ATTEST_OPERATE_RESPONSE *rep)
 {
 #ifdef CFG_ATTEST_EVIDENCE
     int ret;
@@ -1009,14 +1022,11 @@ DLLEXPORT int dsmi_attest_get_evidence(unsigned int device_id, ATTEST_OPERATE_RE
     }
     return ret;
 #else
-    (void)device_id;
-    (void)req;
-    (void)rep;
     DEV_MON_ERR("Dsmi do not support.");
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
-
+// clang-format on
 DLLEXPORT int dsmi_attest_get_akcert(unsigned int device_id, unsigned int *akcertLen, ATTEST_OPERATE_RESPONSE *rep)
 {
 #ifdef CFG_ATTEST_EVIDENCE
@@ -1044,14 +1054,11 @@ DLLEXPORT int dsmi_attest_get_akcert(unsigned int device_id, unsigned int *akcer
     }
     return ret;
 #else
-    (void)device_id;
-    (void)akcertLen;
-    (void)rep;
     DEV_MON_ERR("Dsmi do not support.");
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
-
+// clang-format off
 #ifdef CFG_FEATURE_ROOTKEY_STATUS
 STATIC int dsmi_cmd_get_rootkey_status(unsigned int device_id, unsigned int key_type, unsigned int *rootkey_status)
 {
@@ -1062,7 +1069,7 @@ STATIC int dsmi_cmd_get_rootkey_status(unsigned int device_id, unsigned int key_
     DM_COMMAND_END()
 }
 #endif
-
+// clang-format on
 DLLEXPORT int dsmi_get_rootkey_status(unsigned int device_id, unsigned int key_type, unsigned int *rootkey_status)
 {
 #ifdef CFG_FEATURE_ROOTKEY_STATUS
@@ -1075,8 +1082,8 @@ DLLEXPORT int dsmi_get_rootkey_status(unsigned int device_id, unsigned int key_t
 
     ret = dsmi_cmd_get_rootkey_status(device_id, key_type, rootkey_status);
     if (ret) {
-        DEV_MON_ERR("dsmi_cmd_get_rootkey_status call error.(device_id=%u; key_type=%u; ret=%d)\n",
-            device_id, key_type, ret);
+        DEV_MON_ERR("dsmi_cmd_get_rootkey_status call error.(device_id=%u; key_type=%u; ret=%d)\n", device_id, key_type,
+                    ret);
     }
 
     return ret;
@@ -1095,10 +1102,9 @@ DLLEXPORT int dsmi_get_hccs_status(unsigned int device_id1, unsigned int device_
     int topology_type;
     int hccs_status_tmp;
 
-    if ((device_id1 == device_id2) ||
-        (device_id1 >= DEVDRV_MAX_DAVINCI_NUM) || (device_id2 >= DEVDRV_MAX_DAVINCI_NUM)) {
-        DEV_MON_ERR("The device ID parameter error. (device_id1=%u; device_id2=%u)\n",
-            device_id1, device_id2);
+    if ((device_id1 == device_id2) || (device_id1 >= DEVDRV_MAX_DAVINCI_NUM) ||
+        (device_id2 >= DEVDRV_MAX_DAVINCI_NUM)) {
+        DEV_MON_ERR("The device ID parameter error. (device_id1=%u; device_id2=%u)\n", device_id1, device_id2);
         return DRV_ERROR_PARA_ERROR;
     }
 
@@ -1110,14 +1116,14 @@ DLLEXPORT int dsmi_get_hccs_status(unsigned int device_id1, unsigned int device_
     // TOPOLOGY_HCCS(0) 表示hccs互联状态， 其他(1)表示hccs互联状态断开
     ret = dms_get_device_topology(device_id1, device_id2, &topology_type);
     if (ret != 0) {
-        DEV_MON_ERR("Get device topology failed. (device_id1=%u; device_id2=%u; ret=%d)\n",
-            device_id1, device_id2, ret);
+        DEV_MON_ERR("Get device topology failed. (device_id1=%u; device_id2=%u; ret=%d)\n", device_id1, device_id2,
+                    ret);
         return ret;
     }
 
     hccs_status_tmp = (topology_type == TOPOLOGY_HCCS) ? HCCS_ON : HCCS_OFF;
     DEV_MON_DEBUG("Get hccs_status success. (device_id1=%u; device_id2=%u; topology_type=%d, hccs_status=%d)\n",
-        device_id1, device_id2, topology_type, hccs_status_tmp);
+                  device_id1, device_id2, topology_type, hccs_status_tmp);
     *hccs_status = hccs_status_tmp;
     return ret;
 #else
@@ -1127,26 +1133,29 @@ DLLEXPORT int dsmi_get_hccs_status(unsigned int device_id1, unsigned int device_
 #endif
 }
 
-int dsmi_get_vdevice_info(__attribute__((unused)) unsigned int devid, __attribute__((unused)) struct dsmi_vdev_info *info)
+int dsmi_get_vdevice_info(__attribute__((unused)) unsigned int devid,
+                          __attribute__((unused)) struct dsmi_vdev_info *info)
 {
     return DRV_ERROR_NOT_SUPPORT;
 }
 
+// clang-format off
 #if defined CFG_SOC_PLATFORM_CLOUD || defined CFG_FEATURE_ECC_DDR || defined CFG_SOC_PLATFORM_CLOUD_V4
 STATIC int dsmi_cmd_get_multi_ecc_time_info(int device_id, struct dsmi_multi_ecc_time_data *multi_ecc_time_data)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_GET_MULTI_ECC_TIME_INFO, device_id, sizeof(unsigned char),
-        sizeof(struct dsmi_multi_ecc_time_data))
+                     sizeof(struct dsmi_multi_ecc_time_data))
     DM_COMMAND_SEND()
     DM_COMMAND_PUSH_OUT(multi_ecc_time_data, sizeof(struct dsmi_multi_ecc_time_data))
     DM_COMMAND_END()
 }
 
 STATIC int dsmi_cmd_get_multi_ecc_record_info(int device_id, int data_index, unsigned char read_type,
-    unsigned char module_type, struct dsmi_ecc_common_data *ecc_common_data_s)
+                                              unsigned char module_type, struct dsmi_ecc_common_data *ecc_common_data_s)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_GET_ECC_RECORD_INFO, device_id,
-        sizeof(unsigned int) + sizeof(unsigned char) + sizeof(unsigned char), sizeof(struct dsmi_ecc_common_data))
+                     sizeof(unsigned int) + sizeof(unsigned char) + sizeof(unsigned char),
+                     sizeof(struct dsmi_ecc_common_data))
     DM_COMMAND_ADD_REQ(&data_index, sizeof(unsigned int))
     DM_COMMAND_ADD_REQ(&read_type, sizeof(unsigned char))
     DM_COMMAND_ADD_REQ(&module_type, sizeof(unsigned char))
@@ -1155,7 +1164,7 @@ STATIC int dsmi_cmd_get_multi_ecc_record_info(int device_id, int data_index, uns
     DM_COMMAND_END()
 }
 #endif
-
+// clang-format on
 int dsmi_get_multi_ecc_time_info(int device_id, struct dsmi_multi_ecc_time_data *multi_ecc_time_data)
 {
 #if defined CFG_SOC_PLATFORM_CLOUD || defined CFG_FEATURE_ECC_DDR || defined CFG_SOC_PLATFORM_CLOUD_V4
@@ -1165,6 +1174,12 @@ int dsmi_get_multi_ecc_time_info(int device_id, struct dsmi_multi_ecc_time_data 
         DEV_MON_ERR("devid %d dsmi_get_multi_ecc_time_info parameter error!\n", device_id);
         return DRV_ERROR_PARA_ERROR;
     }
+#ifdef CFG_SOC_PLATFORM_CLOUD_V4
+    ret = dsmi_udis_multi_ecc_time_info(device_id, (void *)multi_ecc_time_data);
+    if (ret == 0) {
+        return DRV_ERROR_NONE;
+    }
+#endif
     ret = dsmi_cmd_get_multi_ecc_time_info(device_id, multi_ecc_time_data);
     if (ret) {
         DEV_MON_ERR("devid %d dsmi_get_multi_ecc_time_info call error ret = %d!\n", device_id, ret);
@@ -1178,13 +1193,49 @@ int dsmi_get_multi_ecc_time_info(int device_id, struct dsmi_multi_ecc_time_data 
 #endif
 }
 
+#if defined CFG_SOC_PLATFORM_CLOUD || defined CFG_FEATURE_ECC_DDR || defined CFG_SOC_PLATFORM_CLOUD_V4
+STATIC int dsmi_get_udis_ecc_record_info(int device_id, unsigned int *ecc_count, unsigned char read_type,
+                                         struct dsmi_ecc_common_data *ecc_common_data_s)
+{
+#ifdef CFG_SOC_PLATFORM_CLOUD_V4
+    int ret;
+    unsigned int data_index = 0;
+    struct dsmi_multi_ecc_time_data multi_ecc_time_data = {0};
+    if (read_type == MULTI_ECC_INFO_READ) {
+        ret = dsmi_get_multi_ecc_time_info(device_id, &multi_ecc_time_data);
+        if (ret != 0) {
+            DEV_MON_WARNING("devid %d dsmi_cmd_get_multi_ecc_time_info call error ret = %d!\n", device_id, ret);
+            return ret;
+        }
+        *ecc_count = multi_ecc_time_data.multi_record_count;
+        ret = dsmi_udis_get_multi_ecc_info(device_id, (void *)ecc_common_data_s);
+        return ret;
+    }
+
+    ret = dsmi_udis_get_single_ecc_info(device_id, (void *)ecc_common_data_s);
+    if (ret == 0) {
+        *ecc_count = 0;
+        for (data_index = 0; data_index < MAX_RECORD_ECC_ADDR_COUNT; data_index++) {
+            if (ecc_common_data_s[data_index].timestamp == 0) {
+                break;
+            }
+            *ecc_count += 1;
+        }
+    }
+    return ret;
+#else
+    DEV_MON_ERR("Dsmi get udis multi ecc record info not support.\n");
+    return DRV_ERROR_NOT_SUPPORT;
+#endif
+}
+#endif
+
 int dsmi_get_multi_ecc_record_info(int device_id, unsigned int *ecc_count, unsigned char read_type,
-    unsigned char module_type, struct dsmi_ecc_common_data *ecc_common_data_s)
+                                   unsigned char module_type, struct dsmi_ecc_common_data *ecc_common_data_s)
 {
 #if defined CFG_SOC_PLATFORM_CLOUD || defined CFG_FEATURE_ECC_DDR || defined CFG_SOC_PLATFORM_CLOUD_V4
     int ret;
-    unsigned int data_index = 0;
-    unsigned int record_count = 0;
+    unsigned int data_index, record_count;
     struct dsmi_ecc_pages_stru pdevice_ecc_pages_statistics = {0};
     struct dsmi_multi_ecc_time_data multi_ecc_time_data = {0};
 
@@ -1198,9 +1249,14 @@ int dsmi_get_multi_ecc_record_info(int device_id, unsigned int *ecc_count, unsig
         return DRV_ERROR_PARA_ERROR;
     }
 
+    ret = dsmi_get_udis_ecc_record_info(device_id, ecc_count, read_type, ecc_common_data_s);
+    if (ret == 0) {
+        return DRV_ERROR_NONE;
+    }
+
     if (read_type == SINGLE_ECC_INFO_READ) {
         ret = dsmi_cmd_get_total_ecc_isolated_pages_info(device_id, DSMI_HBM_RECORDED_SINGLE_ADDR,
-            &pdevice_ecc_pages_statistics);
+                                                         &pdevice_ecc_pages_statistics);
         if (ret) {
             DEV_MON_ERR("devid %d dsmi_cmd_get_total_ecc_isolated_pages_info call error ret = %d!\n", device_id, ret);
             return ret;
@@ -1209,7 +1265,7 @@ int dsmi_get_multi_ecc_record_info(int device_id, unsigned int *ecc_count, unsig
     }
 
     if (read_type == MULTI_ECC_INFO_READ) {
-        ret = dsmi_cmd_get_multi_ecc_time_info(device_id, &multi_ecc_time_data);
+        ret = dsmi_get_multi_ecc_time_info(device_id, &multi_ecc_time_data);
         if (ret) {
             DEV_MON_EVENT("devid %d dsmi_cmd_get_multi_ecc_time_info call error ret = %d!\n", device_id, ret);
             return ret;
@@ -1220,7 +1276,7 @@ int dsmi_get_multi_ecc_record_info(int device_id, unsigned int *ecc_count, unsig
     record_count = (*ecc_count) > MAX_RECORD_ECC_ADDR_COUNT ? MAX_RECORD_ECC_ADDR_COUNT : (*ecc_count);
     for (data_index = 0; data_index < record_count; data_index++) {
         ret = dsmi_cmd_get_multi_ecc_record_info(device_id, (int)data_index, read_type, module_type,
-            &ecc_common_data_s[data_index]);
+                                                 &ecc_common_data_s[data_index]);
         if (ret) {
             DEV_MON_ERR("devid %d dsmi_cmd_get_multi_ecc_record_info call error ret = %d!\n", device_id, ret);
             return ret;
@@ -1234,8 +1290,8 @@ int dsmi_get_multi_ecc_record_info(int device_id, unsigned int *ecc_count, unsig
 #endif
 }
 
-DLLEXPORT int dsmi_get_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_cmd,
-    unsigned int sub_cmd, void* buf, unsigned int* size)
+DLLEXPORT int dsmi_get_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd, void *buf,
+                                   unsigned int *size)
 {
 #if defined(CFG_FEATURE_SERDES_INFO) || defined(CFG_FEATURE_SERDES_INFO_A5)
     int ret = 0;
@@ -1249,13 +1305,12 @@ DLLEXPORT int dsmi_get_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_
         DEV_MON_ERR("get serdes para error. (devid=%d)\n", device_id);
         return DRV_ERROR_PARA_ERROR;
     }
-    DEV_MON_EVENT("get prbs result in dsmi_get_serdes_info. devid=[%d], main_cmd=[%d], sub_cmd=[%d]",
-                  device_id, main_cmd, sub_cmd);
+    DEV_MON_EVENT("get prbs result in dsmi_get_serdes_info. devid=[%d], main_cmd=[%d], sub_cmd=[%d]", device_id,
+                  main_cmd, sub_cmd);
     ret = dsmi_cmd_get_serdes_info(device_id, main_cmd, sub_cmd, buf, size);
     if (ret != 0) {
-        DEV_MON_EX_NOTSUPPORT_ERR(ret,
-            "get serdes info fail. (devid=%d; main_cmd=%d; sub_cmd=%d; ret=%d)\n",
-            device_id, main_cmd, sub_cmd, ret);
+        DEV_MON_EX_NOTSUPPORT_ERR(ret, "get serdes info fail. (devid=%d; main_cmd=%d; sub_cmd=%d; ret=%d)\n", device_id,
+                                  main_cmd, sub_cmd, ret);
     }
 
     return ret;
@@ -1264,8 +1319,8 @@ DLLEXPORT int dsmi_get_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_
 #endif
 }
 
-DLLEXPORT int dsmi_set_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_cmd,
-    unsigned int sub_cmd, void* buf, unsigned int size)
+DLLEXPORT int dsmi_set_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd, void *buf,
+                                   unsigned int size)
 {
 #if defined(CFG_FEATURE_SERDES_INFO) || defined(CFG_FEATURE_SERDES_INFO_A5)
     int ret = 0;
@@ -1279,12 +1334,12 @@ DLLEXPORT int dsmi_set_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_
         DEV_MON_ERR("set serdes para error. (devid=%d)\n", device_id);
         return DRV_ERROR_PARA_ERROR;
     }
-    DEV_MON_EVENT("send prbs in dsmi_set_serdes_info. devid=[%d], main_cmd=[%d], sub_cmd=[%d]",
-                  device_id, main_cmd, sub_cmd);
+    DEV_MON_EVENT("send prbs in dsmi_set_serdes_info. devid=[%d], main_cmd=[%d], sub_cmd=[%d]", device_id, main_cmd,
+                  sub_cmd);
     ret = dsmi_cmd_set_serdes_info(device_id, main_cmd, sub_cmd, buf, size);
     if (ret != 0) {
-        DEV_MON_EX_NOTSUPPORT_ERR(ret, "set serdes info fail. (devid=%d; main_cmd=%d; sub_cmd=%d; ret=%d)\n",
-            device_id, main_cmd, sub_cmd, ret);
+        DEV_MON_EX_NOTSUPPORT_ERR(ret, "set serdes info fail. (devid=%d; main_cmd=%d; sub_cmd=%d; ret=%d)\n", device_id,
+                                  main_cmd, sub_cmd, ret);
     }
 
     return ret;
@@ -1292,13 +1347,13 @@ DLLEXPORT int dsmi_set_serdes_info(unsigned int device_id, SERDES_MAIN_CMD main_
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
-
-int dsmi_cmd_set_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd,
-    const void *buf, unsigned int buf_size)
+// clang-format off
+int dsmi_cmd_set_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd, const void *buf,
+                             unsigned int buf_size)
 {
 #if defined(CFG_FEATURE_SERDES_INFO) || defined(CFG_FEATURE_SERDES_INFO_A5)
-    DM_COMMAND_BIGIN(DEV_MON_CMD_D_SET_SERDES_INFO, dev_id, (sizeof(SERDES_MAIN_CMD) + sizeof(unsigned int) +
-                     sizeof(unsigned int) + buf_size), 0)
+    DM_COMMAND_BIGIN(DEV_MON_CMD_D_SET_SERDES_INFO, dev_id,
+                     (sizeof(SERDES_MAIN_CMD) + sizeof(unsigned int) + sizeof(unsigned int) + buf_size), 0)
     DM_COMMAND_ADD_REQ(&main_cmd, sizeof(SERDES_MAIN_CMD))
     DM_COMMAND_ADD_REQ(&sub_cmd, sizeof(unsigned int))
     DM_COMMAND_ADD_REQ(&buf_size, sizeof(unsigned int))
@@ -1310,14 +1365,15 @@ int dsmi_cmd_set_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsi
 #endif
 }
 
-int dsmi_cmd_get_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd,
-    void *buf, unsigned int *size)
+int dsmi_cmd_get_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsigned int sub_cmd, void *buf,
+                             unsigned int *size)
 {
 #if defined(CFG_FEATURE_SERDES_INFO) || defined(CFG_FEATURE_SERDES_INFO_A5)
     unsigned int out_length = 0;
 
-    DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_SERDES_INFO, dev_id, (sizeof(SERDES_MAIN_CMD) + sizeof(unsigned int) +
-                        sizeof(unsigned int) + *size), (sizeof(unsigned int) + (*size)))
+    DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_SERDES_INFO, dev_id,
+                     (sizeof(SERDES_MAIN_CMD) + sizeof(unsigned int) + sizeof(unsigned int) + *size),
+                     (sizeof(unsigned int) + (*size)))
     DM_COMMAND_ADD_REQ(&main_cmd, sizeof(SERDES_MAIN_CMD))
     DM_COMMAND_ADD_REQ(&sub_cmd, sizeof(unsigned int))
     DM_COMMAND_ADD_REQ(size, sizeof(unsigned int))
@@ -1328,8 +1384,8 @@ int dsmi_cmd_get_serdes_info(unsigned int dev_id, SERDES_MAIN_CMD main_cmd, unsi
     if (out_length <= *size) {
         *size = out_length;
     } else {
-        DEV_MON_WARNING("serdes_info outbuflen not enough. (devid=%d; size_out=%u; real_out=%u)\n",
-            dev_id, *size, out_length);
+        DEV_MON_WARNING("serdes_info outbuflen not enough. (devid=%d; size_out=%u; real_out=%u)\n", dev_id, *size,
+                        out_length);
     }
     DM_COMMAND_PUSH_OUT(buf, (*size))
     DM_COMMAND_END()
@@ -1347,7 +1403,7 @@ int dsmi_get_mcu_board_id(unsigned int device_id, unsigned int *mcu_board_id)
     DM_COMMAND_END()
 }
 #endif
-
+// clang-format on
 int dsmi_product_get_mcu_board_id(unsigned int device_id, unsigned int *mcu_board_id)
 {
 #if defined(CFG_FEATURE_INIT_MCU_BOARD_ID)
@@ -1370,13 +1426,13 @@ int dsmi_product_get_mcu_board_id(unsigned int device_id, unsigned int *mcu_boar
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
-
+// clang-format off
 #ifdef CFG_FEATURE_AICPU_CUSTOM_CERT
-int dsmi_cmd_get_custom_cert_show_info(unsigned int device_id, const char *buf, unsigned int buf_size,
-                                       void *show_info, unsigned int show_info_size)
+int dsmi_cmd_get_custom_cert_show_info(unsigned int device_id, const char *buf, unsigned int buf_size, void *show_info,
+                                       unsigned int show_info_size)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_GET_CUSTOM_OP_SECVERIFY_CERT, device_id,
-        (buf_size + sizeof(unsigned int) + sizeof(unsigned int)), show_info_size)
+                     (buf_size + sizeof(unsigned int) + sizeof(unsigned int)), show_info_size)
     DM_COMMAND_ADD_REQ(&show_info_size, sizeof(unsigned int))
     DM_COMMAND_ADD_REQ(&buf_size, sizeof(unsigned int))
     DM_COMMAND_ADD_REQ(buf, buf_size)
@@ -1386,8 +1442,9 @@ int dsmi_cmd_get_custom_cert_show_info(unsigned int device_id, const char *buf, 
 }
 #endif
 
-DLLEXPORT int dsmi_get_custom_op_secverify_cert_show_info(unsigned int device_id, const char *buf, unsigned int buf_size,
-                                                void *show_info, unsigned int show_info_size)
+DLLEXPORT int dsmi_get_custom_op_secverify_cert_show_info(unsigned int device_id, const char *buf,
+                                                          unsigned int buf_size, void *show_info,
+                                                          unsigned int show_info_size)
 {
 #ifdef CFG_FEATURE_AICPU_CUSTOM_CERT
     int ret;
@@ -1418,6 +1475,302 @@ DLLEXPORT int dsmi_get_custom_op_secverify_cert_show_info(unsigned int device_id
     return DRV_ERROR_NOT_SUPPORT;
 #endif
 }
+// clang-format on
+DLLEXPORT int dsmi_get_device_util_average(unsigned int device_id, int period, struct dsmi_util_info_all *util_info_all)
+{
+#if defined(CFG_SOC_PLATFORM_CLOUD_V2) || defined(CFG_SOC_PLATFORM_CLOUD_V4)
+    int ret;
+    struct dsmi_util_info util_info = {0};
+
+    if (util_info_all == NULL) {
+        DEV_MON_ERR("util_avg pointer is null. (device_id=%u)", device_id);
+        return DRV_ERROR_PARA_ERROR;
+    }
+
+    if (period < 1 || period > MAX_PERIOD) {
+        DEV_MON_ERR("Invalid period: %d, must be 1-4. (device_id=%u)", period, device_id);
+        return DRV_ERROR_PARA_ERROR;
+    }
+
+    ret = DmsGetUtilAverage(device_id, period, &util_info);
+    if (ret != 0) {
+        DEV_MON_ERR("DmsGetUtilAverage failed. (device_id=%u; period=%d; ret=%d)", device_id, period, ret);
+        return ret;
+    }
+
+    util_info_all->aic_util = util_info.aic_util;
+    util_info_all->aiv_util = util_info.aiv_util;
+    util_info_all->aicore_util = util_info.aicore_util;
+    util_info_all->npu_util = util_info.npu_util;
+
+    return DRV_ERROR_NONE;
+#else
+    return DRV_ERROR_NOT_SUPPORT;
+#endif
+}
+
+#ifdef CFG_SOC_PLATFORM_CLOUD_V4
+STATIC int dsmi_get_dpu_count_info_from_udis(unsigned int device_id, unsigned int *dpu_count)
+{
+    int ret = 0;
+    struct udis_dev_info udis_dpu_info = {0};
+
+    udis_dpu_info.module_type = UDIS_MODULE_DEVMNG;
+    ret = strcpy_s(udis_dpu_info.name, UDIS_MAX_NAME_LEN, "dpu_count");
+    if (ret != 0) {
+        DEV_MON_ERR("strcpy dpu count info failed. (devid=%u; ret=%d)\n", device_id, ret);
+        return DRV_ERROR_INNER_ERR;
+    }
+    ret = udis_get_device_info(device_id, &udis_dpu_info);
+    if (ret != 0) {
+        DEV_MON_ERR("udis_get_device_info failed. (devid=%u; ret=%d)\n", device_id, ret);
+        return ret;
+    }
+    ret = memcpy_s(dpu_count, sizeof(unsigned int), udis_dpu_info.data, udis_dpu_info.data_len);
+    if (ret != 0) {
+        DEV_MON_ERR("Copy udis_dpu_info.data to dpu_count failed. (devid=%u; ret=%d)\n", device_id, ret);
+        return DRV_ERROR_INNER_ERR;
+    }
+    return ret;
+}
+#endif
+
+DLLEXPORT int dsmi_get_npu_boot_status(unsigned int device_id, unsigned int *boot_status)
+{
+#ifdef CFG_SOC_PLATFORM_CLOUD_V4
+    int ret = 0;
+    ret = DmsGetNpuBootStatus(device_id, boot_status);
+    if (ret != 0) {
+        DEV_MON_ERR("DmsGetNpuBootStatus failed. (device_id=%u; ret=%d)", device_id, ret);
+    }
+    return ret;
+#else
+    *boot_status = UDEV_STATUS_ONLINE;
+    return DRV_ERROR_NONE;
+#endif
+}
+
+DLLEXPORT int dsmi_get_dpu_count_info(unsigned int device_id, unsigned int *dpu_count)
+{
+#ifdef CFG_SOC_PLATFORM_CLOUD_V4
+    int ret;
+
+    if ((device_id >= DEVDRV_MAX_DAVINCI_NUM) || (dpu_count == NULL)) {
+        DEV_MON_ERR("The parameter error.(device_id=%u)\n", device_id);
+        return DRV_ERROR_PARA_ERROR;
+    }
+
+    ret = dsmi_get_dpu_count_info_from_udis(device_id, dpu_count);
+    if (ret != 0) {
+        DEV_MON_ERR("dsmi_cmd_get_dpu_count_from_udis call error.(device_id=%u; ret=%d)\n", device_id, ret);
+        return ret;
+    }
+
+    return ret;
+#else
+    DEV_MON_ERR("Dsmi not support. (device_id=%u)\n", device_id);
+    return DRV_ERROR_NOT_SUPPORT;
+#endif
+}
+
+DLLEXPORT int dsmi_get_ub_bandwidth(int device_id, int udie_id, int port_id, unsigned int time_interval,
+                                    struct ub_bandwidth_t *bw)
+{
+    (void)device_id;
+    (void)udie_id;
+    (void)port_id;
+    (void)time_interval;
+    (void)bw;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_port_pkt_stats_info(int dev_id, int udie_id, int port_id,
+                                           struct ds_port_pkt_stats_info *port_pkt_stats_info)
+{
+    (void)dev_id;
+    (void)udie_id;
+    (void)port_id;
+    (void)port_pkt_stats_info;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_port_avail_credit_info(int device_id, int udie_id, int port_id,
+                                              struct dsmi_credit_info *port_avail_credit_info)
+{
+    (void)device_id;
+    (void)udie_id;
+    (void)port_id;
+    (void)port_avail_credit_info;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_device_netdev_list_info(int dev_id, struct dsmi_netdev_list_info *netdev_list_info)
+{
+    (void)dev_id;
+    (void)netdev_list_info;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_device_bond_ip_address(int device_id, const char *netdev_name, unsigned int netdev_name_len,
+                                              struct dsmi_ip_addr *ip_address, struct dsmi_ip_addr *mask_address)
+{
+    (void)device_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)ip_address;
+    (void)mask_address;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_set_device_bond_ip_address(int device_id, const char *netdev_name, unsigned int netdev_name_len,
+                                              struct dsmi_ip_addr *ip_address, struct dsmi_ip_addr *mask_address)
+{
+    (void)device_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)ip_address;
+    (void)mask_address;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_exec_bond_traceroute(int device_id, const char *netdev_name, unsigned int netdev_name_len,
+                                        struct dsmi_traceroute_param *traceroute_info,
+                                        struct dsmi_traceroute_result *result)
+{
+    (void)device_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)traceroute_info;
+    (void)result;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_npu_process_names(struct npu_process_name_info *info)
+{
+    int ret;
+
+    if (info == NULL) {
+        DEV_MON_ERR("Invalid parameter: info is NULL.\n");
+        return DRV_ERROR_PARA_ERROR;
+    }
+
+    if (info->pid_count <= 0 || info->pid_count > MAX_PROC_NUM_IN_DEVICE) {
+        DEV_MON_ERR("Invalid parameters. (pid_count=%d)\n", info->pid_count);
+        return DRV_ERROR_PARA_ERROR;
+    }
+
+    ret = dms_get_npu_process_names(info);
+    if (ret != 0) {
+        DEV_MON_ERR("Dms get npu process names failed. (ret=%d)\n", ret);
+        return ret;
+    }
+
+    return 0;
+}
+
+#ifndef CFG_FEATURE_UB_INFO
+DLLEXPORT int dsmi_get_device_ub_ping_info(int device_id, struct dcmi_ub_ping_operate *ping_args,
+                                           struct ub_ping_result *ping_result)
+{
+    (void)device_id;
+    (void)ping_args;
+    (void)ping_result;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+DLLEXPORT int dsmi_start_ubping_mesh_proc(int device_id, struct ubping_mesh_operate *operate)
+{
+    (void)device_id;
+    (void)operate;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_stop_ubping_mesh_proc(int device_id)
+{
+    (void)device_id;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_ubping_mesh_info_proc(int device_id, struct ubping_mesh_info *result_info)
+{
+    (void)device_id;
+    (void)result_info;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_ubping_mesh_state_proc(int device_id, unsigned int *stat)
+{
+    (void)device_id;
+    (void)stat;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+#endif
+
+DLLEXPORT int dsmi_get_netdev_gateway(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
+                                      struct dsmi_ip_addr *gateway_addr)
+{
+    (void)logic_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)gateway_addr;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_set_netdev_gateway(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
+                                      struct dsmi_ip_addr *gateway_addr)
+{
+    (void)logic_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)gateway_addr;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_netdev_mac_addr(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
+                                       char *mac_addr, unsigned int mac_addr_len)
+{
+    (void)dev_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)mac_addr;
+    (void)mac_addr_len;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_set_netdev_mac_addr(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
+                                       const char *mac_addr, unsigned int mac_addr_len)
+{
+    (void)dev_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)mac_addr;
+    (void)mac_addr_len;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_netdev_pfc_duration_info(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
+                                                struct dcmi_bond_pfc_duration_info *pfc_duration_info)
+{
+    (void)logic_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    (void)pfc_duration_info;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_clear_netdev_pfc_duration_info(int logic_id, const char *netdev_name, unsigned int netdev_name_len)
+{
+    (void)logic_id;
+    (void)netdev_name;
+    (void)netdev_name_len;
+    return DRV_ERROR_NOT_SUPPORT;
+}
+
+DLLEXPORT int dsmi_get_dev_all_port_info(int device_id, struct dsmi_port_info_data *all_port_info)
+{
+    (void)device_id;
+    (void)all_port_info;
+    return DRV_ERROR_NOT_SUPPORT;
+}
 
 struct bandwidth_t {
     unsigned int time_interval;
@@ -1433,85 +1786,9 @@ DLLEXPORT int dsmi_get_bandwidth(int logic_id, int port, struct bandwidth_t *ban
     return DRV_ERROR_NOT_SUPPORT;
 }
 
-DLLEXPORT int dsmi_get_ub_bandwidth(int device_id, int udie_id, int port_id,
-                        unsigned int time_interval, struct ub_bandwidth_t *bw)
-{
-    (void)device_id;
-    (void)udie_id;
-    (void)port_id;
-    (void)time_interval;
-    (void)bw;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_get_netdev_mac_addr(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
-                            char *mac_addr, unsigned int mac_addr_len)
-{
-    (void)dev_id;
-    (void)netdev_name;
-    (void)netdev_name_len;
-    (void)mac_addr;
-    (void)mac_addr_len;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_set_netdev_mac_addr(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
-                            const char *mac_addr, unsigned int mac_addr_len)
-{
-    (void)dev_id;
-    (void)netdev_name;
-    (void)netdev_name_len;
-    (void)mac_addr;
-    (void)mac_addr_len;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_get_device_bond_ip_address(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
-                                    struct dsmi_ip_addr *ip_address, struct dsmi_ip_addr *mask_address)
-{
-    (void)dev_id;
-    (void)netdev_name;
-    (void)netdev_name_len;
-    (void)ip_address;
-    (void)mask_address;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_set_device_bond_ip_address(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
-                                    struct dsmi_ip_addr *ip_address, struct dsmi_ip_addr *mask_address)
-{
-    (void)dev_id;
-    (void)netdev_name;
-    (void)netdev_name_len;
-    (void)ip_address;
-    (void)mask_address;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_set_netdev_gateway(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
-                            struct dsmi_ip_addr *gateway)
-{
-    (void)logic_id;
-    (void)netdev_name;
-    (void)netdev_name_len;
-    (void)gateway;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_get_netdev_gateway(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
-                            struct dsmi_ip_addr *gateway)
-{
-    (void)logic_id;
-    (void)netdev_name;
-    (void)netdev_name_len;
-    (void)gateway;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
 DLLEXPORT int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag)
 {
     (void)logic_id;
     (void)enable_flag;
     return DRV_ERROR_NOT_SUPPORT;
 }
-// clang-format on

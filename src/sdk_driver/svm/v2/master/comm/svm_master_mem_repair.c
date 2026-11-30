@@ -78,8 +78,10 @@ static void devmm_mem_repair_pages_cache_update(struct devmm_svm_process *svm_pr
 
     heap = devmm_svm_get_heap(svm_proc, mem_repair->addr);
     if (heap == NULL) {
+#ifndef EMU_ST
         devmm_drv_warn("Heap is null, no update page cache. (devid=%u; vfid=%u; repair_addr=0x%llx; len=%llx)\n",
                        arg->head.devid, arg->head.vfid, mem_repair->addr, mem_repair->len);
+#endif
         return;
     }
 
@@ -118,7 +120,7 @@ static int devmm_agent_mem_repair_post_process(struct devmm_svm_process *svm_pro
 static int devmm_agent_mem_repair(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg, u64 addr, u64 len,
                                   bool svm_range)
 {
-    struct devmm_chan_mem_repair mem_repair = {0};
+    struct devmm_chan_mem_repair mem_repair;
     u32 *bitmap = NULL;
     int ret;
 
@@ -141,14 +143,18 @@ static int devmm_agent_mem_repair(struct devmm_svm_process *svm_proc, struct dev
 
     ret = devmm_chan_msg_send(&mem_repair, sizeof(struct devmm_chan_mem_repair), sizeof(struct devmm_chan_mem_repair));
     if (ret != 0) {
+#ifndef EMU_ST
         devmm_drv_err("Mem repair h2d failed. (devid=%u; vfid=%u; repair_addr=0x%llx; len=%llx; svm_range=%d)\n",
                       arg->head.devid, arg->head.vfid, addr, len, svm_range);
+#endif
         return ret;
     }
+#ifndef EMU_ST
     devmm_drv_debug("Mem repair succ. (devid=%u; vfid=%u; addr=0x%llx; len=%llx; svm_range=%d; cache_update=%d; "
                     "is_giant_page=%d)\n",
                     arg->head.devid, arg->head.vfid, addr, len, svm_range, mem_repair.need_cache_update,
                     mem_repair.is_giant_page);
+#endif
 
     if (svm_range && mem_repair.need_cache_update) {
         return devmm_agent_mem_repair_post_process(svm_proc, arg, &mem_repair);
@@ -228,8 +234,10 @@ static bool devmm_svm_range_addr_is_support_repair(struct devmm_svm_process *svm
 
     heap = devmm_svm_get_heap(svm_proc, addr);
     if (heap == NULL) {
+#ifndef EMU_ST
         devmm_drv_err("Heap is null. (devid=%u; vfid=%u; repair_addr=%llx; len=%llx)\n", arg->head.devid,
                       arg->head.vfid, addr, len);
+#endif
         return false;
     }
 

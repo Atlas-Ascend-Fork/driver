@@ -189,14 +189,10 @@ int32_t HdcCommOpt::Write(const OptHandle handle, IdeSendBuffT buffer, int32_t l
     IDE_CTRL_VALUE_FAILED(length > 0, return IDE_DAEMON_ERROR, "hdc write input invalid");
 
     if (flag == COMM_OPT_BLOCK) {
-        return HdcWrite(reinterpret_cast<HDC_SESSION>(handle), buffer, length);
+        return HdcWrite((HDC_SESSION)handle, buffer, length);
     }
 
-    if (flag != COMM_OPT_NOBLOCK) {
-        return HdcWriteTimeout(reinterpret_cast<HDC_SESSION>(handle), static_cast<uint32_t>(flag), buffer, length);
-    }
-
-    return HdcWriteNb(reinterpret_cast<HDC_SESSION>(handle), buffer, length);
+    return HdcWriteNb((HDC_SESSION)handle, buffer, length);
 }
 
 int32_t HdcCommOpt::Read(const OptHandle handle, IdeRecvBuffT buffer, int32_t &length, int32_t flag)

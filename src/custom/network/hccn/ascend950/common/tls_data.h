@@ -19,37 +19,27 @@
 
 #define MAX_CA_FIELD_LEN 5
 
-#define TLS_SET_ENABLE  (1 << 0)
-#define TLS_SET_ALARM   (1 << 1)
-#define TLS_SET_CLEAR   (1 << 2)
-#define TLS_SET_CFG     (1 << 3)
-#define TLS_SET_ALL     (~0)
-
-enum tls_clear_mode {
-    TLS_CLEAR_ALL = 0,
-    TLS_CLEAR_CRL
-};
-
-struct tls_clear_info {
-    enum tls_clear_mode clear_mode;
-    unsigned int save_mode;
-};
+#define TLS_SET_ENABLE (1 << 0)
+#define TLS_SET_ALARM (1 << 1)
+#define TLS_SET_CLEAR (1 << 2)
+#define TLS_SET_CFG (1 << 3)
+#define TLS_SET_ALL (~0)
 
 struct tls_cmd_args {
     unsigned int set_mode_mask;
     unsigned int option_count;
-    struct sub_option_entry options[0];  // 零长度数组指示所有选项的起始地址
+    struct sub_option_entry options[0]; // 零长度数组指示所有选项的起始地址
     struct sub_option_entry alarm;
     struct sub_option_entry clear;
     struct sub_option_entry enable;
     struct sub_option_entry path;
     struct sub_option_entry pri;
-    struct sub_option_entry certs[0];    // 零长度数组指示所有证书选项的起始地址，包括 pub and CAs
+    struct sub_option_entry certs[0]; // 零长度数组指示所有证书选项的起始地址，包括 pub and CAs
     struct sub_option_entry pub;
-    struct sub_option_entry ca[MAX_CA_CERT_INDEX];  // ca1, ..., caN
+    struct sub_option_entry ca[MAX_CA_CERT_INDEX]; // ca1, ..., caN
     struct sub_option_entry crl;
     struct sub_option_entry host;
-    struct sub_option_entry options_end[0];  // 零长度数组指示选项结束地址
+    struct sub_option_entry options_end[0]; // 零长度数组指示选项结束地址
 };
 
 #endif // TLS_DATA_H

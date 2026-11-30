@@ -24,6 +24,7 @@
 #define HCCN_LOG_SUFFIX_LEN 7
 #define HCCN_LOG_MAX_RETRY 100
 #define HCCN_LOG_HEAD_LEN 0
+#define HCCN_LOG_GET_LOCK_USLEEP_TIME 1000
 #define FILE_PATH_LEN 64
 #define FILE_NAME_LEN 128
 #define FILE_LOCK_LEN 128
@@ -35,9 +36,9 @@ typedef struct {
 
 void ToolPrintLog(unsigned int modeType, const char *format, ...);
 
-#define LOG_PROMPT(ctx, format, ...) do {                                                      \
-    ToolPrintLog((ctx)->mode, "PROMPT %s %s [curpid:%d,%ld]%s:%d >>> " format "\n",            \
-        (ctx)->env_info.usr_name, (ctx)->env_info.usr_ip,                                      \
-        getpid(), syscall(__NR_gettid), __FILE__, __LINE__, ##__VA_ARGS__);                    \
-} while (0)
+#define LOG_PROMPT(ctx, format, ...)                                                                              \
+    do {                                                                                                          \
+        ToolPrintLog((ctx)->mode, "PROMPT %s %s [curpid:%d,%ld]%s:%d >>> " format "\n", (ctx)->env_info.usr_name, \
+                     (ctx)->env_info.usr_ip, getpid(), syscall(__NR_gettid), __FILE__, __LINE__, ##__VA_ARGS__);  \
+    } while (0)
 #endif // TOOL_LOG_H

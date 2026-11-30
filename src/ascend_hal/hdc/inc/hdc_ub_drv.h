@@ -422,7 +422,7 @@ int hdc_register_dev_dmp_urma_seg(hdc_ub_context_t *ctx, unsigned long long len,
 void hdc_unregister_dmp_urma_seg(urma_target_seg_t *tseg, int service_type);
 void hdc_token_id_list_init(void);
 
-int hdc_process_thread_init(unsigned int dev_id, const char *func_name);
+int hdc_process_thread_init(unsigned int dev_id);
 void hdc_process_thread_uninit(unsigned int dev_id);
 
 void hdc_ub_get_urma_dfx(struct hdc_ub_session *session, hdc_urma_jfs_t *hdc_jfs, hdc_urma_jfr_t *hdc_jfr,
@@ -482,7 +482,7 @@ drvError_t __attribute__((weak)) hdc_connect_event_proc(uint32_t dev_id, void *m
 drvError_t __attribute__((weak)) hdc_dfx_query_event_proc(uint32_t dev_id, void *msg, uint32_t msg_len);
 drvError_t __attribute__((weak)) hdc_remote_close_proc(uint32_t dev_id, void *msg, uint32_t msg_len);
 void __attribute__((weak)) hdc_release_remote_session(void);
-signed int __attribute__((weak)) hdc_link_event_pre_init(unsigned int dev_id, const char *func_name);
+signed int __attribute__((weak)) hdc_link_event_pre_init(unsigned int dev_id);
 void __attribute__((weak)) hdc_link_event_pre_uninit(signed int dev_id);
 const char *__attribute__((weak)) hdc_get_sevice_str(int service_type);
 int __attribute__((weak)) hdc_get_lock_index(int dev_id, int session_id);

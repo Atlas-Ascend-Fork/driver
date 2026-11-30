@@ -507,11 +507,6 @@ static drvError_t drvDeviceOpenComm(void **dev_info, uint32_t dev_id)
 
 drvError_t drvTrsDeviceCloseUserResInner(uint32_t dev_id, halDevCloseIn *in)
 {
-    if (dev_id >= TRS_DEV_NUM) {
-        trs_err("Invalid para. (devid=%u)\n", dev_id);
-        return DRV_ERROR_INVALID_VALUE;
-    }
-
     (void)pthread_mutex_lock(&trs_dev_mutex);
     trs_dev_res_id_uninit(dev_id);
     shrid_set_fd(-1);

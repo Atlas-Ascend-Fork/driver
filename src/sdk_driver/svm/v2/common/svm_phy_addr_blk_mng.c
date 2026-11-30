@@ -141,9 +141,8 @@ static void devmm_blk_target_addr_info_init(struct devmm_phy_addr_blk *blk, u64 
     blk->addr_info.target_addr = target_addr;
 }
 
-static struct devmm_phy_addr_blk *_devmm_phy_addr_blk_create(struct devmm_phy_addr_blk_mng *mng,
-                                                             struct devmm_phy_addr_attr *attr, u64 pg_num, int *id)
-
+struct devmm_phy_addr_blk *devmm_phy_addr_blk_create(struct devmm_phy_addr_blk_mng *mng,
+                                                     struct devmm_phy_addr_attr *attr, u64 pg_num, int *id)
 {
     struct devmm_phy_addr_blk *blk = NULL;
     struct devmm_dma_blk *dma_blks = NULL;
@@ -199,19 +198,6 @@ free_pages:
 free_blk:
     devmm_kvfree_ex(blk);
     return NULL;
-}
-
-struct devmm_phy_addr_blk *devmm_phy_addr_blk_create(struct devmm_phy_addr_blk_mng *mng,
-                                                     struct devmm_phy_addr_attr *attr, u64 pg_num, int *id)
-{
-#ifndef EMU_ST
-    if ((pg_num > KA_U64_MAX / sizeof(ka_page_t *)) || (pg_num > KA_U64_MAX / sizeof(struct devmm_dma_blk)) ||
-        (pg_num > KA_U64_MAX / sizeof(u64))) {
-        devmm_drv_err("Page num is invalid. (pg_num=%llu)\n", pg_num);
-        return NULL;
-    }
-#endif
-    return _devmm_phy_addr_blk_create(mng, attr, pg_num, id);
 }
 
 void devmm_phy_addr_blk_destroy(struct devmm_phy_addr_blk_mng *mng, struct devmm_phy_addr_blk *blk)

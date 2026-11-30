@@ -20,13 +20,13 @@
 #define STATIC
 #endif
 
-#define HCCN_BIT(shift) (1U << (shift))
+#define HCCN_BIT(shift) (1UL << (shift))
 #define CHECK_HCCN_BIT(mask, hccn_bit) (((mask) & (hccn_bit)) != 0)
-#define MIN(a, b)   (((a) > (b)) ? (b) : (a))
-#define MAX(a, b)   (((a) > (b)) ? (a) : (b))
+#define MIN(a, b) (((a) > (b)) ? (b) : (a))
+#define MAX(a, b) (((a) > (b)) ? (a) : (b))
 #define ARRAY_SIZE_COMPUTE(_array) (sizeof((_array)) / sizeof((_array)[0]))
 
-#define L1_CMD_MASK         0xF000
+#define L1_CMD_MASK 0xF000
 
 #define INVALID_VAL (-1)
 
@@ -34,23 +34,23 @@
 #define STR_NUM_BASE_10 10
 
 // ------------------ 设备参数 bitmask ---------------
-#define DEV_I               HCCN_BIT(0)
-#define DEV_U               HCCN_BIT(1)
-#define DEV_P               HCCN_BIT(2)
-#define DEV_D               HCCN_BIT(3)
-#define DEV_OPTICAL         HCCN_BIT(4)
-#define DEV_ALL             HCCN_BIT(5)
+#define DEV_I HCCN_BIT(0)
+#define DEV_U HCCN_BIT(1)
+#define DEV_P HCCN_BIT(2)
+#define DEV_D HCCN_BIT(3)
+#define DEV_OPTICAL HCCN_BIT(4)
+#define DEV_ALL HCCN_BIT(5)
 
-#define DEV_PORT_TYPE       (DEV_I | DEV_U | DEV_P)
-#define DEV_DEV_ATTR        (DEV_I | DEV_D)
-#define DEV_NPU_ATTR        (DEV_I)
-#define DEV_GLOBAL_ATTR     (DEV_ALL)
-#define DEV_OPTICAL_ATTR    (DEV_I | DEV_OPTICAL)
+#define DEV_PORT_TYPE (DEV_I | DEV_U | DEV_P)
+#define DEV_DEV_ATTR (DEV_I | DEV_D)
+#define DEV_NPU_ATTR (DEV_I)
+#define DEV_GLOBAL_ATTR (DEV_ALL)
+#define DEV_OPTICAL_ATTR (DEV_I | DEV_OPTICAL)
 #define DEV_COMBINATION_NUM 5
 
-#define DEV_UDMA_DEV            HCCN_BIT(0)
-#define DEV_NET_DEV             HCCN_BIT(1)
-#define DEV_BOND_DEV            HCCN_BIT(2)
+#define DEV_UDMA_DEV HCCN_BIT(0)
+#define DEV_NET_DEV HCCN_BIT(1)
+#define DEV_BOND_DEV HCCN_BIT(2)
 
 enum ds_cmd_opcode {
     // shell type
@@ -69,11 +69,11 @@ enum ds_cmd_opcode {
     DS_GET_PACKET_STATISTICS = 0x000C,
     DS_CLEAR_PACKET_STATISTICS = 0x000D,
     DS_GET_UBCTL_LS_INFO = 0x000E,
-    DS_GET_SPEED_ABILITY = 0x000F,
+    DS_GET_SPEED_AND_MEDIA = 0x000F,
     DS_GET_LLDP_NEIGHBOR_INFO = 0x0010,
     DS_GET_PEAK_BANDWIDTH = 0x0011,
     DS_GET_BOND_MODE = 0x0012,
-    DS_GET_BOND_SLAVES = 0x0013,
+    // 0x0013 are available and can be used
     DS_SET_LINK_STATUS = 0x0014,
     DS_GET_MTU_SIZE = 0x0015,
     DS_SET_MTU_SIZE = 0x0016,
@@ -89,10 +89,8 @@ enum ds_cmd_opcode {
     DS_SET_BOND_ATTR = 0x0020,
     DS_GET_IP = 0x0021,
     DS_SET_IP = 0x0022,
-    DS_GET_PFC_CFG = 0x0023,
-    DS_SET_PFC_CFG = 0x0024,
+    // 0x0023, 0x0024, 0x0026 are available and can be used
     DS_GET_PRIO_TC_INFO = 0x0025,
-    DS_SET_PRIO_TC_INFO = 0x0026,
     DS_ACQUIRE_DHCP_IP = 0x0027,
     DS_RELEASE_DHCP_IP = 0x0028,
     DS_FIND_UDHCPC_PID = 0x0029,
@@ -107,6 +105,7 @@ enum ds_cmd_opcode {
     DS_GET_TC_PACKET_INFO = 0x0032,
     DS_ENABLE_TC_STAT = 0x0033,
     DS_CLEAR_TC_STAT = 0x0034,
+    DS_SET_SHELL_INIT_CFG = 0x0035,
     // tcp/ip type
     DS_LINUX_TCP_IP_EXE = 0x1000,
     DS_GET_VNIC_STATUS = 0x1001,
@@ -129,6 +128,10 @@ enum ds_cmd_opcode {
     DS_GET_INTERFACE_STATUS = 0x1012,
     DS_GET_TC_PACKET_STATISTICS = 0x1013,
     DS_SET_TC_PACKET_STATISTICS = 0x1014,
+    DS_UPDATE_TLS_PWD = 0x1015, // Just used on normal cards; this is placeholder for compatibility.
+    DS_SET_INIT_CFG = 0x1016,
+    DS_GET_BOND_SLAVES = 0x1017,
+    DS_SETUP_DHCP_RECOVERY = 0x1018,
     // optical type
     DS_OPTICAL_EXE = 0x2000,
     // UBASE type
@@ -142,6 +145,9 @@ enum ds_cmd_opcode {
     DS_GET_TM_SHAPING_PORT = 0x3007,
     DS_GET_QOS_DSCP_INFO = 0x3008,
     DS_SET_QOS_DSCP_INFO = 0x3009,
+    DS_SET_PRIO_TC_INFO = 0x300A,
+    DS_GET_PFC_CFG = 0x300B,
+    DS_SET_PFC_CFG = 0x300C,
     // URMA type
     DS_URMA_EXE = 0x4000,
     DS_GET_ALL_UDEV_INFO = 0x4001,
@@ -149,6 +155,7 @@ enum ds_cmd_opcode {
     DS_CFG_EXE = 0x5000,
     DS_SET_CFG_STATUS = 0x5001,
     DS_GET_CFG_STATUS = 0x5002,
+    DS_SET_UBOE_PORT_EN_INIT_FLAG = 0x5003,
     // product_type
     DS_PRODUCT_EXE = 0x8000,
 };
@@ -206,33 +213,34 @@ struct ds_common_rsp_param {
 #define MAX_DEV_NAME_LEN 64
 struct command_context {
     unsigned int mode;
-    int dev_id;                         // phy_id
+    int dev_id; // phy_id
     int slot_id;
-    int udie_id;                        // -u
-    int port_id;                        // -p
-    int optical_id;                     // -optical_id
-    char dev_name[MAX_DEV_NAME_LEN];    // -d
-    bool global_flag;                   // -all or -global
-    void *cmd_args;                     // 子命令专用结构体
-    struct cmd_entry *match_cmd;        // 匹配上的命令字
-    unsigned int sub_opt_mask;          // cmd sub option seen mask
+    int udie_id;                     // -u
+    int port_id;                     // -p
+    int optical_id;                  // -optical_id
+    char dev_name[MAX_DEV_NAME_LEN]; // -d
+    bool global_flag;                // -all or -global
+    void *cmd_args;                  // 子命令专用结构体
+    struct cmd_entry *match_cmd;     // 匹配上的命令字
+    unsigned long sub_opt_mask;      // cmd sub option seen mask
     char *result;
-    unsigned int dev_mask;              // 实际使用的目标模式
+    unsigned int dev_mask; // 实际使用的目标模式
 
     struct env_info_struct {
-        char usr_name[128];     // 用户名，用来校验用户操作权限
-        char usr_ip[128];       // 用户ip信息，用来记录命令操作时用户的ip信息
-        char env_flag;          // 物理、虚机、容器
-        unsigned int pid;       // 通过pid锁定用户操作命令最后执行的结果
+        char usr_name[128]; // 用户名，用来校验用户操作权限
+        char usr_ip[128];   // 用户ip信息，用来记录命令操作时用户的ip信息
+        char env_flag;      // 物理、虚机、容器
+        unsigned int pid;   // 通过pid锁定用户操作命令最后执行的结果
     } env_info;
 
-    struct npu_info_struct {    // 单板信息
-        int logic_id;                   // -i
-        unsigned int mainboard_id;      // A+X/A+K
+    struct npu_info_struct {       // 单板信息
+        int logic_id;              // -i
+        unsigned int mainboard_id; // A+X/A+K
         unsigned int board_id;
     } npu_info;
 
     int help_level;
+    bool is_first_cfg;
 };
 
 #endif // DS_DATA_H

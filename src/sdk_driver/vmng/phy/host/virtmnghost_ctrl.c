@@ -25,7 +25,6 @@
 #include "virtmng_public_def.h"
 #include "virtmnghost_pci.h"
 #include "virtmng_res_drv.h"
-#include "virtmnghost_feature.h"
 #include "virtmnghost_ctrl.h"
 
 struct vmngh_client *g_vmngh_clients[VMNG_CLIENT_TYPE_MAX];
@@ -370,6 +369,7 @@ void vmngh_bw_data_clear_timer_init(u32 dev_id, u32 vfid)
 
 void vmngh_bw_ctrl_info_init(u32 dev_id)
 {
+#ifndef CFG_SOC_PLATFORM_CLOUD_V4
     struct vmngh_pci_dev *vmngh_pdev = NULL;
     u64 raw_bandwidth = 0;
     u64 raw_packspeed = 0;
@@ -378,10 +378,6 @@ void vmngh_bw_ctrl_info_init(u32 dev_id)
     u32 packspeed_ratio = 0;
     u64 addr = 0;
     int ret;
-
-    if (vmngh_feature_not_support(dev_id, VMNG_FEATURE_BW_CTRL)) {
-        return;
-    }
 
     vmngh_pdev = vmngh_get_pdev_from_unit(dev_id);
     if (vmngh_pdev == NULL) {
@@ -416,15 +412,13 @@ void vmngh_bw_ctrl_info_init(u32 dev_id)
         vmng_err("Bandwidth ctrl ka_mm_ioremap failed. (dev_id=%u)\n", dev_id);
         return;
     }
+#endif
 }
 
 void vmngh_bw_ctrl_info_uninit(u32 dev_id)
 {
+#ifndef CFG_SOC_PLATFORM_CLOUD_V4
     struct vmngh_pci_dev *vmngh_pdev = NULL;
-
-    if (vmngh_feature_not_support(dev_id, VMNG_FEATURE_BW_CTRL)) {
-        return;
-    }
 
     vmngh_pdev = vmngh_get_pdev_from_unit(dev_id);
     if (vmngh_pdev == NULL) {
@@ -439,6 +433,7 @@ void vmngh_bw_ctrl_info_uninit(u32 dev_id)
 
     vmngh_pdev->bw_ctrl.bandwidth = 0;
     vmngh_pdev->bw_ctrl.packspeed = 0;
+#endif
 }
 
 STATIC int vmngh_get_map_info_handle(struct vmngh_client_instance *instance, const struct vmngh_vascend_client *client,

@@ -178,7 +178,7 @@ struct vm_dom_info *vm_dom_info_new(ka_kvm_t *kvm)
     }
     vm_dom->pfn_root = KA_RB_ROOT_CACHED;
     vm_dom->kvm = kvm;
-    ka_base_atomic_set(&vm_dom->status, DOMAIN_PIN_STATUS_INVALID);
+    vm_dom->status = DOMAIN_PIN_STATUS_INVALID;
     ka_task_init_rwsem(&vm_dom->sem);
     ka_base_kref_init(&vm_dom->ref);
     KA_INIT_LIST_HEAD(&(vm_dom->ram_info_list->head));

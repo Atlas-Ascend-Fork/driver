@@ -1775,7 +1775,7 @@ void trs_hw_sqcq_recycle(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst 
     if (res_type == TRS_HW_SQ) {
         struct trs_sq_ctx *sq_ctx = &ts_inst->sq_ctx[res_id];
         trs_shr_sq_unmap(proc_ctx, ts_inst, sq_ctx);
-        trs_sq_ctx_mem_free(sq_ctx);
+        trs_sq_unmap(proc_ctx, ts_inst, sq_ctx);
         trs_sq_clear_map_info(sq_ctx);
         if (proc_ctx->force_recycle) {
             (void)trs_chan_ctrl(&ts_inst->inst, sq_ctx->chan_id, CHAN_CTRL_CMD_NOT_NOTICE_TS, 0);

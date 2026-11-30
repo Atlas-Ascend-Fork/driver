@@ -12,10 +12,9 @@
 #define PBL_FEATURE_USER_H
 
 #include <stdbool.h>
-#include "ascend_hal_external.h"
 
-DLLEXPORT int drv_query_module_features(unsigned int dev_id, const char *module_name, unsigned long long *bitmap,
-                                        unsigned int *bitmap_len);
+int drv_query_module_features(unsigned int dev_id, const char *module_name, unsigned long long *bitmap,
+                              unsigned int *bitmap_len);
 
 bool pbl_support_feature(unsigned int dev_id, unsigned int feature_id);
 

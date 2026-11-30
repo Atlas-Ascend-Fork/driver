@@ -55,7 +55,6 @@ typedef struct handle {
     struct svm_prop prop;
     bool is_from_cache;
     u64 align;
-    memSource mem_source;
 
     void *priv;
     struct svm_priv_ops *priv_ops;
@@ -351,7 +350,6 @@ static inline u32 svm_flag_to_normal_flag(u64 flag, u32 numa_id)
     normal_flag |= svm_flag_attr_is_gpage(flag) ? SVM_NORMAL_MALLOC_FLAG_PA_GPAGE : 0;
     normal_flag |= svm_flag_attr_is_p2p(flag) ? SVM_NORMAL_MALLOC_FLAG_PA_P2P : 0;
     normal_flag |= svm_flag_is_dev_cp_only(flag) ? SVM_NORMAL_MALLOC_FLAG_DEV_CP_ONLY : 0;
-    normal_flag |= svm_flag_is_dev_private(flag) ? SVM_NORMAL_MALLOC_FLAG_DEV_PRIVATE : 0;
     normal_flag |= svm_flag_attr_is_specified_va(flag) ? SVM_NORMAL_MALLOC_FLAG_SPACIFIED_VA : 0;
     normal_flag |= svm_flag_attr_is_va_without_master(flag) ? 0 : SVM_NORMAL_MALLOC_FLAG_VA_WITH_MASTER;
     normal_flag |= svm_flag_attr_is_master_uva(flag) ? SVM_NORMAL_MALLOC_FLAG_MASTER_UVA : 0;
@@ -489,17 +487,12 @@ static int get_aligned_size(u32 devid, u64 flag, u64 align, u64 size, u64 *align
     return DRV_ERROR_NONE;
 }
 
-static u64 svm_get_master_uva_aligned_size(u32 devid, u64 size, u64 align, u64 flag)
+static u64 svm_get_master_uva_aligned_size(u32 devid, u64 size)
 {
-    u64 align_size = 0;
+    u64 hpage_size = 0;
 
-    if (svm_flag_cap_is_support_vmm_va_free(flag)) { /* vmm devid is invalid, use vmm align */
-        align_size = align;
-    } else {
-        (void)svm_dbi_query_hpage_size(devid, &align_size);
-    }
-
-    return svm_align_up(size, align_size);
+    (void)svm_dbi_query_hpage_size(devid, &hpage_size);
+    return svm_align_up(size, hpage_size);
 }
 
 /* size: in alloc size, out actual alloced size by page align */
@@ -522,9 +515,8 @@ static int _svm_malloc(u64 *start, u64 *size, u64 align, u64 flag, struct svm_ma
         ret = malloc_cache(devid, flag, align, aligned_size, start);
     } else {
         /* Host uva need 2M aligned size to mpl. */
-        aligned_size = svm_flag_attr_is_master_uva(flag) ?
-                           svm_get_master_uva_aligned_size(devid, aligned_size, align, flag) :
-                           aligned_size;
+        aligned_size = svm_flag_attr_is_master_uva(flag) ? svm_get_master_uva_aligned_size(devid, aligned_size) :
+                                                           aligned_size;
         ret = malloc_normal(devid, numa_id, flag, align, aligned_size, start);
     }
     if (ret == DRV_ERROR_NONE) {
@@ -544,7 +536,7 @@ static int _svm_free(u32 devid, u64 flag, u64 align, u64 start, u64 size, bool i
     }
 }
 
-int svm_get_dev_tgid(u32 devid, int *tgid)
+static int svm_get_dev_tgid(u32 devid, int *tgid)
 {
     if (devid == svm_get_host_devid()) {
         *tgid = (int)drvDeviceGetBareTgid();
@@ -790,10 +782,6 @@ static u32 svm_show_handle(handle_t *handle, int id, char *buf, u32 buf_len)
         int len;
         u32 priv_format_len;
 
-        if (buf_len == 0) {
-            return 0;
-        }
-
         len = snprintf_s(buf, buf_len, buf_len - 1,
                          "id %d: ref %u task_bitmap 0x%x devid %u start 0x%llx size 0x%llx "
                          "aligned_size 0x%llx, flag 0x%llx tgid %d state %d is_from_cache %d\n",
@@ -926,11 +914,6 @@ int svm_get_nearby_prop(u64 va, struct svm_prop *left_prop, bool *has_left, stru
     return DRV_ERROR_NONE;
 }
 
-void svm_add_prop_flag(void *handle, u64 flag)
-{
-    ((handle_t *)handle)->prop.flag |= flag;
-}
-
 void svm_mod_prop_flag(void *handle, u64 flag)
 {
     ((handle_t *)handle)->prop.flag = flag;
@@ -954,16 +937,6 @@ void svm_set_task_bitmap(void *handle, u32 task_bitmap)
 u32 svm_get_task_bitmap(void *handle)
 {
     return ((handle_t *)handle)->task_bitmap;
-}
-
-void svm_set_mem_source(void *handle, u32 source_type)
-{
-    ((handle_t *)handle)->mem_source = source_type;
-}
-
-u32 svm_get_mem_source(void *handle)
-{
-    return ((handle_t *)handle)->mem_source;
 }
 
 bool svm_handle_mem_is_cache(void *handle)

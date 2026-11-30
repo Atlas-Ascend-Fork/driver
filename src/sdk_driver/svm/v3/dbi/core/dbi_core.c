@@ -21,7 +21,6 @@
 
 #include "pbl_kernel_interface.h"
 #include "pbl_feature_loader.h"
-#include "pbl/pbl_runenv_config.h"
 #include "pbl_uda.h"
 #include "comm_msg_chan.h"
 #include "comm_pcie.h"
@@ -49,11 +48,8 @@ static u32 dbi_feature_id;
 #define DBI_HOST_IS_PHYS 1
 #define DBI_HOST_IS_UNKNOWN 2
 
-static const ka_pci_device_id_t g_svm_pci_device_id[] = {{KA_PCI_VDEVICE(HUAWEI, 0xd806), 0},
-                                                         {KA_PCI_VDEVICE(HUAWEI, 0xd807), 0},
-                                                         {KA_PCI_VDEVICE(HUAWEI, 0xd808), 0},
-                                                         {KA_PCI_VDEVICE(HUAWEI, 0xd200), 0},
-                                                         {0}};
+static const ka_pci_device_id_t g_svm_pci_device_id[] = {
+    {KA_PCI_VDEVICE(HUAWEI, 0xd806), 0}, {KA_PCI_VDEVICE(HUAWEI, 0xd807), 0}, {KA_PCI_VDEVICE(HUAWEI, 0xd808), 0}, {}};
 KA_MODULE_DEVICE_TABLE(pci, g_svm_pci_device_id);
 
 static int dbi_op(u32 udevid, u32 op, struct svm_device_basic_info *dbi)
@@ -93,10 +89,6 @@ static int dbi_msg_check(struct svm_device_basic_info *dbi)
                 dbi->hpage_size, dbi->gpage_size);
         return -EINVAL;
     }
-    if (dbi->smmu_mode >= SVM_SMMU_MODE_INVALID) {
-        svm_err("Invalid smmu mode. (smmu_mode=%u)\n", dbi->smmu_mode);
-        return -EINVAL;
-    }
 
     return 0;
 }
@@ -122,7 +114,7 @@ static int dbi_device_query(u32 udevid, struct svm_device_basic_info *dbi)
     }
 
     *dbi = msg.dbi;
-    dbi->cc_vm = 0;
+
     return 0;
 }
 
@@ -133,8 +125,6 @@ static int dbi_host_query(struct svm_device_basic_info *dbi)
     dbi->gpage_size = SVM_HOST_GPAGE_SIZE;
     dbi->bus_inst_eid_flag = 0;
     dbi->d2h_acc_mask = 0;
-    dbi->smmu_mode = SVM_SMMU_MODE_IOVA;
-    dbi->cc_vm = svm_dbi_kern_is_cc_vm() ? 1U : 0U;
     (void)memset_s(dbi->cap_flag, sizeof(dbi->cap_flag), 0, sizeof(dbi->cap_flag));
 
     return 0;
@@ -191,28 +181,6 @@ bool svm_dbi_kern_is_support_sva(u32 udevid)
     }
 
     return false;
-}
-#ifndef EMU_ST /* Simulation ST dynamic set */
-int svm_dbi_kern_query_smmu_mode(u32 udevid, enum svm_smmu_mode *mode)
-{
-    struct svm_device_basic_info dbi;
-    int ret;
-
-    ret = dbi_query(udevid, &dbi);
-    if (ret != 0) {
-        return ret;
-    }
-    if (dbi.smmu_mode >= SVM_SMMU_MODE_INVALID) {
-        return -EINVAL;
-    }
-
-    *mode = (enum svm_smmu_mode)dbi.smmu_mode;
-    return 0;
-}
-#endif
-bool svm_dbi_kern_is_cc_vm(void)
-{
-    return run_in_confidential_virtual_mach();
 }
 
 bool svm_dbi_kern_is_support_ubmem(u32 udevid)
@@ -303,16 +271,12 @@ static bool dbi_is_support_wc(u32 udevid)
     return ((value & SVM_BAR4_MASK) == SVM_BAR4_MASK);
 }
 
-static void dbi_update_host_access_dev_cap(u32 udevid, struct svm_device_basic_info *dbi)
+static void dbi_update_pci_bar_cap(u32 udevid, struct svm_device_basic_info *dbi)
 {
-    if (svm_dev_cap_is_support(dbi->cap_flag, SVM_DEV_CAP_BIT_HOST_ACCESS_DEV)) {
+    if (svm_dev_cap_is_support(dbi->cap_flag, SVM_DEV_CAP_BIT_PCI_BAR)) {
         if (!dbi_is_support_wc(udevid)) {
-            svm_dev_cap_clear(dbi->cap_flag, SVM_DEV_CAP_BIT_HOST_ACCESS_DEV);
+            svm_dev_cap_clear(dbi->cap_flag, SVM_DEV_CAP_BIT_PCI_BAR);
         }
-    }
-
-    if (devdrv_query_addr_trans_support(DEVDRV_ADDR_TRANS_CAP_H2D)) {
-        svm_dev_cap_set(dbi->cap_flag, SVM_DEV_CAP_BIT_HOST_ACCESS_DEV);
     }
 }
 
@@ -335,25 +299,6 @@ static int svm_ioctl_dbi_query(u32 udevid, u32 cmd, unsigned long arg)
     return 0;
 }
 
-static void svm_dev_cap_set_host_access_dev(void)
-{
-    u32 dev_num = uda_get_udev_max_num();
-    struct svm_device_basic_info dbi;
-    u32 i;
-    int ret;
-
-    for (i = 0; i < dev_num; i++) {
-        ret = dbi_query(i, &dbi);
-        if (ret == 0) {
-            svm_dev_cap_set(dbi.cap_flag, SVM_DEV_CAP_BIT_HOST_ACCESS_DEV);
-            ret = dbi_set(i, &dbi);
-            if (ret != 0) {
-                svm_warn("Dbi set host_access_dev not success.\n");
-            }
-        }
-    }
-}
-
 static int svm_enable_host_ubmem(u32 udevid)
 {
     struct svm_device_basic_info dbi;
@@ -362,9 +307,6 @@ static int svm_enable_host_ubmem(u32 udevid)
         return ret;
     }
 
-    if (devdrv_query_addr_trans_support(DEVDRV_ADDR_TRANS_CAP_H2D)) {
-        svm_dev_cap_set_host_access_dev();
-    }
     svm_dev_cap_set(dbi.cap_flag, SVM_DEV_CAP_BIT_UBMEM);
     return dbi_set(udevid, &dbi);
 }
@@ -390,8 +332,7 @@ static int svm_update_dbi(u32 udevid, void *msg, u32 *reply_len)
         return ret;
     }
 
-    dbi_msg->dbi.cc_vm = 0;
-    dbi_update_host_access_dev_cap(udevid, &dbi_msg->dbi);
+    dbi_update_pci_bar_cap(udevid, &dbi_msg->dbi);
     return dbi_set(udevid, &dbi_msg->dbi);
 }
 
@@ -418,11 +359,9 @@ void dbi_show_dev(u32 udevid, int feature_id, ka_seq_file_t *seq)
                              svm_dev_cap_is_support(dbi->cap_flag, SVM_DEV_CAP_BIT_UBMEM));
             ka_fs_seq_printf(seq, "    support_assign_gap=%d\n",
                              svm_dev_cap_is_support(dbi->cap_flag, SVM_DEV_CAP_BIT_ASSIGN_GAP));
-            ka_fs_seq_printf(seq, "    support_host_access_dev=%d\n",
-                             svm_dev_cap_is_support(dbi->cap_flag, SVM_DEV_CAP_BIT_HOST_ACCESS_DEV));
+            ka_fs_seq_printf(seq, "    support_pci_bar=%d\n",
+                             svm_dev_cap_is_support(dbi->cap_flag, SVM_DEV_CAP_BIT_PCI_BAR));
             ka_fs_seq_printf(seq, "    d2h_acc_mask=0x%llx\n", dbi->d2h_acc_mask);
-            ka_fs_seq_printf(seq, "    smmu_mode=%u\n", dbi->smmu_mode);
-            ka_fs_seq_printf(seq, "    cc_vm=%u\n", dbi->cc_vm);
             ka_fs_seq_printf(seq, "    bus_inst_eid_flag=%u\n", dbi->bus_inst_eid_flag);
             if (dbi->bus_inst_eid_flag == 1) {
                 ka_fs_seq_printf(seq, "    bus_inst_eid=" DBI_EID_FMT "\n", DBI_EID_ARGS(dbi->bus_inst_eid));
@@ -450,7 +389,7 @@ int dbi_init_dev(u32 udevid)
         svm_kfree(dbi);
         return ret;
     }
-    dbi_update_host_access_dev_cap(udevid, dbi);
+    dbi_update_pci_bar_cap(udevid, dbi);
 
     dev_ctx = svm_dev_ctx_get(udevid);
     if (dev_ctx == NULL) {

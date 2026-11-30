@@ -291,21 +291,7 @@ static int devmm_handle_svm_proc_addr(struct devmm_private_data *priv, struct de
 
 static void devmm_setup_vma_ops(ka_vm_area_struct_t *vma, unsigned long start, unsigned long end)
 {
-#ifndef UVM_OPEN
-    if (start == DEVMM_UVM_MEM_START && end == DEVMM_UVM_MEM_START + DEVMM_UVM_MEM_SIZE) {
-        devmm_uvm_setup_vma_ops(vma);
-    } else if (start == DEVMM_SOMA_MEM_START && end == DEVMM_SOMA_MEM_START + DEVMM_SOMA_MEM_SIZE) {
-        devmm_soma_setup_vma_ops(vma);
-    } else {
-        devmm_svm_setup_vma_ops(vma);
-    }
-#else
-    if (start == DEVMM_SOMA_MEM_START && end == DEVMM_SOMA_MEM_START + DEVMM_SOMA_MEM_SIZE) {
-        devmm_soma_setup_vma_ops(vma);
-    } else {
-        devmm_svm_setup_vma_ops(vma);
-    }
-#endif
+    devmm_svm_setup_vma_ops(vma);
 }
 
 STATIC int devmm_svm_mmap(ka_file_t *file, ka_vm_area_struct_t *vma)
@@ -634,7 +620,9 @@ STATIC int devmm_svm_init(void)
 
     ret = devmm_svm_davinci_module_init(&devmm_svm_fops);
     if (ret != 0) {
+#ifndef EMU_ST
         devmm_drv_err("Devmm_svm_davinci_module_init fail.\n");
+#endif
         goto register_davinci_fail;
     }
 
@@ -662,7 +650,9 @@ STATIC int devmm_svm_init(void)
 
     ret = module_feature_auto_init();
     if (ret != 0) {
+#ifndef EMU_ST
         devmm_drv_err("Feature auto init fail. (ret=%d)\n", ret);
+#endif
         goto feature_init_fail;
     }
 

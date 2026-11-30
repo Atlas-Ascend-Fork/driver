@@ -399,8 +399,8 @@ int32_t drv_log_out_handle_register_inner(struct log_out_handle *handle, size_t 
     g_log_print_info.log_level_shift = drv_log_level_glibc_to_tool;
     g_log_print_info.log_print = handle->DlogInner;
     ret = drv_log_urma_register(handle->DlogInner, handle->logLevel);
-    if ((ret != DRV_ERROR_NONE) && (ret != (int)DRV_ERROR_NOT_SUPPORT)) {
-        (void)drv_log_out_handle_unregister_inner();
+    if ((ret != DRV_ERROR_NONE) && (ret != DRV_ERROR_NOT_SUPPORT)) {
+        drv_log_out_handle_unregister_inner();
         DRV_LOG_ERR("Failed to register urma log. (ret=%d)\n", ret);
         return ret;
     }

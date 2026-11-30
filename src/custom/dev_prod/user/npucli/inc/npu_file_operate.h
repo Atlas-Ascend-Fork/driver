@@ -12,14 +12,13 @@
 #define __NPU_FILE_OPERATE_H__
 
 #define NPU_MUTEX_FIRST_TRY_TIMES 100 /* 获取超时锁，首先尝试调用trylock的次数 */
-
 #define NPU_MUTEX_SLEEP_TIME_1MS 1000
-#define NPU_GET_LOCK_TIMOUT       5000
+#define NPU_GET_LOCK_TIMOUT 5000
 
 int get_file_length(const char *file, unsigned int *file_len);
 
 int get_file_data(const char *file, unsigned char *fileBuf, unsigned int bufLen, unsigned int offset,
-    unsigned int readLen);
+                  unsigned int readLen);
 
 int write_data_to_file(const char *file, const char *writeBuf, unsigned int bufLen, unsigned int writeLen);
 

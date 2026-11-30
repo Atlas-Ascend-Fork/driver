@@ -73,7 +73,6 @@ void ubdrv_load_device_uninit(void);
 #define UBDRV_CLOUD_V4_DEVICE_ID 0xd806
 #define UBDRV_CLOUD_V5_DEVICE_ID 0xd807
 #define UBDRV_MINI_V4_DEVICE_ID 0xd808
-#define UBDRV_MINI_V5_DEVICE_ID 0xd200
 
 struct ubdrv_load_addr_pair {
     void *addr;

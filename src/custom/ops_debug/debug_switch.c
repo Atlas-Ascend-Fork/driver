@@ -11,7 +11,7 @@
  * GNU General Public License for more details.
  */
 
-#define SWITCH_PERMISSION 0666
+#define SWITCH_PERMISSION 0660
 
 #include "securec.h"
 
@@ -34,7 +34,6 @@ static ka_proc_dir_entry_t *ent;
 
 static ssize_t debug_proc_write(ka_file_t *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
-    int ret;
     char kernel_buf[BUFFER_SIZE] = {0};
     if (*ppos < 0) {
         TD_PRINT_ERR("ppos's initial value error,ppos's value can't be negative\n");
@@ -47,11 +46,11 @@ static ssize_t debug_proc_write(ka_file_t *file, const char __user *ubuf, size_t
         TD_PRINT_ERR("ubuf is NULL\n");
         return -EFAULT;
     }
-    if (count >= BUFFER_SIZE) {
+    if (count > BUFFER_SIZE) {
         TD_PRINT_ERR("size of write content must less than 50\n");
         return -EFAULT;
     }
-    ret = ka_base_copy_from_user(kernel_buf, ubuf, count);
+    int ret = ka_base_copy_from_user(kernel_buf, ubuf, count);
     if (ret != 0) {
         TD_PRINT_ERR("kernel copy from user failed\n");
         return -EFAULT;
@@ -87,7 +86,7 @@ static ssize_t debug_proc_read(ka_file_t *file, char __user *ubuf, size_t count,
     return len;
 }
 
-static ssize_t __attribute__((unused)) debug_proc_read_iter(ka_kiocb_t *iocb, ka_iov_iter_t *iter)
+static ssize_t debug_proc_read_iter(ka_kiocb_t *iocb, ka_iov_iter_t *iter)
 {
     char kernel_buf[BUFFER_SIZE] = {0};
     int len;

@@ -305,7 +305,7 @@ static void devmm_ipc_node_free_pages(struct devmm_svm_process *svm_proc, u64 vp
     free_pgs.head.process_id.hostpid = svm_proc->process_id.hostpid;
     free_pgs.head.process_id.vfid = (u16)devmm_page_bitmap_get_vfid(svm_proc, bitmap);
     free_pgs.head.dev_id = free_pgs.head.process_id.devid;
-    free_pgs.real_size = (u64)DEVMM_FREE_SECTION_NUM * page_size;
+    free_pgs.real_size = DEVMM_FREE_SECTION_NUM * page_size;
 
     for (i = 0; i < cnt; i++) {
         free_pgs.va = vptr + i * DEVMM_FREE_SECTION_NUM * page_size;
@@ -1015,8 +1015,10 @@ static int devmm_ipc_node_set_pids_check(struct devmm_ipc_node *node, u32 devid,
     }
 
     if (ka_unlikely((node->wlist_num + pid_num) > IPC_WLIST_NUM)) {
+#ifndef EMU_ST
         devmm_drv_err("Too many wlist. (name=%s; wlist_num=%u; pid_num=%u; max_wlist_num=%u)\n", node->attr.name,
                       node->wlist_num, pid_num, (u32)IPC_WLIST_NUM);
+#endif
         return -EINVAL;
     }
     return 0;

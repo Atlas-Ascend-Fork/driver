@@ -46,9 +46,7 @@ int id_type_trans[TRS_CORE_MAX_ID_TYPE] = {
     [TRS_MAINT_SQ] = TRS_MAINT_SQ_ID,
     [TRS_MAINT_CQ] = TRS_MAINT_CQ_ID,
     [TRS_CDQ] = TRS_CDQM_ID,
-    [TRS_STARS_H2D_JETTY] = TRS_STARS_H2D_JETTY_ID,
-    [TRS_STARS_D2D_IN_BOARD_JETTY] = TRS_STARS_D2D_IN_BOARD_JETTY_ID,
-    [TRS_STARS_D2D_CROSS_BOARD_JETTY] = TRS_STARS_D2D_CROSS_BOARD_JETTY_ID,
+    [TRS_STARS_JETTY] = TRS_STARS_JETTY_ID,
 };
 
 int trs_res_get_id_type(struct trs_id_inst *id_inst, int res_type)

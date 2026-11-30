@@ -135,7 +135,7 @@ static int ioctl_uda_get_dev_list(unsigned int cmd, unsigned long arg)
             logic_dev.phy_devid = (unsigned short)udevid;
             logic_dev.sub_devid = 0;
         } else {
-            struct uda_mia_dev_para mia_para;
+            struct uda_mia_dev_para mia_para = {0};
             (void)uda_udevid_to_mia_devid(udevid, &mia_para);
             logic_dev.phy_devid = (unsigned short)mia_para.phy_devid;
             logic_dev.sub_devid = (unsigned char)mia_para.sub_devid;

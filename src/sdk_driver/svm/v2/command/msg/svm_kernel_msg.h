@@ -59,42 +59,14 @@ enum {
     DEVMM_CHAN_SVM_MEM_REPAIR_H2D_ID = 35,
     DEVMM_CHAN_NO_SVM_MEM_REPAIR_H2D_ID = 36,
     DEVMM_CHAN_GET_BLK_INFO_H2D_ID = 37,
-    DEVMM_CHAN_SOMA_CREATE_POOL_H2D_ID = 38,
-    DEVMM_CHAN_SOMA_DESTROY_POOL_H2D_ID = 39,
-    DEVMM_CHAN_SOMA_TRIM_POOL_H2D_ID = 40,
-    DEVMM_CHAN_SOMA_FREE_SYNC_H2D_ID = 41,
+
     DEVMM_CHAN_SET_MEM_MAP_ROUTE_H2D_ID,
     DEVMM_CHAN_GET_MEM_MAP_ROUTE_H2D_ID,
-    DEVMM_VMM_ACCESS_PA_QUERY_ID,
-    DEVMM_VMM_ACCESS_VA_MAP_ID,
-    DEVMM_VMM_ACCESS_VA_UNMAP_ID,
-    DEVMM_VMM_SET_D2D_ACCESS_ID,
-    DEVMM_VMM_PA_REF_OP_ID,
-    DEVMM_VMMA_REF_OP_ID,
-// UVM message id
-#ifndef UVM_OPEN
-    DEVMM_CHAN_UVM_FREE_PAGE_H2D_ID,
-    DEVMM_CHAN_UVM_PAGE_FAULT_D2H_ID,
-    DEVMM_CHAN_UVM_PAGE_FAULT_D2D_ID,
-    DEVMM_CHAN_UVM_PAGE_FAULT_H2D_ID,
-    DEVMM_CHAN_UVM_PREALLOC_PAGE_DEVICE_ID,
-    DEVMM_CHAN_UVM_SET_PAGE_H2D_ID,
-    DEVMM_CHAN_UVM_PREFETCH_H2D_ID,
-    DEVMM_CHAN_UVM_PREFETCH_D2H_ID,
-    DEVMM_CHAN_UVM_PREFETCH_D2D_ID,
-    DEVMM_CHAN_UVM_PREFETCH_H2D_READMOSTLY_ID,
-    DEVMM_CHAN_UVM_PREFETCH_ACK_ID,
-    DEVMM_CHAN_UVM_FREE_D2H_ID,
-    DEVMM_CHAN_UVM_CHAN_MEMSET_H2D_ID,
-    DEVMM_CHAN_UVM_PREFETCH_ASYNC_ID,
-    DEVMM_CHAN_UVM_WAIT_PREFETCH_ID,
-    DEVMM_CHAN_UVM_PREFETCH_FINISH_ID,
-    DEVMM_CHAN_UVM_MEMCPY_H2D_ID,
-    DEVMM_CHAN_UVM_MEMCPY_D2H_ID,
-    DEVMM_CHAN_UVM_MEMCPY_D2D_ID,
-    DEVMM_CHAN_UVM_SWAP_ID,
-    DEVMM_CHAN_UVM_RELEASE_ID,
-#endif
+    SVM_VMM_ACCESS_PA_QUERY_ID,
+    SVM_VMM_ACCESS_VA_MAP_ID,
+    SVM_VMM_ACCESS_VA_UNMAP_ID,
+    SVM_VMM_SET_D2D_ACCESS_ID,
+    SVM_VMM_PA_REF_OP_ID,
     DEVMM_CHAN_MAX_ID
 };
 
@@ -102,13 +74,6 @@ enum {
     DEVMM_DMA,
     DEVMM_NON_DMA
 };
-#ifndef UVM_OPEN
-enum {
-    PAGE_PTE_SET_NONE = 0,
-    PAGE_PTE_SET_READONLY = 1,
-    PAGE_PTE_SET_READWRITE = 2,
-};
-#endif
 struct devmm_chan_msg_head {
     struct devmm_svm_process_id process_id;
     u16 msg_id;
@@ -123,12 +88,6 @@ struct devmm_chan_msg_head {
     u16 extend_num;
     u32 res; /* used as dst hostpid in p2p copy */
 };
-#ifndef UVM_OPEN
-struct devmm_chan_uvm_free_page {
-    struct devmm_chan_msg_head head;
-    uint64_t va;
-};
-#endif
 struct devmm_chan_addr_head {
     struct devmm_chan_msg_head head;
     u64 va;
@@ -364,7 +323,6 @@ struct devmm_chan_heap_info {
     u32 heap_idx;
     u32 heap_type;
     u32 heap_sub_type;
-    u32 is_host_pin; /* 1: heap belongs to host_pin_heaps[], 0: belongs to heaps[] */
     u64 heap_size;
 };
 
@@ -625,127 +583,5 @@ enum devmm_ipc_pod_msg_cmd {
     DEVMM_GET_BLK_INFO,
     DEVMM_IPC_POD_MSG_MAX
 };
-struct devmm_chan_soma_pool_create {
-    struct devmm_chan_msg_head head;
-    u64 pool_id;
-    u64 va;
-    u64 size;
-};
 
-struct devmm_chan_soma_pool_destroy {
-    struct devmm_chan_msg_head head;
-    u64 pool_id;
-    u64 pool_va;
-    u64 pool_size;
-};
-
-struct devmm_chan_soma_pool_trim {
-    struct devmm_chan_msg_head head;
-    u64 pool_id;
-    u64 reserved_size;
-    u64 used_size;
-    u64 free_size;
-};
-
-struct devmm_chan_soma_free_sync {
-    struct devmm_chan_msg_head head;
-    u64 va;
-};
-
-#ifndef UVM_OPEN
-struct devmm_chan_uvm_page_fault {
-    struct devmm_chan_msg_head head;
-    uint16_t fault_flag;
-    uint16_t set_flag;
-    uint64_t va;
-    uint64_t pa;
-    uint64_t src_addr;
-    uint64_t dst_addr;
-};
-
-struct devmm_uvm_chan_device_data {
-    struct devmm_chan_msg_head head;
-    uint64_t va;
-    uint64_t src_pa;
-    uint64_t dst_pa;
-    uint16_t dst_dev_id;
-};
-
-struct devmm_chan_alloc_map_req {
-    struct devmm_chan_msg_head head;
-    u64 va;
-    u64 dev_pa;
-};
-
-struct devmm_chan_set_page {
-    struct devmm_chan_msg_head head;
-    uint32_t set_flag;
-    uint64_t va;
-    uint64_t pa;
-};
-
-#define UVM_MEMCPY_MSG_MAX_PAGE_NUM 20
-
-struct devmm_chan_uvm_memcpy {
-    struct devmm_chan_msg_head head;
-    uint64_t src_addr[UVM_MEMCPY_MSG_MAX_PAGE_NUM];
-    uint64_t dst_addr[UVM_MEMCPY_MSG_MAX_PAGE_NUM];
-    uint32_t copy_size[UVM_MEMCPY_MSG_MAX_PAGE_NUM];
-    uint32_t page_num;
-};
-
-struct devmm_chan_uvm_dma {
-    struct devmm_chan_msg_head head;
-    uint64_t va;
-    uint32_t len;
-    dma_addr_t dma_addr;
-    struct page *page;
-};
-
-#define UVM_DMA_WAIT_MIN_TIME 100
-#define UVM_DMA_WAIT_MAX_TIME 200
-#define UVM_DMA_RETRY_CNT 1000
-
-#define UVM_ALREADY_SATISFIED_VAL 100
-
-enum {
-    UVM_CHAN_MSG_DEVICE_FAULT_FLAG_WRITE = 1,
-    UVM_CHAN_MSG_DEVICE_FAULT_FLAG_READ = 2,
-    UVM_CHAN_MSG_DEVICE_FAULT_MAPPED = 4
-};
-
-struct devmm_chan_uvm_prefetch {
-    struct devmm_chan_msg_head head;
-    uint64_t va;
-    uint64_t cnt;
-    bool is_read_mostly;
-    uint64_t id;
-    uint64_t msg_cnt;
-    uint64_t src_addr[MAX_CONT_NUM];
-    uint64_t dst_addr[MAX_CONT_NUM];
-};
-
-struct devmm_chan_uvm_ack {
-    struct devmm_chan_msg_head head;
-    uint64_t id;
-};
-
-struct devmm_chan_uvm_swap {
-    struct devmm_chan_msg_head head;
-    uint64_t va;
-    dma_addr_t src_dma_addr;
-};
-
-struct devmm_chan_uvm_release {
-    struct devmm_chan_msg_head head;
-    uint64_t va;
-};
-
-struct uvm_addr_info {
-    uint16_t dev_id;
-    uint32_t len;
-    dma_addr_t addr;
-    struct page *page;
-};
-#endif
 #endif /* __DEVMM_CHANNEL_H__ */

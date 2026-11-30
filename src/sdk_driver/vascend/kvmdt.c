@@ -208,22 +208,17 @@ int hw_vdavinci_remove(ka_mdev_device_t *mdev)
     if (vdavinci == NULL || vdavinci->dvt == NULL || vdavinci->type == NULL || vdavinci->dvt->vdavinci_priv == NULL) {
         return -EINVAL;
     }
+    if (hw_dvt_is_vdavinci_active(vdavinci)) {
+        return -EBUSY;
+    }
     vid = vdavinci->id;
     dvt = vdavinci->dvt;
     type = vdavinci->type;
     pf_info = &dvt->pf[vdavinci->dev.dev_index];
     dev = vdavinci->dvt->vdavinci_priv->dev;
-
-    ka_task_mutex_lock(&dvt->lock);
-    /* The active/opened check and vdavinci_destroy must share one critical
-     * section: hw_vdavinci_open claims the device under the same lock, so a
-     * concurrent open cannot slip in between the check and the destroy (UAF). */
-    if (hw_dvt_is_vdavinci_active(vdavinci) || ka_base_atomic_read(&vdavinci->opened) != 0) {
-        ka_task_mutex_unlock(&dvt->lock);
-        return -EBUSY;
-    }
     vascend_info(vdavinci_to_dev(vdavinci), "enter remove vdavinci, vid: %u\n", vid);
 
+    ka_task_mutex_lock(&dvt->lock);
     g_hw_vdavinci_ops.vdavinci_destroy(vdavinci);
 
     type->vf_num--;
@@ -257,41 +252,20 @@ STATIC int hw_vdavinci_open_check(struct hw_vdavinci *vdavinci)
     return 0;
 }
 
-/* Claim the device for open, atomic with a concurrent hw_vdavinci_remove.
- * The critical section only wraps the cmpxchg so opens of other vdavincis are
- * not serialized. Caller must ensure vdavinci and vdavinci->dvt are valid. */
-STATIC int hw_vdavinci_open_claim(struct hw_vdavinci *vdavinci)
+int hw_vdavinci_open(ka_mdev_device_t *mdev)
 {
     int ret = 0;
+    struct hw_vdavinci *vdavinci = get_vdavinci_from_mdev(mdev);
+    ka_kvm_t *kvm = NULL;
 
-    ka_task_mutex_lock(&vdavinci->dvt->lock);
-    if (ka_base_atomic_cmpxchg(&vdavinci->opened, 0, 1) != 0) {
-        ret = -EBUSY;
-    }
-    ka_task_mutex_unlock(&vdavinci->dvt->lock);
+    ret = hw_vdavinci_open_check(vdavinci);
     if (ret != 0) {
-        vascend_err(vdavinci_to_dev(vdavinci), "vdavinci is already opened, vid: %u\n", vdavinci->id);
+        return ret;
     }
-
-    return ret;
-}
-
-/* Symmetric uninit of hw_vdavinci_open_claim. No dvt->lock needed: the caller
- * is the exclusive owner of the latch (the successful claimer on the open
- * failure path, or the single release guarded by vdev.released) and clears it
- * as its last vdavinci access, so a reader observing 0 can safely proceed.
- * The release store orders all teardown writes before the clear and pairs
- * with the full barrier of the next claim's cmpxchg. */
-STATIC void hw_vdavinci_close_claim(struct hw_vdavinci *vdavinci)
-{
-    ka_base_atomic_set_release(&vdavinci->opened, 0);
-}
-
-/* Take the vfio device reference and register the vfio group notifiers.
- * On failure the vfio device reference taken here is released. */
-STATIC int hw_vdavinci_open_vfio(struct hw_vdavinci *vdavinci)
-{
-    int ret = 0;
+    vascend_info(vdavinci_to_dev(vdavinci), "enter open vdavinci, vid: %u\n", vdavinci->id);
+    vdavinci->qemu_task = ka_task_get_current()->group_leader;
+    vdavinci->mm = ka_task_get_current()->mm;
+    ka_base_cpumask_clear(&vdavinci->vm_cpus_mask);
 
     ret = vdavinci_get_vfio_device(vdavinci);
     if (ret != 0) {
@@ -300,97 +274,26 @@ STATIC int hw_vdavinci_open_vfio(struct hw_vdavinci *vdavinci)
     ret = vdavinci_register_vfio_group(vdavinci);
     if (ret != 0) {
         /* register_vfio_group rolls the notifiers back itself on failure. */
-        vdavinci_put_vfio_device(vdavinci);
+        goto undo_device;
     }
-
-    return ret;
-}
-
-/* Symmetric uninit of hw_vdavinci_open_vfio. */
-STATIC void hw_vdavinci_close_vfio(struct hw_vdavinci *vdavinci)
-{
-    vdavinci_unregister_vfio_group(vdavinci);
-    vdavinci_put_vfio_device(vdavinci);
-}
-
-/* Check the KVM handle of the opener and hold a reference to it.
- * The ref is released in __hw_vdavinci_release via hw_vdavinci_close_kvm. */
-STATIC int hw_vdavinci_open_kvm(struct hw_vdavinci *vdavinci)
-{
-    ka_kvm_t *kvm = vdavinci->vdev.kvm;
-
+    kvm = vdavinci->vdev.kvm;
     if (kvm == NULL || kvm->mm != ka_task_get_current_mm()) {
         vascend_err(vdavinci_to_dev(vdavinci), "KVM is required to use huawei vdavinci, vid: %u\n", vdavinci->id);
-        return -ESRCH;
+        ret = -ESRCH;
+        goto undo_group;
     }
     kvm_get_kvm(kvm);
 
-    return 0;
-}
-
-/* Symmetric uninit of hw_vdavinci_open_kvm. */
-STATIC void hw_vdavinci_close_kvm(struct hw_vdavinci *vdavinci)
-{
-    kvm_put_kvm(vdavinci->vdev.kvm);
-}
-
-/* Hold a reference to the opener's mm. The ref is released in
- * __hw_vdavinci_release via hw_vdavinci_close_mm. */
-STATIC void hw_vdavinci_open_mm(struct hw_vdavinci *vdavinci)
-{
     ka_mm_mmgrab(vdavinci->mm);
-}
-
-/* Symmetric uninit of hw_vdavinci_open_mm. */
-STATIC void hw_vdavinci_close_mm(struct hw_vdavinci *vdavinci)
-{
-    ka_mm_mmdrop(vdavinci->mm);
-    vdavinci->mm = NULL;
-}
-
-int hw_vdavinci_open(ka_mdev_device_t *mdev)
-{
-    struct hw_vdavinci *vdavinci = get_vdavinci_from_mdev(mdev);
-    int ret = 0;
-
-    if (vdavinci == NULL || vdavinci->dvt == NULL) {
-        return -EINVAL;
-    }
-
-    ret = hw_vdavinci_open_claim(vdavinci);
-    if (ret != 0) {
-        return ret;
-    }
-
-    ret = hw_vdavinci_open_check(vdavinci);
-    if (ret != 0) {
-        goto undo_open;
-    }
-    vascend_info(vdavinci_to_dev(vdavinci), "enter open vdavinci, vid: %u\n", vdavinci->id);
-    vdavinci->qemu_task = ka_task_get_current()->group_leader;
-    vdavinci->mm = ka_task_get_current()->mm;
-    ka_base_cpumask_clear(&vdavinci->vm_cpus_mask);
-
-    ret = hw_vdavinci_open_vfio(vdavinci);
-    if (ret != 0) {
-        goto undo_open;
-    }
-
-    ret = hw_vdavinci_open_kvm(vdavinci);
-    if (ret != 0) {
-        goto undo_vfio;
-    }
-    hw_vdavinci_open_mm(vdavinci);
-
     ka_base_atomic_set(&vdavinci->vdev.released, 0);
     g_hw_vdavinci_ops.vdavinci_activate(vdavinci);
     vascend_info(vdavinci_to_dev(vdavinci), "leave open vdavinci, vid: %u\n", vdavinci->id);
-    return 0;
+    return ret;
 
-undo_vfio:
-    hw_vdavinci_close_vfio(vdavinci);
-undo_open:
-    hw_vdavinci_close_claim(vdavinci);
+undo_group:
+    vdavinci_unregister_vfio_group(vdavinci);
+undo_device:
+    vdavinci_put_vfio_device(vdavinci);
     return ret;
 }
 
@@ -453,7 +356,7 @@ STATIC void hw_vdavinci_free_msix_ctx(struct hw_vdavinci *vdavinci)
         return;
     }
 
-    nvec = vdavinci->msix_nvec;
+    nvec = vdavinci->debugfs.nvec;
     for (i = 0; i < nvec; i++) {
         hw_vdavinci_cancel_work_sync(&ctx[i].work);
     }
@@ -487,11 +390,13 @@ STATIC void __hw_vdavinci_release(struct hw_vdavinci *vdavinci)
      * the teardown below strictly after hw_vdavinci_free_msix_ctx. */
     hw_vdavinci_free_msix_ctx(vdavinci);
     hw_vdavinci_unregister_iodev(vdavinci);
-    hw_vdavinci_close_kvm(vdavinci);
+    kvm_put_kvm(vdavinci->vdev.kvm);
     hw_vdavinci_dma_pool_uninit(vdavinci);
-    hw_vdavinci_close_vfio(vdavinci);
+    vdavinci_unregister_vfio_group(vdavinci);
+    vdavinci_put_vfio_device(vdavinci);
 
-    hw_vdavinci_close_mm(vdavinci);
+    ka_mm_mmdrop(vdavinci->mm);
+    vdavinci->mm = NULL;
     vdavinci->vdev.kvm = NULL;
 
     ka_list_for_each_entry_safe(ioeventfd, ioeventfd_tmp, &vdavinci->ioeventfds_list, next)
@@ -501,8 +406,6 @@ STATIC void __hw_vdavinci_release(struct hw_vdavinci *vdavinci)
 #endif
     }
 
-    /* Allow the next open only after the whole teardown chain completed. */
-    hw_vdavinci_close_claim(vdavinci);
     vascend_info(vdavinci_to_dev(vdavinci), "leave release vdavinci, vid: %u\n", vdavinci->id);
 }
 
@@ -572,10 +475,6 @@ ssize_t hw_vdavinci_read(ka_mdev_device_t *mdev, char __ka_user *buf, size_t cou
 
 size_t hw_vdavinci_write(ka_mdev_device_t *mdev, const char __ka_user *buf, size_t count, loff_t *ppos)
 {
-    /* The return type stays size_t to match ka_vdev.hw_vdev_write. Error
-     * paths return (size_t)-EFAULT: the bit pattern survives the size_t ->
-     * ssize_t conversion in ka_hw_vdev_write_ops, so the negative errno is
-     * correctly propagated to the caller. */
     int i = 0;
     size_t done = 0;
     unsigned int size = 0;
@@ -807,8 +706,9 @@ STATIC void vdavinci_irq_work_handler(ka_work_struct_t *work)
 
 STATIC int hw_vdavinci_check_msix(struct hw_vdavinci *vdavinci, unsigned int start, unsigned int count)
 {
-    unsigned int nnvec = 0;
-    int nvec = 0, i = 0;
+    unsigned int nnvec;
+    int nvec, i;
+    bool ctx_alloced = false;
 
     nvec = hw_vdavinci_get_irq_count(vdavinci, VFIO_PCI_MSIX_IRQ_INDEX);
     nnvec = (unsigned int)nvec;
@@ -816,7 +716,7 @@ STATIC int hw_vdavinci_check_msix(struct hw_vdavinci *vdavinci, unsigned int sta
     if (start >= nnvec || start + count > nnvec || start > nnvec - count) {
         return -EINVAL;
     }
-    if (vdavinci->msix_nvec != 0 && vdavinci->msix_nvec != nvec) {
+    if (vdavinci->debugfs.nvec != 0 && vdavinci->debugfs.nvec != nvec) {
         return -EINVAL;
     }
     if (vdavinci->vdev.ctx == NULL) {
@@ -824,21 +724,24 @@ STATIC int hw_vdavinci_check_msix(struct hw_vdavinci *vdavinci, unsigned int sta
         if (vdavinci->vdev.ctx == NULL) {
             return -ENOMEM;
         }
+        ctx_alloced = true;
         for (i = 0; i < nvec; i++) {
             ka_task_spin_lock_init(&vdavinci->vdev.ctx[i].msix_lock);
             KA_TASK_INIT_WORK(&vdavinci->vdev.ctx[i].work, vdavinci_irq_work_handler);
         }
     }
-    vdavinci->msix_nvec = nvec;
 
-    /* msix_count is for debugfs statistics only: an allocation failure must
-     * not block the msix eventfd setup, so degrade to a warning here. */
     if (!vdavinci->debugfs.msix_count) {
         vdavinci->debugfs.msix_count = ka_mm_kcalloc(nvec, sizeof(unsigned long long), KA_GFP_KERNEL);
         if (!vdavinci->debugfs.msix_count) {
-            vascend_warn(vdavinci_to_dev(vdavinci), "msix_count is unavailable for debugfs. (nvec=%d)\n", nvec);
+            if (ctx_alloced) {
+                ka_mm_kfree(vdavinci->vdev.ctx);
+                vdavinci->vdev.ctx = NULL;
+            }
+            return -ENOMEM;
         }
     }
+    vdavinci->debugfs.nvec = nvec;
 
     return 0;
 }
@@ -1295,7 +1198,7 @@ STATIC int kvmdt_inject_msix(struct hw_vdavinci *vdavinci, u32 vector, int irq)
     if (ka_unlikely(vdavinci == NULL || !hw_dvt_is_vdavinci_active(vdavinci))) {
         return -ESRCH;
     }
-    if (ka_unlikely(vector >= (u32)vdavinci->msix_nvec)) {
+    if (ka_unlikely(vector >= vdavinci->debugfs.nvec)) {
         vascend_err(vdavinci_to_dev(vdavinci),
                     "inject msix failed, "
                     "wrong msix data: %d, vid: %u\n",
@@ -1312,8 +1215,7 @@ STATIC int kvmdt_inject_msix(struct hw_vdavinci *vdavinci, u32 vector, int irq)
     }
     ka_task_spin_lock_irqsave(&vdavinci->vdev.ctx[vector].msix_lock, flags);
     if (ka_likely(vdavinci->vdev.ctx[vector].trigger != NULL)) {
-        if (ka_likely(ka_eventfd_signal(vdavinci->vdev.ctx[vector].trigger, 1)) != 0 &&
-            vdavinci->debugfs.msix_count != NULL) {
+        if (ka_likely(ka_eventfd_signal(vdavinci->vdev.ctx[vector].trigger, 1)) != 0) {
             vdavinci->debugfs.msix_count[vector]++;
         }
     }

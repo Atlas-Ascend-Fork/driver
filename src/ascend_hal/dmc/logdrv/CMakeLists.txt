@@ -30,7 +30,7 @@ target_include_directories(drv_log_obj PRIVATE
     ${C_SEC_INCLUDE}
     ${DRIVER_HAL_INC_DIR}
     ${DRIVER_USER_DIR}/inc
-    ${DRIVER_USER_DIR}/inc/slog
+    ${DRIVER_USER_DIR}/msnpureport/inc/slog
 )
 
 add_library(drv_log_base_obj OBJECT)
@@ -52,6 +52,6 @@ target_include_directories(drv_log_base_obj PRIVATE
     ${DRIVER_HAL_INC_DIR}
     ${DRIVER_USER_DIR}/pbl/commlib
     ${DRIVER_USER_DIR}/inc
-    ${DRIVER_USER_DIR}/inc/slog
-    $<IF:$<STREQUAL:${ENABLE_UBE},true>,/usr/include/ub/umdk/urma,${DRIVER_NETWORK_DIR}/inc/ascend950/urma/>
+    ${DRIVER_USER_DIR}/msnpureport/inc/slog
+    $<IF:$<STREQUAL:${ENABLE_UBE},true>,/usr/include/ub/umdk/urma,${DRIVER_NETWORK_DIR}/inc/stub>
 )

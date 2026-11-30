@@ -23,7 +23,6 @@
 #include "kernel_version_adapt.h"
 #include "securec.h"
 #include "pbl_uda.h"
-#include "pbl/pbl_runenv_config.h"
 #include "dpa_kernel_interface.h"
 
 #include "trs_proc_fs.h"
@@ -401,11 +400,6 @@ struct trs_proc_ctx *trs_get_share_ctx(struct trs_core_ts_inst *ts_inst, u32 sha
     return NULL;
 }
 
-void trs_put_share_ctx(struct trs_proc_ctx *proc_ctx)
-{
-    trs_proc_ctx_put(proc_ctx);
-}
-
 struct trs_proc_ctx *trs_proc_ctx_create(struct trs_core_ts_inst *all_ts_inst[], u32 ts_num)
 {
     struct trs_core_ts_inst *ts_inst = all_ts_inst[0];
@@ -513,41 +507,19 @@ static int trs_check_va_map(ka_vm_area_struct_t *vma, unsigned long addr, unsign
     return 0;
 }
 
-static int trs_check_va_unmap(ka_vm_area_struct_t *vma, unsigned long addr, unsigned long size)
-{
-    unsigned long end = addr + KA_MM_PAGE_ALIGN(size);
-    unsigned long va_check, pfn;
-
-    for (va_check = addr; va_check < end; va_check += KA_MM_PAGE_SIZE) {
-        if (ka_mm_follow_pfn(vma, va_check, &pfn) != 0) {
-            trs_err("Check va is unmap. (addr=0x%pK; size=0x%lx; va_check=0x%pK)\n", (void *)(uintptr_t)addr, size,
-                    (void *)(uintptr_t)va_check);
-            return -EINVAL;
-        }
-    }
-
-    return 0;
-}
-
-static int trs_get_remap_prot(int type, bool cc_shared, ka_mm_pgprot_t vm_page_prot, ka_mm_pgprot_t *prot)
+static int trs_get_remap_prot(int type, ka_mm_pgprot_t vm_page_prot, ka_mm_pgprot_t *prot)
 {
     if ((type == TRS_MAP_TYPE_REG) || (type == TRS_MAP_TYPE_RO_REG)) {
         *prot = ka_mm_pgprot_device(vm_page_prot);
     } else if (type == TRS_MAP_TYPE_MEM) {
         *prot = vm_page_prot;
-    } else { /* TRS_MAP_TYPE_DEV_MEM TRS_MAP_TYPE_RO_DEV_MEM */
+    } else { /* TRS_MAP_TYPE_DEV_MEM TRS_MAP_TYPE_DEV_RD_MEM */
 #ifdef CONFIG_ARM64
         *prot = ka_mm_pgprot_writecombine(vm_page_prot);
 #else
         *prot = vm_page_prot;
 #endif
     }
-
-    if (!run_in_confidential_virtual_mach()) {
-        return 0;
-    }
-
-    *prot = cc_shared ? ka_mm_pgprot_decrypted(*prot) : ka_mm_pgprot_encrypted(*prot);
 
     return 0;
 }
@@ -571,7 +543,7 @@ static int trs_remap_pfn(struct trs_proc_ctx *proc_ctx, struct trs_mem_map_para 
     u32 i;
     unsigned long current_va;
 
-    ret = trs_get_remap_prot(para->type, para->cc_shared, *ka_mm_get_vm_pgprot(vma), &prot);
+    ret = trs_get_remap_prot(para->type, *ka_mm_get_vm_pgprot(vma), &prot);
     if (ret != 0) {
         return ret;
     }
@@ -662,11 +634,6 @@ int trs_unmap_sq_mem(struct trs_proc_ctx *proc_ctx, ka_vm_area_struct_t *vma, st
         return ret;
     }
 
-    ret = trs_check_va_unmap(vma, para->va, para->len);
-    if (ret != 0) {
-        return ret;
-    }
-
     trs_zap_vma_ptes(vma, para->va, para->len);
 
     return 0;
@@ -674,20 +641,36 @@ int trs_unmap_sq_mem(struct trs_proc_ctx *proc_ctx, ka_vm_area_struct_t *vma, st
 
 int trs_unmap_sq(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst, struct trs_mem_unmap_para *para)
 {
+    ka_task_struct_t *tsk = NULL;
     ka_vm_area_struct_t *vma = NULL;
+    ka_mm_struct_t *tsk_mm = NULL;
     int ret;
 
-    ka_task_down_write(get_mmap_sem(ka_task_get_current_mm()));
+    tsk = task_get_by_tgid(proc_ctx->pid);
+    if (tsk == NULL) {
+        return -EINVAL;
+    }
 
-    vma = ka_mm_find_vma(ka_task_get_current_mm(), para->va);
+    tsk_mm = ka_task_get_task_mm(tsk);
+    if (tsk_mm == NULL) {
+        ka_task_put_task_struct(tsk);
+        return -EINVAL;
+    }
+
+    ka_task_down_write(get_mmap_sem(tsk_mm));
+    vma = ka_mm_find_vma(tsk_mm, para->va);
     if (vma == NULL) {
-        ka_task_up_write(get_mmap_sem(ka_task_get_current_mm()));
-        trs_err("Find vma failed. (va=0x%pK)\n", (void *)(uintptr_t)para->va);
+        ka_task_up_write(get_mmap_sem(tsk_mm));
+        ka_mm_mmput(tsk_mm);
+        ka_task_put_task_struct(tsk);
+        trs_err("Find vma fail. (pid=%d; va=0x%pK)\n", proc_ctx->pid, (void *)(uintptr_t)para->va);
         return -EINVAL;
     }
 
     ret = trs_unmap_sq_mem(proc_ctx, vma, para);
-    ka_task_up_write(get_mmap_sem(ka_task_get_current_mm()));
+    ka_task_up_write(get_mmap_sem(tsk_mm));
+    ka_mm_mmput(tsk_mm);
+    ka_task_put_task_struct(tsk);
 
     return ret;
 }
@@ -939,9 +922,7 @@ static int trs_proc_ts_res_recycle(struct trs_proc_ctx *proc_ctx, struct trs_cor
     trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_SW_CQ, trs_sw_sqcq_recycle);
     trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_MAINT_SQ, trs_maint_sqcq_recycle);
     trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_MAINT_CQ, trs_maint_sqcq_recycle);
-    trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_STARS_H2D_JETTY, trs_res_id_recycle);
-    trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_STARS_D2D_IN_BOARD_JETTY, trs_res_id_recycle);
-    trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_STARS_D2D_CROSS_BOARD_JETTY, trs_res_id_recycle);
+    trs_for_each_proc_res_id(proc_ctx, ts_inst, TRS_STARS_JETTY, trs_res_id_recycle);
 
     if (!proc_ctx->force_recycle) {
         for (i = 0; i < TRS_HW_SQ; i++) {

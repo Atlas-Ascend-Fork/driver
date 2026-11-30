@@ -28,7 +28,6 @@
 #include "svm_proc_mng.h"
 #include "devmm_mem_alloc_interface.h"
 #include "svm_kernel_msg.h"
-#include "uvm_channel.h"
 
 /*
  * this function is use in  loop by idx. there're 3 steps:
@@ -215,7 +214,7 @@ page_fault_d2h_copy_free_pas:
 
 static int devmm_chan_page_fault_check_va(struct devmm_svm_process *svm_proc, struct devmm_svm_heap *heap, u64 va)
 {
-    u32 *page_bitmap = NULL;
+    u32 *page_bitmap = devmm_get_page_bitmap_with_heap(heap, va);
     int ret;
 
     page_bitmap = devmm_get_page_bitmap_with_heap(heap, va);
@@ -558,23 +557,7 @@ struct devmm_chan_handlers_st devmm_channel_msg_processes[DEVMM_CHAN_MAX_ID] = {
     [DEVMM_CHAN_TARGET_ADDR_P2P_ID] = {devmm_chan_target_blk_query_pa_process,
                                        sizeof(struct devmm_chan_target_blk_query), sizeof(struct devmm_target_blk),
                                        DEVMM_MSG_NOT_NEED_PROC_MASK},
-#ifndef UVM_OPEN
-    [DEVMM_CHAN_UVM_PAGE_FAULT_D2H_ID] = {devmm_uvm_chan_page_fault_d2h_process,
-                                          sizeof(struct devmm_chan_uvm_page_fault), 0, 0},
-    [DEVMM_CHAN_UVM_PREFETCH_ACK_ID] = {devmm_uvm_chan_prefetch_ack_process, sizeof(struct devmm_chan_uvm_ack), 0, 0},
-    [DEVMM_CHAN_UVM_FREE_D2H_ID] = {devmm_uvm_chan_free_mem_d2h_process, sizeof(struct devmm_chan_msg_head), 0,
-                                    DEVMM_MSG_RETURN_OK_MASK},
-    [DEVMM_CHAN_UVM_SWAP_ID] = {devmm_uvm_chan_swap_d2h_process, sizeof(struct devmm_chan_uvm_swap), 0, 0},
-    [DEVMM_CHAN_UVM_RELEASE_ID] = {devmm_uvm_chan_release_d2h_process, sizeof(struct devmm_chan_uvm_release), 0, 0},
-#endif
 };
-
-void svm_register_d2h_msg_handle(u32 msg_id, const struct devmm_chan_handlers_st *handle)
-{
-    if ((msg_id < DEVMM_CHAN_MAX_ID) && (handle != NULL)) {
-        devmm_channel_msg_processes[msg_id] = *handle;
-    }
-}
 
 int devmm_notify_device_close_process(struct devmm_svm_process *svm_pro, u32 logical_devid, u32 phy_devid, u32 vfid)
 {

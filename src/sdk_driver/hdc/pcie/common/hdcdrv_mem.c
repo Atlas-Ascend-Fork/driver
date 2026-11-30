@@ -128,7 +128,6 @@ int hdcdrv_iova_fmem_map(u32 dev_id, u32 fid, struct hdcdrv_fast_mem *f_mem)
 
         if ((num_new + dma_sgt->nents) > HDCDRV_MEM_MAX_PHY_NUM) {
             hdcdrv_err("New physical page number too big. (dev=%u; fid=%u)\n", dev_id, fid);
-
             unmap_num = i;
             goto map_fail;
         }
@@ -197,10 +196,12 @@ struct hdcdrv_mem_pool *find_mem_pool(int pool_type, int dev_id, int len)
 {
     struct hdcdrv_dev *dev = NULL;
 
+#ifndef CFG_FEATURE_MIRROR
     if (ka_unlikely((len > hdcdrv_mem_block_capacity()) || (len <= 0))) {
         hdcdrv_err_limit("data len invalid. (len=%d, capacity=%d)\n", len, hdcdrv_mem_block_capacity());
         return NULL;
     }
+#endif
     dev = &hdc_ctrl->devices[dev_id];
     if (dev->valid != HDCDRV_VALID) {
         hdcdrv_err("Input parameter is error. (dev_id=%d)\n", dev_id);

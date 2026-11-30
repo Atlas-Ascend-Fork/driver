@@ -219,12 +219,10 @@ void shrid_close(void)
 {
     int fd = -1;
 
-    (void)pthread_mutex_lock(&shrid_device_mutex);
     fd = _shrid_get_fd();
-    if (fd >= 0) {
-        (void)_shrid_close(fd);
+    if (fd < 0) {
+        return;
     }
-    shrid_set_fd(-1);
-    shrid_set_pid(-1);
-    (void)pthread_mutex_unlock(&shrid_device_mutex);
+
+    (void)_shrid_close(fd);
 }

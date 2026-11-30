@@ -22,9 +22,11 @@ int devmm_chan_report_process_status_d2h(struct devmm_svm_process *svm_process, 
                                          u32 *ack_len)
 {
     struct devmm_chan_process_status *process_status = (struct devmm_chan_process_status *)msg;
+#ifndef EMU_ST
     devmm_drv_debug("Recv process_status. (devid=%u, vifd=%u,status=%u, dev_pid=%u, dev_tid=%u)\n",
                     process_status->head.dev_id, process_status->head.vfid, process_status->pid_status,
                     process_status->pid, process_status->tid);
+#endif
     /* Record pagefault failure info when device reports SVM page fault error.
      * extend_data carries fault VA: extend_data[0]=high32, extend_data[1]=low32.
      * Only present when head.extend_num >= 2. Old devices send extend_num=0 -- skip. */
@@ -55,8 +57,10 @@ STATIC int devmm_query_process_status(struct devmm_svm_process *svm_proc,
     ret = devmm_chan_msg_send(process_status, sizeof(struct devmm_chan_process_status),
                               sizeof(struct devmm_chan_process_status));
 
+#ifndef EMU_ST
     devmm_drv_debug("Query process_status. (devid=%u, vfid=%u,status=%u, occur=%d)\n", process_status->head.dev_id,
                     process_status->head.vfid, process_status->pid_status, process_status->status_occur);
+#endif
 
     return ret;
 }

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
+
 #include <stdio.h>
 #include <time.h>
 #include <limits.h>
@@ -15,9 +15,10 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
- 
+
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -28,11 +29,12 @@
 #include "dcmi_inner_info_get.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
+#include "dcmi_support_feature_map.h"
 #include "dcmi_cert_manage_intf.h"
 
 #if defined DCMI_VERSION_2
 int dcmi_set_device_sec_revocation(int card_id, int device_id, enum dcmi_revo_type input_type,
-    const unsigned char *file_data, unsigned int file_size)
+                                   const unsigned char *file_data, unsigned int file_size)
 {
     int err;
     enum dcmi_unit_type device_type = NPU_TYPE;
@@ -65,13 +67,12 @@ int dcmi_set_device_sec_revocation(int card_id, int device_id, enum dcmi_revo_ty
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910() && !dcmi_board_chip_type_is_ascend_910b() &&
-        !dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_sec_revocation) {
         gplog(LOG_ERR, "This device does not support setting sec revocation.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    if ((dcmi_board_chip_type_is_ascend_910_93()) && (device_id != 0)) {
+    if ((dcmi_get_support_feature_map()->supports_multi_die_policy) && (device_id != 0)) {
         gplog(LOG_OP, "This product is only supported on chip 0.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -80,12 +81,12 @@ int dcmi_set_device_sec_revocation(int card_id, int device_id, enum dcmi_revo_ty
         err = dcmi_set_npu_device_sec_revocation(card_id, device_id, input_type, file_data, file_size);
         if (err != DCMI_OK) {
             gplog(LOG_OP, "set sec revocation failed. card_id=%d, device_id=%d, revo_type=%d, err=%d", card_id,
-                device_id, input_type, err);
+                  device_id, input_type, err);
             return err;
         }
 
         gplog(LOG_OP, "set sec revocation success. card_id=%d, device_id=%d, revo_type=%d", card_id, device_id,
-            input_type);
+              input_type);
     } else {
         gplog(LOG_OP, "device_type %d is not support.", device_type);
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -115,7 +116,7 @@ static int dcmi_sm_data_copy(struct sm_alg_param *buf, struct dcmi_sm_parm *parm
         }
     }
     ret = memcpy_s(buf->alg_data + parm->key_len + parm->iv_len, ALG_KDATA_LEN - buf->key_len - buf->iv_len,
-        data->in_buf, data->in_len);
+                   data->in_buf, data->in_len);
     if (ret != 0) {
         gplog(LOG_ERR, "memcpy_s data failed. err is  %d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -133,7 +134,7 @@ static int dcmi_encrypt_param_valid(struct dcmi_sm_parm *parm, struct dcmi_sm_da
     }
 
     invalid_param = ((parm == NULL) || (data == NULL) || (data->in_buf == NULL) || (data->out_buf == NULL) ||
-        (data->out_len == NULL));
+                     (data->out_len == NULL));
     if (invalid_param) {
         gplog(LOG_ERR, "para or in_data is NULL.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
@@ -176,7 +177,7 @@ int dcmi_sm_encrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     int err = 0;
     int device_logic_id = 0;
     unsigned int buf_len = MAX_BUF_SIZE;
-    struct sm_alg_param buf = { 0 };
+    struct sm_alg_param buf = {0};
 
     err = dcmi_encrypt_param_valid(parm, data);
     if (err != 0) {
@@ -196,7 +197,7 @@ int dcmi_sm_encrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     }
 
     err = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_EN_DECRYPTION, DSMI_CERT_SUB_CMD_ENCRYPT, (void *)(&buf),
-        &buf_len);
+                               &buf_len);
     if (err != DSMI_OK) {
         gplog(LOG_ERR, "dsmi_get_device_info vdec failed. err is %d.", err);
         if (err == DSMI_ERR_OPER_NOT_PERMITTED) {
@@ -215,7 +216,7 @@ int dcmi_sm_encrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     }
     // out_len此处为用户申请大小
     err = memcpy_s(data->out_buf, *(data->out_len), ((struct sm_alg_param *)(&buf))->alg_data,
-        ((struct sm_alg_param *)(&buf))->data_len);
+                   ((struct sm_alg_param *)(&buf))->data_len);
     if (err != 0) {
         gplog(LOG_ERR, "memcpy_s data failed. err is  %d.", err);
         (void)memset_s(&buf, sizeof(buf), 0, sizeof(buf));
@@ -237,7 +238,7 @@ static int dcmi_decrypt_param_valid(struct dcmi_sm_parm *parm, struct dcmi_sm_da
     }
 
     invalid_param = ((parm == NULL) || (data == NULL) || (data->in_buf == NULL) || (data->out_buf == NULL) ||
-        (data->out_len == NULL));
+                     (data->out_len == NULL));
     if (invalid_param) {
         gplog(LOG_ERR, "para or in_data in is NULL.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
@@ -271,7 +272,7 @@ int dcmi_sm_decrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     int err = 0;
     int device_logic_id = 0;
     unsigned int buf_len = MAX_BUF_SIZE;
-    struct sm_alg_param buf = { 0 };
+    struct sm_alg_param buf = {0};
 
     err = dcmi_decrypt_param_valid(parm, data);
     if (err != 0) {
@@ -292,7 +293,7 @@ int dcmi_sm_decrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     }
 
     err = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_EN_DECRYPTION, DSMI_CERT_SUB_CMD_DECRYPT, (void *)(&buf),
-        &buf_len);
+                               &buf_len);
     if (err != DSMI_OK) {
         gplog(LOG_ERR, "dsmi_get_device_info vdec failed. err is %d.", err);
         if (err == DSMI_ERR_OPER_NOT_PERMITTED) {
@@ -311,7 +312,7 @@ int dcmi_sm_decrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     }
     // out_len此处为用户申请大小
     err = memcpy_s(data->out_buf, *(data->out_len), ((struct sm_alg_param *)(&buf))->alg_data,
-        ((struct sm_alg_param *)(&buf))->data_len);
+                   ((struct sm_alg_param *)(&buf))->data_len);
     if (err != 0) {
         gplog(LOG_ERR, "memcpy_s data failed. err is  %d.", err);
         (void)memset_s(&buf, sizeof(buf), 0, sizeof(buf));
@@ -323,8 +324,8 @@ int dcmi_sm_decrypt(int card_id, int device_id, struct dcmi_sm_parm *parm, struc
     return DCMI_OK;
 }
 
-int dcmi_get_attest_evidence(int card_id, int device_id, struct attest_ctx *ctx,
-    unsigned char *evidence, unsigned int *evidence_len)
+int dcmi_get_attest_evidence(int card_id, int device_id, struct attest_ctx *ctx, unsigned char *evidence,
+                             unsigned int *evidence_len)
 {
     int ret;
     int device_logic_id = 0;
@@ -351,7 +352,7 @@ int dcmi_get_attest_evidence(int card_id, int device_id, struct attest_ctx *ctx,
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != 0) {
         gplog(LOG_ERR, "dcmi_get_device_logic_id failed.(device_logic_id=%d, card_id=%d, device_id=%d, ret=%d)",
-            device_logic_id, card_id, device_id, ret);
+              device_logic_id, card_id, device_id, ret);
         return ret;
     }
 
@@ -368,8 +369,8 @@ int dcmi_get_attest_evidence(int card_id, int device_id, struct attest_ctx *ctx,
             return DCMI_ERR_CODE_SECURE_FUN_FAIL;
         }
         req.start_len += rep.copied_len;
-        gplog(LOG_INFO, "start len = %u, copied len = %u, remain len = %u",
-            req.start_len, rep.copied_len, rep.remain_len);
+        gplog(LOG_INFO, "start len = %u, copied len = %u, remain len = %u", req.start_len, rep.copied_len,
+              rep.remain_len);
     } while (rep.remain_len > 0);
 
     return ret;
@@ -381,33 +382,33 @@ int dcmi_get_attest_akcert(int card_id, int device_id, unsigned char *ak_cert, u
     struct ATTEST_OPERATE_RESPONSE rep = {0};
     unsigned int buffer_len = 0;
     int device_logic_id = 0;
- 
+
     if (ak_cert == NULL || ak_cert_len == NULL) {
         gplog(LOG_ERR, "ak_cert is NULL.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
     buffer_len = *ak_cert_len;
- 
+
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != 0) {
         gplog(LOG_ERR, "dcmi_get_device_logic_id failed device_logic_id = %d, card_id = %d, device_id = %d, ret = %d",
-            device_logic_id, card_id, device_id, ret);
+              device_logic_id, card_id, device_id, ret);
         return ret;
     }
- 
+
     ret = dsmi_attest_get_akcert(device_logic_id, ak_cert_len, &rep);
     if (ret != 0) {
         gplog(LOG_ERR, "dsmi_attest_get_akcert, device_logic_id = %d,ret = %d", device_logic_id, ret);
         return dcmi_convert_error_code(ret);
     }
     *ak_cert_len = rep.data_len;
- 
+
     ret = memcpy_s(ak_cert, buffer_len, rep.data, *ak_cert_len);
     if (ret != 0) {
         gplog(LOG_ERR, "memcpy_s failed.(buffer_len=%d, ret=%d", buffer_len, ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
- 
+
     return ret;
 }
 #endif

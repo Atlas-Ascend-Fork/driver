@@ -22,7 +22,6 @@
 #include "pbl/pbl_feature_loader.h"
 #include "dms/dms_cmd_def.h"
 #include "dms_urd_forward.h"
-#include "dms_feature.h"
 #include "dms_lpm_cal.h"
 
 #define DMS_DEV_ONLINE_WAIT_CNT 300
@@ -214,10 +213,6 @@ out:
 
 int dms_lpm_dev_init(u32 udev_id)
 {
-    if (!dms_has_feature(udev_id, DMS_RECAL_LPM_POWER)) {
-        return 0;
-    }
-
     if (!uda_is_pf_dev(udev_id)) {
         return 0;
     }
@@ -231,10 +226,6 @@ DECLAER_FEATURE_AUTO_INIT_DEV(dms_lpm_dev_init, FEATURE_LOADER_STAGE_5);
 
 void dms_lpm_dev_uninit(u32 udev_id)
 {
-    if (!dms_has_feature(udev_id, DMS_RECAL_LPM_POWER)) {
-        return;
-    }
-
     if (!uda_is_pf_dev(udev_id)) {
         return;
     }

@@ -82,8 +82,13 @@ STATIC void hdcdrv_get_mem_pool_stat(struct hdcdrv_dev *hdc_dev, struct hdcdrv_c
         }
 
         mem_pool = &hdc_dev->huge_mem_pool[i];
+#ifdef CFG_FEATURE_MIRROR
+        mem_info->huge_pool_size = HDCDRV_HUGE_PAGE_NUM * HDCDRV_PAGE_BLOCK_NUM;
+        mem_info->huge_pool_remain_size = (unsigned int)(mem_info->huge_pool_size - mem_pool->used_block_all);
+#else
         mem_info->huge_pool_size = mem_pool->size;
         mem_info->huge_pool_remain_size = (unsigned int)(mem_pool->tail - mem_pool->head);
+#endif
 
         mem_pool = &hdc_dev->small_mem_pool[i];
         mem_info->small_pool_size = mem_pool->size;
@@ -1517,14 +1522,6 @@ STATIC ssize_t hdcdrv_sysfs_get_session_timetaken(ka_device_t *dev, ka_device_at
     return offset;
 }
 
-STATIC ssize_t hdcdrv_sysfs_get_chip_info(ka_device_t *dev, ka_device_attribute_t *attr, char *buf)
-{
-    (void)dev;
-    (void)attr;
-
-    return (ssize_t)hdcdrv_feature_printf_chip_info(buf, KA_MM_PAGE_SIZE);
-}
-
 static KA_DRIVER_DEVICE_ATTR(chan, HDCDRV_ATTR_RW, hdcdrv_sysfs_get_chan_id, hdcdrv_sysfs_set_chan_id);
 static KA_DRIVER_DEVICE_ATTR(session, HDCDRV_ATTR_RW, hdcdrv_sysfs_get_session_fd, hdcdrv_sysfs_set_session_fd);
 static KA_DRIVER_DEVICE_ATTR(server, HDCDRV_ATTR_RW, hdcdrv_sysfs_get_server_type, hdcdrv_sysfs_set_server_type);
@@ -1537,7 +1534,6 @@ static KA_DRIVER_DEVICE_ATTR(dev_stat, HDCDRV_ATTR_RD, hdcdrv_sysfs_get_dev_stat
 static KA_DRIVER_DEVICE_ATTR(link_stat, HDCDRV_ATTR_RD, hdcdrv_sysfs_get_link_stat, NULL);
 static KA_DRIVER_DEVICE_ATTR(vdev_stat, HDCDRV_ATTR_RD, hdcdrv_sysfs_get_vdev_stat, NULL);
 static KA_DRIVER_DEVICE_ATTR(session_timetaken, HDCDRV_ATTR_RD, hdcdrv_sysfs_get_session_timetaken, NULL);
-static KA_DRIVER_DEVICE_ATTR(chip_info, HDCDRV_ATTR_RD, hdcdrv_sysfs_get_chip_info, NULL);
 
 // clang-format off
 static ka_attribute_t *g_hdcdrv_sysfs_attrs[] = {
@@ -1553,7 +1549,6 @@ static ka_attribute_t *g_hdcdrv_sysfs_attrs[] = {
     ka_fs_get_dev_attr(dev_attr_link_stat)
     ka_fs_get_dev_attr(dev_attr_vdev_stat)
     ka_fs_get_dev_attr(dev_attr_session_timetaken)
-    ka_fs_get_dev_attr(dev_attr_chip_info)
     NULL,
 };
 

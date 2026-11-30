@@ -11,6 +11,7 @@
 #ifndef _NPU_CHIP_INFO_H_
 #define _NPU_CHIP_INFO_H_
 
+#include <stdbool.h>
 #include "npu_smi.h"
 
 int query_chip_info(struct npu_smi_operate_info *operate_info);
@@ -23,6 +24,8 @@ int show_ascend_chip_memory_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_flash_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_ssh_enable_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_ecc_info(struct npu_smi_operate_info *operate_info);
+bool need_show_err_count_info(void);
+bool need_show_pcie_err_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_err_count_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_pcie_error_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_device_share_info(struct npu_smi_operate_info *operate_info);
@@ -38,11 +41,17 @@ bool check_result_for_npu_get_chip_common_info_for_910(void);
 int show_ascend_chip_health_state(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_p2p_mem_cfg_status(struct npu_smi_operate_info *operate_info);
 int get_ascend_chip_board_info(struct npu_smi_operate_info *operate_info, struct npu_chip_info *chip_info,
-    enum dcmi_unit_type *dev_type);
+                               enum dcmi_unit_type *dev_type);
 int get_pid_name(int pid, char *name, int name_len);
 int get_env_offset_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_mac_addr_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_sensor_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_sys_time_info(struct npu_smi_operate_info *operate_info);
 int show_ascend_chip_phyid_remap_info(struct npu_smi_operate_info *operate_info);
+int show_ascend_npu_device_share(struct npu_smi_operate_info *operate_info);
+int npu_get_saturation_mode(int card_id, int device_id, unsigned int *enable_flag, unsigned int msg_type);
+int get_950_ao_error_codes(int logic_id, int *ao_err_code_count, unsigned int *ao_err_code_list);
+int show_ascend_vnpu_info_for_310P_910(struct npu_smi_operate_info *operate_info);
+int show_ascend_vnpu_info_for_950(struct npu_smi_operate_info *operate_info);
+int show_ascend_vnpu_info_for_910B(struct npu_smi_operate_info *operate_info);
 #endif /* _NPU_CHIP_INFO_H_ */

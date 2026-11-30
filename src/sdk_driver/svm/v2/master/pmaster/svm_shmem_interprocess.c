@@ -348,7 +348,9 @@ int devmm_ioctl_ipc_mem_create(struct devmm_svm_process *svm_proc, struct devmm_
     int ret;
 
     if (karg->name_len < DEVMM_MAX_NAME_SIZE) {
+#ifndef EMU_ST
         devmm_drv_err("Input name len error. (name_len=%u; max_len=%u)\n", karg->name_len, DEVMM_MAX_NAME_SIZE);
+#endif
         return -EINVAL;
     }
 

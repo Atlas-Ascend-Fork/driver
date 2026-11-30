@@ -37,8 +37,8 @@ STATIC ka_list_head_t *get_vdavinci_list(void)
 
 static void hw_vdavinci_reset_debugfs_info(struct hw_vdavinci *vdavinci)
 {
-    int ret = 0;
-    size_t destmax_count = (size_t)vdavinci->msix_nvec * sizeof(unsigned long long);
+    int ret;
+    size_t destmax_count = vdavinci->debugfs.nvec * sizeof(unsigned long long);
 
     if (vdavinci->debugfs.msix_count) {
         ret = memset_s(vdavinci->debugfs.msix_count, destmax_count, 0, destmax_count);

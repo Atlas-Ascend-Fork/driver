@@ -26,6 +26,9 @@
 #include "dcmi_inner_info_get.h"
 #include "npu_card_info.h"
 #include "npu_chip_info.h"
+#include "npu_feature_map.h"
+#include "npu_chip_ops.h"
+#include "npu_chip_attrs.h"
 #include "npu_info_print.h"
 
 #define PERCENTAGE 100
@@ -178,14 +181,14 @@ void print_chip_watch_info(int card_id, int device_id, struct npu_chip_watch_inf
     int type;
     size_t table_size, i;
     enum npu_chip_type chip_type = npu_get_chip_type();
-    bool not_support_chip_type = (chip_type != NPU_CHIP_910B && chip_type != NPU_CHIP_910_93 &&
-                                  chip_type != NPU_CHIP_950);
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
     // 定义函数指针变量，用于动态选择MEMORY_TYPE和MEMORY_BANDWIDTH_TYPE的函数
     void (*memory_func)(struct npu_chip_watch_info *) = print_chip_watch_hbm_info;
     void (*memory_bandwidth_func)(struct npu_chip_watch_info *) = print_chip_watch_hbm_bandwidth_info;
 
-    if (not_support_chip_type) {
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_DDR) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
         memory_func = print_chip_watch_memory_info;
         memory_bandwidth_func = print_chip_watch_memory_bandwidth_info;
         chip_info->usages_info.npu_utilization_usage = NPU_DEFAULT_VALUE;
@@ -416,7 +419,7 @@ void print_card_total_info_with_HBM_first(struct npu_card_total_info *card_info,
                card_info->chip_memory_info[chip_index].hugepages_total);
     } else { // 910_93的die1不显示功耗
 #ifdef NPU_SMI_V2
-        printf("| %-7d| %-17s| %-13s | %-11.1f %-17d %-6lu/ %-13lu |\n", card_info->card_id,
+        printf("| %-7d| %-17s| %-13s | %-21.1f %-24d %-6lu/ %-13lu |\n", card_info->card_id,
                card_info->chip_info[chip_index].chip_name, &health_info[0],
                card_info->chip_common_info[chip_index].power * NPU_DECIMAL_TRANS,
                card_info->chip_common_info[chip_index].temp,
@@ -437,10 +440,11 @@ void print_card_total_info_with_HBM_first(struct npu_card_total_info *card_info,
 
 void print_card_total_info_with_HBM_second(struct npu_card_total_info *card_info, int chip_index, unsigned int phyid)
 {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+
     unsigned long long memory_total = card_info->chip_memory_info[chip_index].memory_size;
     int memory_used = (int)(memory_total - card_info->chip_memory_info[chip_index].memory_available);
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    if (feature_map->support_modify_memory_info) {
         memory_total = 0;
         memory_used = 0;
     }
@@ -454,13 +458,20 @@ void print_card_total_info_with_HBM_second(struct npu_card_total_info *card_info
     print_chip_info(chip_index, phyid);
 
     if (dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
-        printf("%-11s   | %-11u %-5d/ %-10llu %-6d/ %-13llu |\n", "NA",
+        printf("%-11s   | %-21u %-6d/ %-16llu %-6d/ %-13llu |\n", "NA",
                (card_info->chip_common_info[chip_index].npu_usage), memory_used, memory_total, hbm_used, hbm_total);
     } else {
-        printf("%04X:%02X:%02X.%-2X | %-11u %-5d/ %-10llu %-6d/ %-13llu |\n",
+#ifdef NPU_SMI_V2
+        printf("%04X:%02X:%02X.%-2X | %-21u %-6d/ %-16llu %-6d/ %-13llu |\n",
                card_info->device_pcie_info[chip_index].domain, card_info->device_pcie_info[chip_index].bdf_busid,
                card_info->device_pcie_info[chip_index].bdf_deviceid, card_info->device_pcie_info[chip_index].bdf_funcid,
                (card_info->chip_common_info[chip_index].npu_usage), memory_used, memory_total, hbm_used, hbm_total);
+#else
+        printf("%04X:%02X:%02X.%-2X | %-11u %-6d/ %-9llu %-6d/ %-13llu |\n",
+               card_info->device_pcie_info[chip_index].domain, card_info->device_pcie_info[chip_index].bdf_busid,
+               card_info->device_pcie_info[chip_index].bdf_deviceid, card_info->device_pcie_info[chip_index].bdf_funcid,
+               (card_info->chip_common_info[chip_index].npu_usage), memory_used, memory_total, hbm_used, hbm_total);
+#endif
     }
 }
 
@@ -483,15 +494,20 @@ void print_card_total_info_with_HBM(struct npu_card_total_info *card_info)
         print_card_total_info_with_HBM_first(card_info, chip_index);
         print_card_total_info_with_HBM_second(card_info, chip_index, phyid);
         if (chip_index != card_info->chip_count - 1) {
+#ifdef NPU_SMI_V2
+            printf("+------------------------------------------------------"
+                   "------------------------------------------------------------+\n");
+#else
             printf("+------------------------------------------------------"
                    "-------------------------------------------+\n");
+#endif
         }
     }
 
     if (card_info->chip_count > 0) {
 #ifdef NPU_SMI_V2
-        printf("+========+==================+===============+=========================="
-               "===========================+\n");
+        printf("+===========================+===============+===================================================="
+               "==================+\n");
 #else
         printf("+===========================+===============+=========================="
                "===========================+\n");
@@ -501,10 +517,70 @@ void print_card_total_info_with_HBM(struct npu_card_total_info *card_info)
     return;
 }
 
+void get_proc_names_batch(struct npu_card_total_info *card_info, int chip_index,
+                          char proc_names[][NPU_PROCESS_NAME_MAX])
+{
+    int err;
+    char names[MAX_PROC_NUM_IN_DEVICE][16] = {{0}};
+    int proc_num = card_info->proc_nums[chip_index];
+
+    err = dcmi_fill_npu_proc_names(card_info->chip_proc_info[chip_index], proc_num, names);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_fill_npu_proc_names failed. err is %d.", err);
+        return;
+    }
+
+    for (int i = 0; i < proc_num; i++) {
+        (void)memcpy_s(proc_names[i], NPU_PROCESS_NAME_MAX, names[i], NPU_PROCESS_NAME_MAX);
+    }
+}
+
+static void print_proc_table_footer(int card_id, int process_num)
+{
+#ifdef NPU_SMI_V2
+    if (!process_num) {
+        printf("| No running processes found in NPU %-7d                      "
+               "                                                  |\n",
+               card_id);
+    }
+    printf("+===========================+===============+======================="
+           "===============================================+\n");
+#else
+    if (!process_num) {
+        printf("| No running processes found in NPU %-7d                      "
+               "                                 |\n",
+               card_id);
+    }
+    printf("+===========================+===============+=====================================================+\n");
+#endif
+}
+
+void print_single_proc_info(struct npu_card_total_info *card_info, int chip_index, int proc_index, int container_pid,
+                            const char *proc_name)
+{
+    if (dcmi_check_run_in_privileged_docker()) {
+        // 特权容器环境:打印容器内的进程ID
+        printf("| %-25d | %-13d | %-18s | %-21lu | %-23d |\n", card_info->card_id,
+               card_info->chip_proc_info[chip_index][proc_index].proc_id, proc_name,
+               (unsigned long)(card_info->chip_proc_info[chip_index][proc_index].proc_mem_usage /
+                               BYTE_TO_KB_TRANS_VALUE / KB_TO_MB_TRANS_VALUE),
+               container_pid);
+    } else {
+        printf("| %-25d | %-13d | %-18s | %-21lu | NA                      |\n", card_info->card_id,
+               card_info->chip_proc_info[chip_index][proc_index].proc_id,
+               card_info->chip_proc_name[chip_index][proc_index],
+               (unsigned long)(card_info->chip_proc_info[chip_index][proc_index].proc_mem_usage /
+                               BYTE_TO_KB_TRANS_VALUE / KB_TO_MB_TRANS_VALUE));
+    }
+}
+
 void print_proc_total_info_with_HBM(struct npu_card_total_info *card_info)
 {
     int proc_index, chip_index;
     int process_num = 0;
+    int container_pids[MAX_PROC_NUM_IN_DEVICE] = {0};
+    int err;
+    char proc_names[MAX_PROC_NUM_IN_DEVICE][NPU_PROCESS_NAME_MAX] = {{0}};
 
     if (card_info->card_id < 0) {
         gplog(LOG_ERR, "get card_id failed, card_id = %d", card_info->card_id);
@@ -512,14 +588,21 @@ void print_proc_total_info_with_HBM(struct npu_card_total_info *card_info)
     }
 
     for (chip_index = 0; chip_index < card_info->chip_count; chip_index++) {
+        err = dcmiv2_get_npu_container_pids(card_info->card_id, container_pids, MAX_PROC_NUM_IN_DEVICE);
+        if (err != DCMI_OK) {
+            gplog(LOG_ERR, "Failed to get container pids (err=%d)", err);
+            return;
+        }
+
+        if (dcmi_check_run_in_privileged_docker() && card_info->proc_nums[chip_index] > 0) {
+            get_proc_names_batch(card_info, chip_index, proc_names);
+        }
+
         for (proc_index = 0; proc_index < card_info->proc_nums[chip_index]; proc_index++) {
             process_num++;
 #ifdef NPU_SMI_V2
-            printf("| %-26d | %-13d | %-24s | %-23lu |\n", card_info->card_id,
-                   card_info->chip_proc_info[chip_index][proc_index].proc_id,
-                   card_info->chip_proc_name[chip_index][proc_index],
-                   (unsigned long)(card_info->chip_proc_info[chip_index][proc_index].proc_mem_usage /
-                                   BYTE_TO_KB_TRANS_VALUE / KB_TO_MB_TRANS_VALUE));
+            print_single_proc_info(card_info, chip_index, proc_index, container_pids[proc_index],
+                                   proc_names[proc_index]);
 #else
             printf("| %-7d %-18d| %-13d | %-24s | %-24lu |\n", card_info->card_id, chip_index,
                    card_info->chip_proc_info[chip_index][proc_index].proc_id,
@@ -532,15 +615,7 @@ void print_proc_total_info_with_HBM(struct npu_card_total_info *card_info)
             }
         }
     }
-
-    if (!process_num) {
-        printf("| No running processes found in NPU %-7d                      "
-               "                                 |\n",
-               card_info->card_id);
-    }
-
-    printf("+===========================+======="
-           "========+=====================================================+\n");
+    print_proc_table_footer(card_info->card_id, process_num);
     return;
 }
 
@@ -567,14 +642,18 @@ bool check_file(const char *filename, const char *str)
 
 void print_total_info_header_950(struct npu_total_info *npu_total_info)
 {
-    printf("+-------------------------------------------------------------------------------------------------+\n");
-    printf("| %s %-40s Version: %-37s |\n", TOOL_NAME, TOOL_VERSION, npu_total_info->software_version);
-    printf("+--------+------------------+---------------+-----------------------------------------------------+\n");
-    printf("| NPU ID | Name             | Health        | Power(W)    Temp(C)           Hugepages-Usage(page) |\n");
-    printf("|        |                  | Bus-Id        | NPU Util(%%) Memory-Usage(MB)  HBM-Usage(MB)         |\n");
-    printf("+========+==================+===============+=====================================================+\n");
+    printf("+-----------------------------------------------------------------------------"
+           "-------------------------------------+\n");
+    printf("| %s %-40s Version: %-54s |\n", TOOL_NAME, TOOL_VERSION, npu_total_info->software_version);
+    printf("+--------+------------------+---------------+---------------------------------"
+           "-------------------------------------+\n");
+    printf("| NPU ID | Name             | Health        | Power(W)              "
+           "Temp(C)                  Hugepages-Usage(page) |\n");
+    printf("|        |                  | Bus-Id        | NPU Util(%%)           "
+           "Memory-Usage(MB)         HBM-Usage(MB)         |\n");
+    printf("+========+==================+===============+================================="
+           "=====================================+\n");
 }
-
 void print_total_info_header_v1(struct npu_total_info *npu_total_info)
 {
     enum npu_chip_type chip_type = npu_get_chip_type();
@@ -594,10 +673,10 @@ void print_total_info_header_v1(struct npu_total_info *npu_total_info)
 
 void print_total_info_with_HBM(struct npu_total_info *npu_total_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
     int card_index;
 
-    if (chip_type == NPU_CHIP_950) {
+    if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version == NPU_SMI_VERSION_2)) {
         print_total_info_header_950(npu_total_info);
     } else {
         print_total_info_header_v1(npu_total_info);
@@ -608,9 +687,12 @@ void print_total_info_with_HBM(struct npu_total_info *npu_total_info)
         print_card_total_info_with_HBM(card_info);
     }
 #ifdef NPU_SMI_V2
-    printf("+---------------------------+---------------+-----------------------------------------------------+\n");
-    printf("| NPU ID                    | Process id    | Process name             | Process memory(MB)       |\n");
-    printf("+===========================+===============+=====================================================+\n");
+    printf("+---------------------------+---------------+----------------------------------------------"
+           "------------------------+\n");
+    printf("| NPU ID                    | Process id    | Process name       "
+           "| Process memory(MB)    | Process id in container |\n");
+    printf("+===========================+===============+=============================================="
+           "========================+\n");
 #else
     printf("+---------------------------+---------------+-----------------------------------------------------+\n");
     printf("| NPU     Chip              | Process id    | Process name             | Process memory(MB)       |\n");
@@ -641,14 +723,21 @@ void print_mapping_info_910_93(struct npu_mapping_info *npu_mapping_info)
     printf("\t%-30s %-30s %-30s %-30s %-30s\n", "NPU ID", "Chip ID", "Chip Logic ID", "Chip Phy-ID", "Chip Name");
     for (card_index = 0; card_index < npu_mapping_info->card_count; card_index++) {
         for (chip_index = 0; chip_index < npu_mapping_info->card_info[card_index].chip_count; chip_index++) {
-            printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id, chip_index,
-                   npu_mapping_info->card_info[card_index].chip_logic_id[chip_index],
-                   npu_mapping_info->card_info[card_index].chip_phy_id[chip_index],
-                   npu_mapping_info->card_info[card_index].chip_info[chip_index].chip_name);
+            if (dcmi_get_maindboard_id_inner() == DCMI_950_EQUIP_POD_PCIE_MAIN_BOARD_ID) {
+                printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id, chip_index,
+                       npu_mapping_info->card_info[card_index].chip_logic_id[chip_index],
+                       g_board_details.card_info[card_index].slot_id,
+                       npu_mapping_info->card_info[card_index].chip_info[chip_index].chip_name);
+            } else {
+                printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id, chip_index,
+                       npu_mapping_info->card_info[card_index].chip_logic_id[chip_index],
+                       npu_mapping_info->card_info[card_index].chip_phy_id[chip_index],
+                       npu_mapping_info->card_info[card_index].chip_info[chip_index].chip_name);
+            }
         }
         if (npu_mapping_info->card_info[card_index].mcu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
-                   npu_mapping_info->card_info[card_index].mcu_id, "-", "-", "MCU");
+                   npu_mapping_info->card_info[card_index].mcu_id, "-", "-", "Mcu");
         }
         if (npu_mapping_info->card_info[card_index].cpu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
@@ -662,30 +751,28 @@ void print_mapping_info_910_93(struct npu_mapping_info *npu_mapping_info)
 void print_mapping_info_950(struct npu_mapping_info *npu_mapping_info)
 {
     int card_index, chip_index = 0;
-    int start = 0;
+    int slot_id = -1;
+    unsigned int npu_slot_id = 0;
+    unsigned int tmp_chip_id = 0;
 
     if (npu_mapping_info->card_count < 1) {
         printf("There is no NPU card on this server.\n");
         return;
     }
 
-    for (start = 0; start < npu_mapping_info->card_count; start++) {
-        if (g_board_details.card_info[start].slot_id != -1) {
-            break;
-        }
-    }
-
-    if (start >= MAX_CARD_NUM_IN_BROAD) {
-        start = 0;
-    }
-
     printf("\t%-30s %-30s %-30s %-30s %-30s\n", "NPU ID", "Slot ID", "Chip ID", "Chip Phy-ID", "Chip Name");
     for (card_index = 0; card_index < npu_mapping_info->card_count; card_index++) {
-        printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id,
-               g_board_details.card_info[start].slot_id, chip_index,
+        if (dcmiv2_get_slot_id_and_chip_id_by_dev_id(npu_mapping_info->card_info[card_index].card_id, &npu_slot_id,
+                                                     &tmp_chip_id) == DCMI_OK) {
+            slot_id = (int)npu_slot_id;
+        } else {
+            slot_id = -1;
+            gplog(LOG_ERR, "Call dcmiv2_get_slot_id_and_chip_id_by_dev_id from dev%d convert slotid failed.",
+                  npu_mapping_info->card_info[card_index].card_id);
+        }
+        printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id, slot_id, chip_index,
                npu_mapping_info->card_info[card_index].chip_phy_id[chip_index],
                npu_mapping_info->card_info[card_index].chip_info[chip_index].chip_name);
-        start++;
     }
     return;
 }
@@ -695,9 +782,8 @@ void print_all_info(struct npu_all_info *npu_all_info)
     int i;
     enum npu_chip_type chip_type = npu_get_chip_type();
 
-    bool check_result = ((chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 ||
-                          chip_type == NPU_CHIP_950) &&
-                         (npu_board_type_is_server()));
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    bool check_result = ((feature_map != NULL && feature_map->need_print_sn) && (npu_board_type_is_server()));
 
     if (npu_all_info->card_count < 1) {
         if (npu_board_type_is_station() || npu_board_type_is_hilens()) {
@@ -758,7 +844,7 @@ void print_mapping_info(struct npu_mapping_info *npu_mapping_info)
         }
         if (npu_mapping_info->card_info[card_index].mcu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
-                   npu_mapping_info->card_info[card_index].mcu_id, "-", "MCU");
+                   npu_mapping_info->card_info[card_index].mcu_id, "-", "Mcu");
         }
         if (npu_mapping_info->card_info[card_index].cpu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
@@ -801,42 +887,13 @@ void print_chip_usages_dvpp_info(struct npu_chip_usages_info *usages_info)
 
 void print_chip_memory_usages_info(struct npu_chip_usages_info *usages_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if ((chip_type == NPU_CHIP_310) || (chip_type == NPU_CHIP_310B)) {
-        printf("\t%-30s : %llu\n", "Memory Capacity(MB)", usages_info->memory_size_info_M.memory_size);
-        printf("\t%-30s : %u\n", "Memory Usage Rate(%)", usages_info->memory_size_info_M.utiliza);
-        printf("\t%-30s : %lu\n", "Hugepages Total(page)", usages_info->memory_size_info_M.hugepages_total);
-        if (usages_info->memory_size_info_M.hugepages_total == 0) {
-            printf("\t%-30s : %d\n", "Hugepages Usage Rate(%)", 0);
-        } else {
-            printf("\t%-30s : %d\n", "Hugepages Usage Rate(%)",
-                   (int)((usages_info->memory_size_info_M.hugepages_total -
-                          usages_info->memory_size_info_M.hugepages_free) *
-                         DIGITAL_NUM_TO_PER / usages_info->memory_size_info_M.hugepages_total));
-        }
-    } else if (chip_type == NPU_CHIP_910B || (chip_type == NPU_CHIP_910_93) ||
-               (chip_type == NPU_CHIP_950)) { // 1980B、1980C、1980D无DDR
-        printf("\t%-30s : %u\n", "DDR Capacity(MB)", 0);
-        if (usages_info->memory_size_info_M.utiliza != NPU_DEFAULT_VALUE) {
-            printf("\t%-30s : %u\n", "DDR Usage Rate(%)", 0);
-        }
-        printf("\t%-30s : %u\n", "DDR Hugepages Total(page)", 0);
-        printf("\t%-30s : %d\n", "DDR Hugepages Usage Rate(%)", 0);
-    } else {
-        printf("\t%-30s : %llu\n", "DDR Capacity(MB)", usages_info->memory_size_info_M.memory_size);
-        if (usages_info->memory_size_info_M.utiliza != NPU_DEFAULT_VALUE) {
-            printf("\t%-30s : %u\n", "DDR Usage Rate(%)", usages_info->memory_size_info_M.utiliza);
-        }
-        printf("\t%-30s : %lu\n", "DDR Hugepages Total(page)", usages_info->memory_size_info_M.hugepages_total);
-        if (usages_info->memory_size_info_M.hugepages_total == 0) {
-            printf("\t%-30s : %d\n", "DDR Hugepages Usage Rate(%)", 0);
-        } else {
-            printf("\t%-30s : %d\n", "DDR Hugepages Usage Rate(%)",
-                   (int)((usages_info->memory_size_info_M.hugepages_total -
-                          usages_info->memory_size_info_M.hugepages_free) *
-                         DIGITAL_NUM_TO_PER / usages_info->memory_size_info_M.hugepages_total));
-        }
+    const npu_chip_ops *chip_ops = npu_get_chip_ops();
+
+    if (chip_ops != NULL && chip_ops->print_memory_usages != NULL) {
+        return chip_ops->print_memory_usages(usages_info);
     }
+
+    return;
 }
 
 #ifdef _WIN32
@@ -874,9 +931,9 @@ void get_hbm_usage_rate_910b(struct npu_chip_usages_info *usages_info)
 
 STATIC void print_aicube_usages_rate_info(struct npu_chip_usages_info *usages_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
     if (((usages_info->aicube_usage & (0x1 << DCMI_VF_FLAG_BIT)) == 0) &&
-        (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950)) {
+        (feature_map != NULL && feature_map->support_chip_usages)) {
         printf("\t%-30s : %u\n", "Aicube Usage Rate(%)", usages_info->aicube_usage);
     }
     return;
@@ -884,14 +941,14 @@ STATIC void print_aicube_usages_rate_info(struct npu_chip_usages_info *usages_in
 
 STATIC void print_aicore_usages_rate_info(struct npu_chip_usages_info *usages_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
     /* 除910B产品，aicore的利用率底层返回为两个之和 */
     if ((usages_info->aicore_usage & (0x1 << DCMI_VF_FLAG_BIT)) == 0) {
         printf("\t%-30s : %u\n", "Aicore Usage Rate(%)", usages_info->aicore_usage);
     }
 
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
     if (((usages_info->aivector_usage & (0x1 << DCMI_VF_FLAG_BIT)) == 0) &&
-        (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950)) {
+        (feature_map != NULL && feature_map->support_chip_usages)) {
         printf("\t%-30s : %u\n", "Aivector Usage Rate(%)", usages_info->aivector_usage);
     }
     return;
@@ -899,8 +956,8 @@ STATIC void print_aicore_usages_rate_info(struct npu_chip_usages_info *usages_in
 
 void print_chip_usages_npu_utilization(struct npu_chip_usages_info *usages_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && feature_map->support_chip_usages) {
         printf("\t%-30s : %u\n", "NPU Utilization(%)", usages_info->npu_utilization_usage);
     }
 }
@@ -908,11 +965,12 @@ void print_chip_usages_npu_utilization(struct npu_chip_usages_info *usages_info)
 void print_chip_usages_info(struct npu_chip_usages_info *usages_info)
 {
     enum npu_chip_type chip_type = npu_get_chip_type();
-    bool support_chip_type = (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 ||
-                              chip_type == NPU_CHIP_950);
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
+
     print_chip_memory_usages_info(usages_info);
 
-    if (support_chip_type) {
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
         printf("\t%-30s : %llu\n", "HBM Capacity(MB)", usages_info->hbm_size_info_M.memory_size);
         get_hbm_usage_rate_910b(usages_info);
         if ((usages_info->hbm_usage & (0x1 << DCMI_VF_FLAG_BIT)) == 0) {
@@ -943,7 +1001,8 @@ void print_chip_usages_info(struct npu_chip_usages_info *usages_info)
         }
     }
 
-    if (support_chip_type) {
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
         printf("\t%-30s : %u\n", "HBM Bandwidth Usage Rate(%)", usages_info->hbm_size_info_M.bandwith_util_rate);
     }
 
@@ -976,41 +1035,13 @@ static void print_ascend_910_93_npu_name(struct npu_chip_info *chip_info)
 
 static void print_die_id_info(struct npu_chip_info *chip_info)
 {
-    size_t i, count;
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    bool support_chip_type = (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93);
+    const npu_chip_ops *chip_ops = npu_get_chip_ops();
 
-    if (chip_type == NPU_CHIP_950) {
-        count = sizeof(chip_info->ddie_id.soc_die) / sizeof(chip_info->ddie_id.soc_die[0]);
-        printf("\t%-30s : %d\n", "DDie Count", 1);
-        printf("\t%-30s :", "DDie ID");
-        for (i = 0; i < count; i++) {
-            printf(" %08X", chip_info->ddie_id.soc_die[i]);
-        }
-        printf("\n");
-        return;
-    }
-    if (support_chip_type) {
-        printf("\t%-30s :", "VDie ID");
-    } else if ((chip_type == NPU_CHIP_310) || (chip_type == NPU_CHIP_310B)) {
-        printf("\t%-30s : %s,", "Die ID", chip_info->chip_info.chip_ver);
-    } else {
-        printf("\t%-30s :", "Die ID");
+    if (chip_ops != NULL && chip_ops->print_die != NULL) {
+        return chip_ops->print_die(chip_info);
     }
 
-    count = sizeof(chip_info->vdie_id.soc_die) / sizeof(chip_info->vdie_id.soc_die[0]);
-    for (i = 0; i < count; i++) {
-        printf(" %08X", chip_info->vdie_id.soc_die[i]);
-    }
-    printf("\n");
-    if (support_chip_type) {
-        printf("\t%-30s :", "NDie ID");
-        count = sizeof(chip_info->ndie_id.soc_die) / sizeof(chip_info->ndie_id.soc_die[0]);
-        for (i = 0; i < count; i++) {
-            printf(" %08X", chip_info->ndie_id.soc_die[i]);
-        }
-        printf("\n");
-    }
+    return;
 }
 
 static void print_ascend_chip_info(struct npu_chip_info *chip_info, unsigned int module_id)
@@ -1137,35 +1168,25 @@ void print_chip_info_by_type(enum dcmi_unit_type device_type, struct npu_chip_in
 
 void print_ddr_info(unsigned int ddr_info, struct npu_memory_info *memory_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type == NPU_CHIP_310 || chip_type == NPU_CHIP_310B) {
-        if (chip_type == NPU_CHIP_310B) {
-            printf("\t%-30s : %u\n", "Total Capacity(MB)", ddr_info);
-        }
-        printf("\t%-30s : %llu\n", "Capacity(MB)", memory_info->memory_size_info_M.memory_size);
-        printf("\t%-30s : %u\n", "Clock Speed(MHz)", memory_info->memory_frequency_mhz);
-    } else if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
-        printf("\t%-30s : %u\n", "DDR Capacity(MB)", 0);
-        printf("\t%-30s : %u\n", "DDR Clock Speed(MHz)", 0);
-    } else {
-        if (chip_type == NPU_CHIP_310P) {
-            printf("\t%-30s : %u\n", "Total DDR Capacity(MB)", ddr_info);
-        }
-        printf("\t%-30s : %llu\n", "DDR Capacity(MB)", memory_info->memory_size_info_M.memory_size);
-        printf("\t%-30s : %u\n", "DDR Clock Speed(MHz)", memory_info->memory_frequency_mhz);
+    const npu_chip_ops *chip_ops = npu_get_chip_ops();
+
+    if (chip_ops != NULL && chip_ops->print_ddr != NULL) {
+        return chip_ops->print_ddr(ddr_info, memory_info);
     }
+
     return;
 }
 
 void print_hbm_info(struct npu_memory_info *memory_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 ||
-        chip_type == NPU_CHIP_950) {
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
+
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
         printf("\t%-30s : %llu\n", "HBM Capacity(MB)", memory_info->hbm_size_info_M.memory_size);
         printf("\t%-30s : %u\n", "HBM Clock Speed(MHz)", memory_info->hbm_frequency_mhz);
         printf("\t%-30s : %d\n", "HBM Temperature(C)", memory_info->hbm_size_info_M.temp);
-        if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+        if (chip_attrs->memory_type == NPU_MEMORY_HBM) {
             printf("\t%-30s : 0x%X\n", "HBM Manufacturer ID", memory_info->hbm_product_info.manufacturer_id);
         }
     }
@@ -1178,9 +1199,9 @@ void print_memory_info(int card_id, int device_id, struct npu_memory_info *memor
     int device_logic_id = 0;
     unsigned int ddr_info = 0;
     unsigned int ddr_size = sizeof(ddr_info);
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version != NPU_SMI_VERSION_2)) {
         ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     } else {
         device_logic_id = card_id;
@@ -1191,8 +1212,7 @@ void print_memory_info(int card_id, int device_id, struct npu_memory_info *memor
         return;
     }
 
-    if (!((chip_type == NPU_CHIP_910) || (chip_type == NPU_CHIP_910B) || (chip_type == NPU_CHIP_910_93) ||
-          (chip_type == NPU_CHIP_950))) {
+    if ((chip_attrs != NULL) && (chip_attrs->memory_type == NPU_MEMORY_DDR)) {
         ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_MEMORY, DSMI_SUB_CMD_MEMORY_CAPACITY,
                                    (void *)&ddr_info, &ddr_size);
         if (ret != DCMI_OK) {
@@ -1231,6 +1251,20 @@ STATIC void print_chip_compatibility_info(struct npu_device_info *device_info)
     }
 }
 
+STATIC void print_main_board_id(unsigned int mainboard_id, bool print_board)
+{
+    enum npu_chip_type chip_type = npu_get_chip_type();
+    if (chip_type != NPU_CHIP_950) {
+        return;
+    }
+
+    if (card_950_type_judge(mainboard_id)) {
+        printf("\t%-30s : 0x%02x(%dP)\n", "Main Board ID", mainboard_id, card_950_type_judge(mainboard_id));
+    } else if (print_board == TRUE) {
+        printf("\t%-30s : 0x%02x\n", "Main Board ID", mainboard_id);
+    }
+}
+
 STATIC void print_card_board_info(struct npu_device_info *device_info)
 {
     enum npu_chip_type chip_type = npu_get_chip_type();
@@ -1240,10 +1274,9 @@ STATIC void print_card_board_info(struct npu_device_info *device_info)
         printf("\t%-30s : 0x%02x\n", "Board ID", device_info->board_info.board_id);
     }
 
-    if (chip_type == NPU_CHIP_950 && card_950_type_judge(device_info->main_board_id)) {
-        printf("\t%-30s : 0x%02x(%dP)\n", "Main Board ID", device_info->main_board_id,
-               card_950_type_judge(device_info->main_board_id));
-    } else if (chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    print_main_board_id(device_info->main_board_id, TRUE);
+
+    if (chip_type == NPU_CHIP_910_93) {
         printf("\t%-30s : 0x%02x\n", "Main Board ID", device_info->main_board_id);
     }
 
@@ -1263,6 +1296,7 @@ STATIC void print_card_ub_info(struct npu_device_info *device_info)
 {
     printf("\t%-30s : %s\n", "PCIe Bus Info", "NA");
     printf("\t%-30s : %d\n", "Slot ID", device_info->slot_id);
+    printf("\t%-30s : %s\n", "Part Number", device_info->board_info_ext.part_number);
     printf("\t%-30s : %s\n", "Class ID", "NA");
     printf("\t%-30s : 0x%04X\n", "Vendor ID", device_info->device_ub_id_info.vendor_id);
     printf("\t%-30s : 0x%04X\n", "Device ID", device_info->device_ub_id_info.device_id);
@@ -1276,6 +1310,7 @@ STATIC void print_card_pcie_info(struct npu_device_info *device_info)
            device_info->device_pcie_info.bdf_busid, device_info->device_pcie_info.bdf_deviceid,
            device_info->device_pcie_info.bdf_funcid);
     printf("\t%-30s : %d\n", "Slot ID", device_info->slot_id);
+    printf("\t%-30s : %s\n", "Part Number", device_info->board_info_ext.part_number);
     printf("\t%-30s : %s\n", "Class ID", "NA");
     printf("\t%-30s : 0x%04X\n", "PCI Vendor ID", device_info->device_pcie_info.venderid);
     printf("\t%-30s : 0x%04X\n", "PCI Device ID", device_info->device_pcie_info.deviceid);
@@ -1285,10 +1320,9 @@ STATIC void print_card_pcie_info(struct npu_device_info *device_info)
 
 void print_ascend_board_info(struct npu_device_info *device_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-
     printf("\t%-30s : %d\n", "NPU ID", device_info->npu_id);
-    if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && feature_map->has_extend_board_info) {
         printf("\t%-30s : %s\n", "Product Name", device_info->product_name);
         printf("\t%-30s : %s\n", "Model", device_info->model);
         printf("\t%-30s : %s\n", "Manufacturer", device_info->manufacturer);
@@ -1312,10 +1346,8 @@ void print_ascend_board_info(struct npu_device_info *device_info)
 
 void printf_npu_card_pcie_info(struct npu_device_info *device_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    bool support_chip_type = (chip_type == NPU_CHIP_310P || chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B ||
-                              chip_type == NPU_CHIP_950);
-    if (support_chip_type) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && feature_map->support_pcie_dot_format) {
         printf("\t%-30s : %04X:%02X:%02X.%X\n", "PCIe Bus Info", device_info->device_pcie_info.domain,
                device_info->device_pcie_info.bdf_busid, device_info->device_pcie_info.bdf_deviceid,
                device_info->device_pcie_info.bdf_funcid);
@@ -1359,10 +1391,7 @@ void print_npu_card_info(struct npu_device_info *device_info)
         printf("\t%-30s : 0x%02x\n", "Board ID", device_info->board_info.board_id);
     }
 
-    if (npu_get_chip_type() == NPU_CHIP_950 && card_950_type_judge(device_info->main_board_id)) {
-        printf("\t%-30s : 0x%02x(%dP)\n", "Main Board ID", device_info->main_board_id,
-               card_950_type_judge(device_info->main_board_id));
-    }
+    print_main_board_id(device_info->main_board_id, FALSE);
 
     if (npu_board_type_is_model()) {
         printf("\t%-30s : %s\n", "PCB ID", "NA");
@@ -1406,7 +1435,7 @@ STATIC void print_version_info(struct npu_device_info *device_info)
 
 void print_npu_info(struct npu_device_info *device_info, struct npu_chip_info *chip_info)
 {
-    int i, count, p_val;
+    int i, count;
     printf("\t%-30s : %d\n", "NPU ID", device_info->npu_id);
 
     printf("\t%-30s : %s\n", "Product Name", device_info->product_name);
@@ -1427,14 +1456,7 @@ void print_npu_info(struct npu_device_info *device_info, struct npu_chip_info *c
         printf("\t%-30s : 0x%02x\n", "Board ID", device_info->board_info.board_id);
     }
 
-    if (npu_get_chip_type() == NPU_CHIP_950) {
-        p_val = card_950_type_judge(device_info->main_board_id);
-        if (p_val) {
-            printf("\t%-30s : 0x%02x(%dP)\n", "Main Board ID", device_info->main_board_id, p_val);
-        } else {
-            printf("\t%-30s : 0x%02x\n", "Main Board ID", device_info->main_board_id);
-        }
-    }
+    print_main_board_id(device_info->main_board_id, TRUE);
 
     if (device_info->board_info.pcb_id == 0) {
         printf("\t%-30s : %s\n", "PCB ID", "NA");
@@ -1522,9 +1544,7 @@ void print_memory_usage_rate_info(struct npu_card_common_info *card_common_info,
 void print_npu_common_info(struct npu_card_common_info *card_common_info)
 {
     int i;
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    bool support_chip_type = (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 ||
-                              chip_type == NPU_CHIP_950);
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
     for (i = 0; i < card_common_info->chip_count; i++) {
         if (npu_check_is_has_d_chip() == FALSE) {
@@ -1537,7 +1557,8 @@ void print_npu_common_info(struct npu_card_common_info *card_common_info)
         if (card_common_info->chip_common_info[i].memory_usage != NPU_DEFAULT_VALUE) {
             print_memory_usage_rate_info(card_common_info, i);
         }
-        if (support_chip_type) {
+        if ((chip_attrs != NULL) &&
+            ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
             if ((card_common_info->chip_common_info[i].hbm_usage & (0x1 << DCMI_VF_FLAG_BIT)) == 0) {
                 printf("\t%-30s : %u\n", "HBM Usage Rate(%)", card_common_info->chip_common_info[i].hbm_usage);
             }
@@ -1546,12 +1567,13 @@ void print_npu_common_info(struct npu_card_common_info *card_common_info)
             printf("\t%-30s : %u\n", "Aicore Usage Rate(%)", (card_common_info->chip_common_info[i].npu_usage));
         }
         if (get_aicore_freq_support_type()) {
-            printf("\t%-30s : %u\n", "Aicore Freq(MHz)", (card_common_info->chip_common_info[i].aicore_info.freq));
-            printf("\t%-30s : %u\n", "Aicore curFreq(MHz)",
+            printf("\t%-30s : %u\n", "Aicore Freq(MHZ)", (card_common_info->chip_common_info[i].aicore_info.freq));
+            printf("\t%-30s : %u\n", "Aicore curFreq(MHZ)",
                    (card_common_info->chip_common_info[i].aicore_info.cur_freq));
         }
 
-        if (support_chip_type) {
+        if ((chip_attrs != NULL) &&
+            ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
             printf("\t%-30s : %u\n", "Aicore Count", (card_common_info->chip_common_info[i].aicore_count));
         }
 
@@ -1559,7 +1581,8 @@ void print_npu_common_info(struct npu_card_common_info *card_common_info)
         if (get_rated_power_dissipation_supppry_type()) {
             printf("\t%-30s : %.1f\n", "Rated Power Dissipation(W)",
                    card_common_info->chip_common_info[i].power * NPU_DECIMAL_TRANS);
-        } else if (support_chip_type) {
+        } else if ((chip_attrs != NULL) &&
+                   ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
             printf("\t%-30s : %.1f\n", "NPU Real-time Power(W)",
                    card_common_info->chip_common_info[i].power * NPU_DECIMAL_TRANS);
         }
@@ -1670,13 +1693,18 @@ static int dcmi_get_single_error_info(struct npu_smi_operate_info *operate_info,
     if (ret != 0) {
         gplog(LOG_ERR, "call memset_s failed.%d.\n", ret);
     }
-#ifndef NPU_SMI_V2
-    ret = dcmi_get_device_errorcode_string(operate_info->id, operate_info->chip_id, error_code,
-                                           (unsigned char *)error_info, NPU_ERROR_STRING_MAX_LENGTH);
+    if (!dcmi_board_chip_type_is_ascend_950()) {
+        ret = dcmi_get_device_errorcode_string(operate_info->id, operate_info->chip_id, error_code,
+                                               (unsigned char *)error_info, NPU_ERROR_STRING_MAX_LENGTH);
+    } else {
+#ifndef ENABLE_EQUIPMENT
+        ret = dcmiv2_get_device_error_info(operate_info->id, error_code, (unsigned char *)error_info,
+                                           NPU_ERROR_STRING_MAX_LENGTH);
 #else
-    ret = dcmiv2_get_device_error_info(operate_info->id, error_code, (unsigned char *)error_info,
-                                       NPU_ERROR_STRING_MAX_LENGTH);
+        ret = dcmi_get_device_errorcode_string(operate_info->id, operate_info->chip_id, error_code,
+                                               (unsigned char *)error_info, NPU_ERROR_STRING_MAX_LENGTH);
 #endif
+    }
     return ret;
 }
 
@@ -1685,13 +1713,9 @@ static bool print_health_status(struct npu_smi_operate_info *operate_info, struc
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
 
-#ifndef NPU_SMI_V2
-    ret = dcmi_get_device_type(operate_info->id, operate_info->chip_id, &device_type);
-#else
-    ret = dcmiv2_get_device_type(operate_info->id, &device_type);
-#endif
+    ret = npu_get_device_type(operate_info->id, operate_info->chip_id, &device_type);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmiv2_get_device_type failed. err is %d", ret);
+        gplog(LOG_ERR, "npu_get_device_type failed. err is %d", ret);
         return false;
     }
 
@@ -1806,5 +1830,130 @@ void print_npu_work_mode_info(const int card_id, const unsigned char work_mode)
 {
     printf("\t%-30s : %d\n", "NPU ID", card_id);
     printf("\t%-30s : %s\n", "work-mode", (work_mode == 0 ? "AMP" : "SMP"));
+}
+
+void print_memory_usages_info_for_310_310b(struct npu_chip_usages_info *usages_info)
+{
+    printf("\t%-30s : %llu\n", "Memory Capacity(MB)", usages_info->memory_size_info_M.memory_size);
+    printf("\t%-30s : %u\n", "Memory Usage Rate(%)", usages_info->memory_size_info_M.utiliza);
+    printf("\t%-30s : %lu\n", "Hugepages Total(page)", usages_info->memory_size_info_M.hugepages_total);
+    if (usages_info->memory_size_info_M.hugepages_total == 0) {
+        printf("\t%-30s : %d\n", "Hugepages Usage Rate(%)", 0);
+    } else {
+        printf(
+            "\t%-30s : %d\n", "Hugepages Usage Rate(%)",
+            (int)((usages_info->memory_size_info_M.hugepages_total - usages_info->memory_size_info_M.hugepages_free) *
+                  DIGITAL_NUM_TO_PER / usages_info->memory_size_info_M.hugepages_total));
+    }
+}
+
+void print_memory_usages_info_for_310p_910(struct npu_chip_usages_info *usages_info)
+{
+    printf("\t%-30s : %llu\n", "DDR Capacity(MB)", usages_info->memory_size_info_M.memory_size);
+    if (usages_info->memory_size_info_M.utiliza != NPU_DEFAULT_VALUE) {
+        printf("\t%-30s : %u\n", "DDR Usage Rate(%)", usages_info->memory_size_info_M.utiliza);
+    }
+    printf("\t%-30s : %lu\n", "DDR Hugepages Total(page)", usages_info->memory_size_info_M.hugepages_total);
+    if (usages_info->memory_size_info_M.hugepages_total == 0) {
+        printf("\t%-30s : %d\n", "DDR Hugepages Usage Rate(%)", 0);
+    } else {
+        printf(
+            "\t%-30s : %d\n", "DDR Hugepages Usage Rate(%)",
+            (int)((usages_info->memory_size_info_M.hugepages_total - usages_info->memory_size_info_M.hugepages_free) *
+                  DIGITAL_NUM_TO_PER / usages_info->memory_size_info_M.hugepages_total));
+    }
+}
+
+void print_memory_usages_info_for_no_ddr(struct npu_chip_usages_info *usages_info)
+{
+    printf("\t%-30s : %u\n", "DDR Capacity(MB)", 0);
+    if (usages_info->memory_size_info_M.utiliza != NPU_DEFAULT_VALUE) {
+        printf("\t%-30s : %u\n", "DDR Usage Rate(%)", 0);
+    }
+    printf("\t%-30s : %u\n", "DDR Hugepages Total(page)", 0);
+    printf("\t%-30s : %d\n", "DDR Hugepages Usage Rate(%)", 0);
+}
+
+void print_ddie_id_info(struct npu_chip_info *chip_info)
+{
+    size_t i, count;
+    count = sizeof(chip_info->ddie_id.soc_die) / sizeof(chip_info->ddie_id.soc_die[0]);
+    printf("\t%-30s : %d\n", "DDie Count", 1);
+    printf("\t%-30s :", "DDie ID");
+    for (i = 0; i < count; i++) {
+        printf(" %08X", chip_info->ddie_id.soc_die[i]);
+    }
+    printf("\n");
+    return;
+}
+
+void print_vdie_ndie_id_info(struct npu_chip_info *chip_info)
+{
+    size_t i, count;
+
+    printf("\t%-30s :", "VDie ID");
+
+    count = sizeof(chip_info->vdie_id.soc_die) / sizeof(chip_info->vdie_id.soc_die[0]);
+    for (i = 0; i < count; i++) {
+        printf(" %08X", chip_info->vdie_id.soc_die[i]);
+    }
+
+    printf("\n");
+    printf("\t%-30s :", "NDie ID");
+
+    count = sizeof(chip_info->ndie_id.soc_die) / sizeof(chip_info->ndie_id.soc_die[0]);
+    for (i = 0; i < count; i++) {
+        printf(" %08X", chip_info->ndie_id.soc_die[i]);
+    }
+    printf("\n");
+}
+
+void print_die_id_info_for_310x(struct npu_chip_info *chip_info)
+{
+    size_t i, count;
+    enum npu_chip_type chip_type = npu_get_chip_type();
+    if ((chip_type == NPU_CHIP_310) || (chip_type == NPU_CHIP_310B)) {
+        printf("\t%-30s : %s,", "Die ID", chip_info->chip_info.chip_ver);
+    } else {
+        printf("\t%-30s :", "Die ID");
+    }
+
+    count = sizeof(chip_info->vdie_id.soc_die) / sizeof(chip_info->vdie_id.soc_die[0]);
+    for (i = 0; i < count; i++) {
+        printf(" %08X", chip_info->vdie_id.soc_die[i]);
+    }
+    printf("\n");
+}
+
+void print_ddr_info_for_no_ddr(unsigned int ddr_info, struct npu_memory_info *memory_info)
+{
+    printf("\t%-30s : %u\n", "DDR Capacity(MB)", 0);
+    printf("\t%-30s : %u\n", "DDR Clock Speed(MHz)", 0);
+
+    return;
+}
+
+void print_ddr_info_for_310_310b(unsigned int ddr_info, struct npu_memory_info *memory_info)
+{
+    enum npu_chip_type chip_type = npu_get_chip_type();
+    if (chip_type == NPU_CHIP_310B) {
+        printf("\t%-30s : %u\n", "Total Capacity(MB)", ddr_info);
+    }
+    printf("\t%-30s : %llu\n", "Capacity(MB)", memory_info->memory_size_info_M.memory_size);
+    printf("\t%-30s : %u\n", "Clock Speed(MHz)", memory_info->memory_frequency_mhz);
+
+    return;
+}
+
+void print_ddr_info_for_310p_910(unsigned int ddr_info, struct npu_memory_info *memory_info)
+{
+    enum npu_chip_type chip_type = npu_get_chip_type();
+    if (chip_type == NPU_CHIP_310P) {
+        printf("\t%-30s : %u\n", "Total DDR Capacity(MB)", ddr_info);
+    }
+    printf("\t%-30s : %llu\n", "DDR Capacity(MB)", memory_info->memory_size_info_M.memory_size);
+    printf("\t%-30s : %u\n", "DDR Clock Speed(MHz)", memory_info->memory_frequency_mhz);
+
+    return;
 }
 #endif

@@ -103,12 +103,6 @@ static bool featureSupportDmsGetBoardLocation(uint32_t devId)
     return true;
 }
 
-static bool featureSupportSvmProcessDeviceMemSnapshot(uint32_t devId)
-{
-    (void)devId;
-    return true;
-}
-
 static bool featureSupportSvmGetAddrSeg(uint32_t devId)
 {
     (void)devId;
@@ -129,7 +123,6 @@ static const feature_support_handle g_feature_support[FEATURE_MAX] = {
     [FEATURE_APM_RES_MAP_REMOTE] = featureSupportApmResMapRemote,
     [FEATURE_SVM_MEM_REGISTER_HOST_PINNED] = svm_support_mem_register_host_pinned,
     [FEATURE_DMS_GET_BOARD_LOCATION] = featureSupportDmsGetBoardLocation,
-    [FEATURE_SVM_PROCESS_DEVICE_MEM_SNAPSHOT] = featureSupportSvmProcessDeviceMemSnapshot,
     [FEATURE_SVM_GET_ADDR_SEG] = featureSupportSvmGetAddrSeg,
 };
 

@@ -28,7 +28,6 @@ static const ka_pci_device_id_t ts_agent_adapt_tbl[] = {
     {KA_PCI_VDEVICE(HUAWEI, 0xd806), 0}, // david pci vdevice id
     {KA_PCI_VDEVICE(HUAWEI, 0xd807), 0},
     {KA_PCI_VDEVICE(HUAWEI, 0xd808), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd200), 0},
     {DEVDRV_DIVERSITY_PCIE_VENDOR_ID, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
     {}};
 KA_MODULE_DEVICE_TABLE(pci, ts_agent_adapt_tbl);

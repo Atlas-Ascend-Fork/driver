@@ -18,26 +18,26 @@
 
 #define TC_BUFF_UNIT_SIZE 160
 
-#define MAX_TC_NUM              16
-#define REAL_USED_TC_NUM        8
-#define INPUT_TC_CFG_LEN        100
-#define MAX_TOTAL_RX_TC_SIZE    849600
-#define MIN_RX_TC_SIZE          4480
-#define TC_BUFF_UNIT_SIZE       160
+#define MAX_TC_NUM 16
+#define REAL_USED_TC_NUM 8
+#define INPUT_TC_CFG_LEN 100
+#define MAX_TOTAL_RX_TC_SIZE 849600
+#define MIN_RX_TC_SIZE 4480
+#define TC_BUFF_UNIT_SIZE 160
 
-#define UBASE_OPC_QUERY_TM_PRI_INFO    0x4207
-#define QUERY_SET_TC_CFG_CMD           0xFB01
-#define QUERY_CUR_TC_BUF_CMD           0xFB02
-#define QUERY_NL_SSU_CREDIT_CMD        0xFB03
+#define UBASE_OPC_QUERY_TM_PRI_INFO 0x4207
+#define QUERY_SET_TC_CFG_CMD 0xFB01
+#define QUERY_CUR_TC_BUF_CMD 0xFB02
+#define QUERY_NL_SSU_CREDIT_CMD 0xFB03
 
-#define PK_BW_MIN_TIME_VAL      1
-#define PK_BW_MAX_TIME_VAL      226
-#define PK_BW_DEFAULT_TIME      200
-#define BW_MIN_TIME_VAL         100
-#define BW_MAX_TIME_VAL         10000
-#define BW_DEFAULT_TIME         1000
+#define PK_BW_MIN_TIME_VAL 1
+#define PK_BW_MAX_TIME_VAL 226
+#define PK_BW_DEFAULT_TIME 200
+#define BW_MIN_TIME_VAL 100
+#define BW_MAX_TIME_VAL 10000
+#define BW_DEFAULT_TIME 1000
 
-#define PER_MB (1024*1024)
+#define PER_MB (1024 * 1024)
 #define PER_MSECOND 1000
 
 enum {
@@ -120,6 +120,11 @@ struct tc_cfg_info {
 struct tc_cfg_result {
     char slave_name[IFNAMSIZ];
     struct tc_cfg_info info;
+};
+
+enum bandwidth_unit {
+    BW_UNIT_MBPS = 0,
+    BW_UNIT_KBPS,
 };
 
 struct bandwidth_cmd_args {
@@ -271,8 +276,8 @@ struct shaping_result {
     struct shaping_info info[DEV_INFO_DEFAULT_BOND_SLAVE_NUM];
 };
 
-static inline void ubase_fill_inout_buf(struct ubase_cmd_buf *buf, unsigned short opcode,
-    bool is_read, unsigned int data_size, void *data)
+static inline void ubase_fill_inout_buf(struct ubase_cmd_buf *buf, unsigned short opcode, bool is_read,
+                                        unsigned int data_size, void *data)
 {
     buf->opcode = opcode;
     buf->is_read = is_read;

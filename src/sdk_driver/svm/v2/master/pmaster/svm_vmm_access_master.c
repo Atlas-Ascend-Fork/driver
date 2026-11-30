@@ -22,7 +22,6 @@
 #include "svm_vmm_access_msg.h"
 #include "svm_master_mem_map.h"
 #include "svm_mem_map.h"
-#include "svm_proc_mng.h"
 
 #define SVM_VMM_D2H_ACCESS_MAX_SEG_NUM DEVMM_PAGE_NUM_PER_MSG
 #define SVM_VMM_H2D_ACCESS_MAX_SEG_NUM DEVMM_PAGE_NUM_PER_MSG
@@ -81,7 +80,7 @@ static int svm_vmm_access_va_map_remote(struct devmm_svm_process *svm_proc, u32 
 #endif
     }
 
-    msg->head.msg_id = DEVMM_VMM_ACCESS_VA_MAP_ID;
+    msg->head.msg_id = SVM_VMM_ACCESS_VA_MAP_ID;
     msg->head.process_id.hostpid = svm_proc->process_id.hostpid;
     msg->head.process_id.vfid = 0;
     msg->head.dev_id = (u16)access_udevid;
@@ -111,7 +110,7 @@ static int svm_vmm_access_va_unmap_remote(struct devmm_svm_process *svm_proc, u3
     struct svm_vmm_access_va_unmap_msg msg = {0};
     int ret;
 
-    msg.head.msg_id = DEVMM_VMM_ACCESS_VA_UNMAP_ID;
+    msg.head.msg_id = SVM_VMM_ACCESS_VA_UNMAP_ID;
     msg.head.process_id.hostpid = svm_proc->process_id.hostpid;
     msg.head.process_id.vfid = 0;
     msg.head.dev_id = (u16)access_udevid;
@@ -137,7 +136,7 @@ static int svm_vmm_set_d2d_access_remote(struct devmm_svm_process *svm_proc, u32
     struct svm_vmm_set_d2d_access_msg msg = {0};
     int ret;
 
-    msg.head.msg_id = DEVMM_VMM_SET_D2D_ACCESS_ID;
+    msg.head.msg_id = SVM_VMM_SET_D2D_ACCESS_ID;
     msg.head.process_id.hostpid = svm_proc->process_id.hostpid;
     msg.head.process_id.vfid = 0;
     msg.head.dev_id = (u16)access_udevid;
@@ -232,8 +231,8 @@ free_pa_seg:
     return ret;
 }
 
-static int svm_vmm_set_d2ph_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma,
-                                   u32 access_udevid, drv_mem_access_type type, u64 offset, u64 size)
+static int svm_vmm_set_d2h_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma, u32 access_udevid,
+                                  drv_mem_access_type type, u64 offset, u64 size)
 {
     struct svm_pa_seg *pa_seg = NULL;
     u32 seg_num = (u32)(size / vmma->info.pa_pg_size);
@@ -243,8 +242,10 @@ static int svm_vmm_set_d2ph_access(struct devmm_svm_process *svm_proc, struct de
 
     pa_seg = devmm_kvzalloc_ex(sizeof(*pa_seg) * seg_num, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
     if (pa_seg == NULL) {
+#ifndef EMU_ST
         devmm_drv_err("Alloc pa seg failed. (seg_num=%u)\n", seg_num);
         return -ENOMEM;
+#endif
     }
 
     ret = svm_vmm_access_pa_query_local(svm_proc, vmma->info.phy_addr_blk_id, pa_offset, pa_seg, &seg_num);
@@ -252,94 +253,16 @@ static int svm_vmm_set_d2ph_access(struct devmm_svm_process *svm_proc, struct de
         goto free_pa_seg;
     }
 
+    ret = svm_pa_seg_v2p(access_udevid, pa_seg, seg_num);
+    if (ret != 0) {
+        goto free_pa_seg;
+    }
+
     ret = svm_vmm_access_va_map_remote(svm_proc, access_udevid, type, va, size, pa_seg, seg_num);
+
 free_pa_seg:
     devmm_kvfree_ex(pa_seg);
     return ret;
-}
-#ifndef EMU_ST
-static int svm_vmm_set_d2vh_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma,
-                                   u32 access_udevid, drv_mem_access_type type, u64 offset, u64 size)
-{
-    struct svm_pa_seg *vm_pa_seg = NULL;
-    struct svm_pa_seg *pm_pa_seg = NULL;
-    u32 vm_seg_num = (u32)(size / vmma->info.pa_pg_size);
-    u32 pm_seg_num = (u32)(size / KA_MM_PAGE_SIZE);
-    u32 mapped_seg_num = 0;
-    u64 pa_offset = vmma->info.offset_pg_num * vmma->info.pa_pg_size + offset;
-    u64 va = vmma->info.va + offset;
-    u64 mapped_size = 0;
-    int ret;
-
-    vm_pa_seg = devmm_kvzalloc_ex(sizeof(*vm_pa_seg) * vm_seg_num, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
-    if (vm_pa_seg == NULL) {
-        devmm_drv_err("Alloc vm pa segment failed. (seg_num=%u)\n", vm_seg_num);
-        return -ENOMEM;
-    }
-
-    pm_pa_seg = devmm_kvzalloc_ex(sizeof(*pm_pa_seg) * pm_seg_num, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
-    if (pm_pa_seg == NULL) {
-        devmm_drv_err("Alloc pm pa segment failed. (seg_num=%u)\n", pm_seg_num);
-        ret = -ENOMEM;
-        goto free_vm_pa_seg;
-    }
-
-    ret = svm_vmm_access_pa_query_local(svm_proc, vmma->info.phy_addr_blk_id, pa_offset, vm_pa_seg, &vm_seg_num);
-    if (ret != 0) {
-        goto free_pm_pa_seg;
-    }
-
-    ret = svm_pa_seg_v2p(access_udevid, vm_pa_seg, vm_seg_num, pm_pa_seg, &pm_seg_num);
-    if (ret != 0) {
-        goto free_pm_pa_seg;
-    }
-    if ((u64)pm_seg_num * KA_MM_PAGE_SIZE != size) {
-        devmm_drv_err("Invalid pm pa segment size. (seg_num=%u; expected_size=%llu)\n", pm_seg_num, size);
-        ret = -EINVAL;
-        goto free_pm_pa_seg;
-    }
-
-    while (mapped_seg_num < pm_seg_num) {
-        u32 single_seg_num = ka_base_min_t(u32, pm_seg_num - mapped_seg_num, SVM_VMM_D2H_ACCESS_MAX_SEG_NUM);
-        u64 single_size = (u64)single_seg_num * KA_MM_PAGE_SIZE;
-
-        ret = svm_vmm_access_va_map_remote(svm_proc, access_udevid, type, va + mapped_size, single_size,
-                                           &pm_pa_seg[mapped_seg_num], single_seg_num);
-        if (ret != 0) {
-            if (mapped_size != 0) {
-                (void)svm_vmm_unset_access_remote(svm_proc, access_udevid, va, mapped_size, KA_MM_PAGE_SIZE);
-            }
-            goto free_pm_pa_seg;
-        }
-        mapped_seg_num += single_seg_num;
-        mapped_size += single_size;
-    }
-
-free_pm_pa_seg:
-    devmm_kvfree_ex(pm_pa_seg);
-free_vm_pa_seg:
-    devmm_kvfree_ex(vm_pa_seg);
-    return ret;
-}
-#endif
-static int svm_vmm_set_d2h_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma, u32 access_udevid,
-                                  drv_mem_access_type type, u64 offset, u64 size)
-{
-    bool is_in_hccs_vm = false;
-    int ret;
-
-    ret = devmm_get_if_run_in_hccs_vm(access_udevid, &is_in_hccs_vm);
-    if (ret != 0) {
-        return ret;
-    }
-
-    if (is_in_hccs_vm) {
-#ifndef EMU_ST
-        return svm_vmm_set_d2vh_access(svm_proc, vmma, access_udevid, type, offset, size);
-#endif
-    } else {
-        return svm_vmm_set_d2ph_access(svm_proc, vmma, access_udevid, type, offset, size);
-    }
 }
 
 static int svm_vmm_set_d2d_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma, u32 access_udevid,
@@ -454,26 +377,9 @@ static int svm_vmm_split_set_access(struct devmm_svm_process *svm_proc, struct d
     return 0;
 }
 
-static int svm_vmm_set_access_capability_check(const struct devmm_vmma_struct *vmma, u32 access_udevid)
-{
-#ifndef EMU_ST
-    enum svm_vmm_access_dir dir = svm_vmm_get_access_dir(vmma, access_udevid);
-    if ((dir == SVM_VMM_ACCESS_DIR_D2H) && !devmm_is_hccs_connect(access_udevid)) {
-        return -EOPNOTSUPP;
-    }
-#endif
-    return 0;
-}
-
 int svm_vmm_set_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma, u32 access_udevid,
                        drv_mem_access_type type)
 {
-    int ret;
-
-    ret = svm_vmm_set_access_capability_check(vmma, access_udevid);
-    if (ret != 0) {
-        return ret;
-    }
     return svm_vmm_split_set_access(svm_proc, vmma, access_udevid, type);
 }
 

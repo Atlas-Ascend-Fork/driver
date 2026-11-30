@@ -176,7 +176,7 @@ int svm_alloc_va(u64 va, u64 size, u64 align, u32 devid, u32 flag, u64 *start)
             }
             return ret;
         case VA_ALLOCATOR_TYPE_PCIE_TH:
-            return va_pcie_th_alloc(align, size, start);
+            return va_pcie_th_alloc(devid, align, size, start);
         case VA_ALLOCATOR_TYPE_DEFAULT:
             reserve_flag |= SVM_VA_RESERVE_FLAG_WITH_CUSTOM_CP;
             reserve_flag |= SVM_VA_RESERVE_FLAG_WITH_HCCP;
@@ -213,7 +213,7 @@ int svm_free_va(u64 va, u64 size, u64 align, u32 devid, u32 flag)
         case VA_ALLOCATOR_TYPE_DEV_DCACHE:
             return va_dev_dcache_free(va, size);
         case VA_ALLOCATOR_TYPE_PCIE_TH:
-            return va_pcie_th_free(va, size, align);
+            return va_pcie_th_free(devid, va, size, align);
         case VA_ALLOCATOR_TYPE_DEFAULT:
             return svm_release_va(va);
         case VA_ALLOCATOR_TYPE_VA_ONLY_WITHOUT_POPULATE:

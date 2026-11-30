@@ -38,7 +38,6 @@ const ka_pci_device_id_t g_esched_driver_tbl[] = {
     {KA_PCI_VDEVICE(HUAWEI, 0xd806), 0},
     {KA_PCI_VDEVICE(HUAWEI, 0xd807), 0},
     {KA_PCI_VDEVICE(HUAWEI, 0xd808), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd200), 0},
     {DEVDRV_DIVERSITY_PCIE_VENDOR_ID, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
     {0x20C6, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
     {0x203F, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
@@ -168,7 +167,8 @@ void esched_drv_set_topic_type(u8 topic_types[][DST_ENGINE_MAX])
     topic_types[ONLY][CCPU_LOCAL] = TOPIC_TYPE_CCPU_HOST;
 }
 
-int esched_adapt_restore_mb_user_data_aicpu(struct topic_sched_mailbox *mb, u32 *submit_devid, u32 *tid, u32 *pid)
+static __attribute__((unused)) int esched_adapt_restore_mb_user_data_aicpu(struct topic_sched_mailbox *mb,
+                                                                           u32 *submit_devid, u32 *tid, u32 *pid)
 {
     (void)mb;
     (void)submit_devid;
@@ -350,7 +350,7 @@ bool esched_dst_engine_is_local(u32 dst_engine)
 #endif
 }
 
-void query_host_pid(struct sched_proc_ctx *proc_ctx)
+static __attribute__((unused)) void query_host_pid(struct sched_proc_ctx *proc_ctx)
 {
     (void)proc_ctx;
 }

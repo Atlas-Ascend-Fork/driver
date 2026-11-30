@@ -63,30 +63,6 @@ int devdrv_get_pfvf_type_by_devid(u32 dev_id)
 }
 KA_EXPORT_SYMBOL(devdrv_get_pfvf_type_by_devid);
 
-int devdrv_get_pm_devid_by_vm_devid(u32 udev_id, u32 *pm_devid)
-{
-    u32 index_id;
-    int ret = -EOPNOTSUPP;
-
-    struct devdrv_comm_dev_ops *dev_ops = devdrv_add_ops_ref();
-    if (dev_ops == NULL) {
-        devdrv_err("Get dev_ops fail.\n");
-        return -ENODEV;
-    }
-
-    if (dev_ops->ops.get_pm_devid_by_vm_devid != NULL) {
-        index_id = devdrv_get_index_id_by_devid(udev_id);
-        ret = dev_ops->ops.get_pm_devid_by_vm_devid(index_id, pm_devid);
-    }
-
-    if (ret == 0) {
-        (void)uda_add_id_to_udevid(*pm_devid, pm_devid);
-    }
-    devdrv_sub_ops_ref(dev_ops);
-    return ret;
-}
-KA_EXPORT_SYMBOL(devdrv_get_pm_devid_by_vm_devid);
-
 bool devdrv_is_mdev_vm_boot_mode_inner(u32 index_id)
 {
     int ret;

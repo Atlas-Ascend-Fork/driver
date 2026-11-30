@@ -256,9 +256,7 @@ int hw_vdavinci_emulate_cfg_read(struct hw_vdavinci *vdavinci, unsigned int offs
         return -EINVAL;
     }
 
-    /* Check offset and length separately: offset + bytes would wrap around
-     * for an offset near UINT_MAX and let the copy read past cfg_space. */
-    if (KA_WARN_ON(offset >= KA_PCI_CFG_SPACE_EXP_SIZE || bytes > KA_PCI_CFG_SPACE_EXP_SIZE - offset)) {
+    if (KA_WARN_ON(offset + bytes > KA_PCI_CFG_SPACE_EXP_SIZE)) {
         return -EINVAL;
     }
 
@@ -372,8 +370,7 @@ int hw_vdavinci_emulate_cfg_write(struct hw_vdavinci *vdavinci, unsigned int off
         return -EINVAL;
     }
 
-    if (KA_WARN_ON(offset >= vdavinci->dvt->device_info.cfg_space_size ||
-                   bytes > vdavinci->dvt->device_info.cfg_space_size - offset)) {
+    if (KA_WARN_ON(offset + bytes > vdavinci->dvt->device_info.cfg_space_size)) {
         return -EINVAL;
     }
 

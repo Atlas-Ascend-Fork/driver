@@ -24,6 +24,7 @@
 #include "hdc_core.h"
 #include "hdc_adapt.h"
 #include "dmc_log_user.h"
+#include "drv_current.h"
 
 static unsigned int g_hdcPageSize = PAGE_SIZE;
 static unsigned int g_hdcHugePageSize = HUGE_PAGE_SIZE;
@@ -644,8 +645,9 @@ signed int drv_hdc_socket_send(signed int sockfd, const char *buf, signed int le
 
 #define HDC_REPORT_ERR_MSG_STR_LEN 32
 #define HDC_OUT_OF_MEM_ERROR_MSG_ARG_NUM 3
-void hdc_report_out_of_mem_err_msg(const char *func_name, size_t size)
+void hdc_report_out_of_mem_err_msg(size_t size)
 {
+    const char *func_name = drv_current->hal_api_name;
     char size_str[HDC_REPORT_ERR_MSG_STR_LEN] = {0};
     const char *key[] = {"func_name", "size", "moduleName"};
     const char *value[] = {func_name, size_str, "hdc"};
@@ -1507,7 +1509,7 @@ STATIC hdcError_t drv_hdc_add_msg_body(struct hdc_session *pSession, struct drvH
 
     if (*pBuf == NULL) {
         HDC_LOG_ERR("Call malloc failed. (sock=%d)\n", session_fd);
-        hdc_report_out_of_mem_err_msg("halHdcRecvEx", (size_t)msg_len);
+        hdc_report_out_of_mem_err_msg((size_t)msg_len);
         return DRV_ERROR_OUT_OF_MEMORY;
     }
 
@@ -2214,6 +2216,7 @@ hdcError_t halHdcFastSend(HDC_SESSION session, struct drvHdcFastSendMsg msg, UIN
 hdcError_t halHdcRecvEx(HDC_SESSION session, struct drvHdcMsg *pMsg, signed int bufLen, signed int *recvBufCount,
                         struct drvHdcRecvConfig *userConfig)
 {
+    DRV_CURRENT_API_SCOPE();
     struct hdc_session *pSession = (struct hdc_session *)session;
     struct hdc_msg_head *p_hdc_msg_head = NULL;
     struct hdc_recv_config p_recv_config = {0};

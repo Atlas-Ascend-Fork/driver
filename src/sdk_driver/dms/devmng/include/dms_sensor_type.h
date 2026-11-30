@@ -213,22 +213,6 @@ enum temp_error_type {
     TEMP_ERROR_TYPE_ERR_TYPE_MAX
 };
 
-enum voltage_error_type {
-    VOLTAGE_ERROR_TYPE_LNC_LOW = 0x00,  /* Crossed Lower non-critical going low */
-    VOLTAGE_ERROR_TYPE_LNC_HIGH = 0x01, /* Crossed Lower non-critical going high */
-    VOLTAGE_ERROR_TYPE_LC_LOW = 0x02,   /* Crossed Lower critical going low */
-    VOLTAGE_ERROR_TYPE_LC_HIGH = 0x03,  /* Crossed Lower critical going high */
-    VOLTAGE_ERROR_TYPE_LNR_LOW = 0x04,  /* Crossed Lower non-recoverable going low */
-    VOLTAGE_ERROR_TYPE_LNR_HIGH = 0x05, /* Crossed Lower non-recoverable going high */
-    VOLTAGE_ERROR_TYPE_UNC_LOW = 0x06,  /* Crossed Upper non-critical going low */
-    VOLTAGE_ERROR_TYPE_UNC_HIGH = 0x07, /* Crossed Upper non-critical going high */
-    VOLTAGE_ERROR_TYPE_UC_LOW = 0x08,   /* Crossed Upper critical going low */
-    VOLTAGE_ERROR_TYPE_UC_HIGH = 0x09,  /* Crossed Upper critical going high */
-    VOLTAGE_ERROR_TYPE_UNR_LOW = 0x0A,  /* Crossed Upper non-recoverable going low */
-    VOLTAGE_ERROR_TYPE_UNR_HIGH = 0x0B, /* Crossed Upper non-recoverable going high */
-    VOLTAGE_ERROR_TYPE_ERR_TYPE_MAX
-};
-
 enum heartbeat_error_type {
     HEARTBEAT_ERROR_TYPE_HEARTBEAT_LOST = 0x00,
     HEARTBEAT_ERROR_TYPE_HEARTBEAT_LOST2 = 0x01,

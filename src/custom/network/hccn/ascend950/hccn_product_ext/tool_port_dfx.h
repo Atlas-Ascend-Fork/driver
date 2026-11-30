@@ -11,9 +11,14 @@
 #ifndef __TOOL_PORT_DFX_H__
 #define __TOOL_PORT_DFX_H__
 
-#include "dsmi_common_interface.h"
+#include "comm_port_dfx.h"
 
-int  tool_adapt_status_exec(struct command_context *ctx);
+int tool_adapt_status_exec(struct command_context *ctx);
 void tool_adapt_status_help(struct command_context *ctx, unsigned int mode);
-
+int link_delay_assign(void *args, struct sub_option_entry *opt, value_union *type_val);
+void get_link_delay_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count);
+void *alloc_link_delay_args_init(void);
+void tool_link_delay_help(struct command_context *ctx, unsigned int mode);
+int tool_link_delay_exec(struct command_context *ctx);
+int tool_set_link_delay_time(struct command_context *ctx, link_delay_set_status_t *status);
 #endif

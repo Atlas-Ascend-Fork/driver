@@ -88,8 +88,8 @@ static struct svm_kmc_d2h_recv_handle g_d2h_pcie_th_dma_addr_put_handle = {
 
 int svm_pcie_th_agent_init(void)
 {
-    svm_kmc_d2h_recv_handle_register(SVM_KMC_MSG_DMA_ADDR_GET, &g_d2h_pcie_th_dma_addr_get_handle);
-    svm_kmc_d2h_recv_handle_register(SVM_KMC_MSG_DMA_ADDR_PUT, &g_d2h_pcie_th_dma_addr_put_handle);
+    svm_kmc_d2h_recv_handle_register(SVM_KMC_MSG_HOST_DMA_ADDR_GET, &g_d2h_pcie_th_dma_addr_get_handle);
+    svm_kmc_d2h_recv_handle_register(SVM_KMC_MSG_HOST_DMA_ADDR_PUT, &g_d2h_pcie_th_dma_addr_put_handle);
     return 0;
 }
 DECLAER_FEATURE_AUTO_INIT(svm_pcie_th_agent_init, FEATURE_LOADER_STAGE_3);

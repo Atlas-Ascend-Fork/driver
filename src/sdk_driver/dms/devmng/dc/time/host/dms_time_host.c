@@ -301,7 +301,7 @@ STATIC int dms_wall_time_sync(u32 dev_id)
     ka_timespec_t send_wall_time;
     ka_timespec_t check_wall_time;
     unsigned long new_time = 0;
-    struct dms_h2d_msg time_msg = {{0}, {0}};
+    struct dms_h2d_msg time_msg;
     struct dms_walltime_info *send_time_info = NULL;
 
     send_time_info = dbl_kzalloc(sizeof(struct dms_walltime_info), KA_GFP_ATOMIC | __KA_GFP_ACCOUNT);

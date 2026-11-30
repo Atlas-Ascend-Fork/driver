@@ -390,7 +390,7 @@ signed int hdc_pcie_recv_peek(mmProcess handle, const struct hdc_session *pSessi
     signed int ret;
     union hdcdrv_cmd hdcCmd;
     struct timespec now_time = {0, 0};
-    unsigned long start_time = 0;
+    unsigned long start_time;
     unsigned long cost_time = 0;
 
     if ((handle == (mmProcess)EN_ERROR) || (pSession == NULL)) {

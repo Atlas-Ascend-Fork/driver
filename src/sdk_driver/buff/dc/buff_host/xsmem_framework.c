@@ -922,7 +922,7 @@ static void xsmem_pool_unregister(struct xsm_pool *xp)
 static int xsmem_pool_attach(struct xsm_task *task, struct xsm_pool *xp, int timeout)
 {
     struct xsm_task_pool_node *node = NULL;
-    GroupShareAttr attr = {0};
+    GroupShareAttr attr;
     int ret;
 
     ka_task_mutex_lock(&task->mutex);

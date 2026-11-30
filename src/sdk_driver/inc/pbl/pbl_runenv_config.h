@@ -119,17 +119,6 @@ bool run_in_virtual_mach(void);
 
 /**
  * @driver base layer interface
- * @description: Check confidential VM mode
- * @attention  : NULL
- * @param [in] :
- * NULL
- * @param [out]: NULL
- * @return     : True (confidential VM) or False (otherwise)
- */
-bool run_in_confidential_virtual_mach(void);
-
-/**
- * @driver base layer interface
  * @description: Get the drv_version of the current process
  * @attention  : NULL
  * @param [in] : recv drv_version buf and len

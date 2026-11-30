@@ -17,6 +17,7 @@
 #include "hdc_client.h"
 #include "hdc_adapt.h"
 #include "hdc_core.h"
+#include "drv_current.h"
 
 STATIC hdcError_t drv_hdc_client_create_para_checker(const HDC_CLIENT *pClient, signed int maxSessionNum,
                                                      signed int serviceType, signed int flag)
@@ -67,6 +68,7 @@ STATIC hdcError_t drv_hdc_client_create_para_checker(const HDC_CLIENT *pClient, 
  *****************************************************************************/
 hdcError_t drvHdcClientCreate(HDC_CLIENT *client, signed int maxSessionNum, signed int serviceType, signed int flag)
 {
+    DRV_CURRENT_API_SCOPE();
     struct hdc_client_session *pSession = NULL;
     struct hdc_client_head *pHead = NULL;
     size_t size;
@@ -83,7 +85,7 @@ hdcError_t drvHdcClientCreate(HDC_CLIENT *client, signed int maxSessionNum, sign
     pHead = (struct hdc_client_head *)drv_hdc_zalloc(size);
     if (pHead == NULL) {
         HDC_LOG_ERR("Call malloc failed.\n");
-        hdc_report_out_of_mem_err_msg(__func__, size);
+        hdc_report_out_of_mem_err_msg(size);
         return DRV_ERROR_OUT_OF_MEMORY;
     }
 
@@ -297,6 +299,7 @@ STATIC hdcError_t drv_hdc_connect_para_check(signed int peer_node, signed int pe
 /*lint -e413*/
 hdcError_t halHdcSessionConnectEx(int peer_node, int peer_devid, int peer_pid, HDC_CLIENT client, HDC_SESSION *pSession)
 {
+    DRV_CURRENT_API_SCOPE();
     struct hdc_client_head *pHead = (struct hdc_client_head *)client;
     struct hdc_client_session *p_client_session_ppc = NULL;
     struct hdc_client_session *p_client_session = NULL;

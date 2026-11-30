@@ -66,9 +66,11 @@ STATIC int devmm_rx_msg_process(void *msg_chan, void *data, u32 in_data_len, u32
 
     devmm_svm_stat_recv_inc();
     if (did >= DEVMM_MAX_DEVICE_NUM) {
+#ifndef EMU_ST
         devmm_drv_err("Device id must be less than DEVMM_MAX_DEVICE_NUM. "
                       "(did=%d; DEVMM_MAX_DEVICE_NUM=%d)\n",
                       did, DEVMM_MAX_DEVICE_NUM);
+#endif
         return -ENODEV;
     }
     dev_id = ((struct devmm_chan_msg_head *)data)->dev_id;

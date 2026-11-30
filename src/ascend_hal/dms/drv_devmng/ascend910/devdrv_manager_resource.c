@@ -22,7 +22,6 @@
 #include "drv_devmng_adapt.h"
 #include "hbm_ctrl.h"
 #include "udis_user.h"
-#include "dms_feature_user.h"
 
 #ifdef STATIC_SKIP
 #define STATIC
@@ -51,46 +50,6 @@ drvError_t drv_get_memory_info(uint32_t devId, int32_t info_type, void *buf, uns
         DEVDRV_DRV_EX_NOTSUPPORT_ERR(ret, "drv_get_memory_info unsuccessful. (dev_id=%u; ret=%d; info_type=%d).\n",
                                      devId, ret, info_type);
         return ret;
-    }
-
-    return DRV_ERROR_NONE;
-}
-
-STATIC bool drv_get_memory_info_support(uint32_t devId)
-{
-#ifdef DRV_HOST
-    return dms_has_feature_by_dms_feature_id(devId, DMS_MEMORY_INFO);
-#else
-    (void)devId;
-#ifdef CFG_FEATURE_MEMORY_INFO
-    return true;
-#else
-    return false;
-#endif
-#endif
-}
-
-drvError_t drv_get_memory_info_ex(uint32_t devId, int32_t info_type, int64_t *value)
-{
-    int ret = 0;
-    struct devdrv_device_info dev_info = {0};
-
-    if (!drv_get_memory_info_support(devId)) {
-        DEVDRV_DRV_INFO("This version does not support get memory info.\n");
-        return DRV_ERROR_INVALID_VALUE;
-    }
-
-    switch (info_type) {
-        case INFO_TYPE_CORE_NUM:
-            ret = drvGetDevInfo(devId, &dev_info);
-            if (ret != 0) {
-                DEVDRV_DRV_ERR("Get device info failed. (devid=%u; ret=%d)\n", devId, ret);
-                return ret;
-            }
-            *value = dev_info.hbm_num;
-            break;
-        default:
-            return DRV_ERROR_NOT_SUPPORT;
     }
 
     return DRV_ERROR_NONE;

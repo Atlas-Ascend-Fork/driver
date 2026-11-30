@@ -26,11 +26,6 @@ bool hdcdrv_is_phy_dev(u32 devid)
     return uda_is_phy_dev(devid);
 }
 
-u32 hdcdrv_get_chip_type(u32 devid)
-{
-    return uda_get_chip_type(devid);
-}
-
 int hdcdrv_container_vir_to_phs_devid(u32 virtual_devid, u32 *physical_devid, u32 *vfid)
 {
     return devdrv_manager_container_logical_id_to_physical_id(virtual_devid, physical_devid, vfid);

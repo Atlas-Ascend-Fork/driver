@@ -13,7 +13,6 @@
 #include "ka_memory_pub.h"
 #include "ka_kernel_def_pub.h"
 #include "kernel_cgroup_mem_adapt.h"
-#include "pbl/pbl_runenv_config.h"
 
 #include "comm_kernel_interface.h"
 #include "svm_kernel_interface.h"
@@ -45,23 +44,9 @@ ka_dma_addr_t hal_kernel_devdrv_dma_map_single(ka_device_t *dev, void *ptr, size
 
 void hal_kernel_devdrv_dma_unmap_single(ka_device_t *dev, ka_dma_addr_t addr, size_t size, ka_dma_data_direction_t dir)
 {}
-
-void *hal_kernel_devdrv_dma_alloc_coherent(ka_device_t *dev, size_t size, ka_dma_addr_t *dma_addr, ka_gfp_t gfp)
-{
-    return NULL;
-}
-
-void hal_kernel_devdrv_dma_free_coherent(ka_device_t *dev, size_t size, void *addr, ka_dma_addr_t dma_addr)
-{}
 #endif
 #endif
 /* stub for david ub scene end */
-
-static bool trs_chan_use_coherent_mem(struct trs_id_inst *inst)
-{
-    /* Avoid streaming DMA mappings and their bounce buffers for CC PCIe shared buffers. */
-    return (devdrv_get_connect_protocol(inst->devid) == CONNECT_PROTOCOL_PCIE) && run_in_confidential_virtual_mach();
-}
 
 static void *trs_chan_mem_alloc_dma(struct trs_id_inst *inst, ka_device_t *dev, size_t size, ka_dma_addr_t *dma_addr,
                                     ka_dma_data_direction_t dir)
@@ -69,20 +54,16 @@ static void *trs_chan_mem_alloc_dma(struct trs_id_inst *inst, ka_device_t *dev, 
     void *vaddr = NULL;
 
     if (dev != NULL) {
-        if (trs_chan_use_coherent_mem(inst)) {
-            return hal_kernel_devdrv_dma_alloc_coherent(dev, size, dma_addr, KA_GFP_KERNEL);
-        } else {
-            vaddr = ka_alloc_pages_exact_ex(size,
-                                            KA_GFP_KERNEL | __KA_GFP_ZERO | __KA_GFP_ACCOUNT | __KA_GFP_RETRY_MAYFAIL);
-            if (vaddr == NULL) {
-                return NULL;
-            }
+        vaddr = ka_alloc_pages_exact_ex(size,
+                                        KA_GFP_KERNEL | __KA_GFP_ZERO | __KA_GFP_ACCOUNT | __KA_GFP_RETRY_MAYFAIL);
+        if (vaddr == NULL) {
+            return NULL;
+        }
 
-            *dma_addr = hal_kernel_devdrv_dma_map_single(dev, vaddr, size, KA_DMA_BIDIRECTIONAL);
-            if (ka_mm_dma_mapping_error(dev, *dma_addr)) {
-                ka_free_pages_exact_ex(vaddr, size);
-                return NULL;
-            }
+        *dma_addr = hal_kernel_devdrv_dma_map_single(dev, vaddr, size, KA_DMA_BIDIRECTIONAL);
+        if (ka_mm_dma_mapping_error(dev, *dma_addr)) {
+            ka_free_pages_exact_ex(vaddr, size);
+            return NULL;
         }
     }
 
@@ -98,11 +79,6 @@ static void *trs_chan_mem_alloc_ddr_dma(struct trs_id_inst *inst, size_t size, p
 static void trs_chan_mem_free_dma(struct trs_id_inst *inst, ka_device_t *dev, void *vaddr, ka_dma_addr_t dma_addr,
                                   size_t size)
 {
-    if ((dev != NULL) && trs_chan_use_coherent_mem(inst)) {
-        hal_kernel_devdrv_dma_free_coherent(dev, size, vaddr, dma_addr);
-        return;
-    }
-
     if (dev != NULL) {
         hal_kernel_devdrv_dma_unmap_single(dev, dma_addr, size, KA_DMA_BIDIRECTIONAL);
     }
@@ -445,7 +421,7 @@ void trs_chan_ops_flush_sqe_cache(struct trs_id_inst *inst, u32 mem_type, void *
 
     if (devdrv_get_connect_protocol(inst->devid) != CONNECT_PROTOCOL_UB) {
         u32 sq_mem_side = trs_chan_get_sqcq_mem_side(mem_type);
-        if (!trs_chan_mem_is_dev_mem(sq_mem_side) && !trs_chan_use_coherent_mem(inst)) {
+        if (trs_chan_mem_is_dev_mem(sq_mem_side) == false) {
             ka_dma_addr_t dma_addr = (ka_dma_addr_t)pa;
             dev = hal_kernel_devdrv_get_pci_dev_by_devid(inst->devid);
             if (dev == NULL) {
@@ -471,7 +447,7 @@ void trs_chan_ops_invalid_cqe_cache(struct trs_id_inst *inst, u32 mem_type, void
     ka_device_t *dev = NULL;
 
     if (devdrv_get_connect_protocol(inst->devid) != CONNECT_PROTOCOL_UB) {
-        if (!trs_chan_mem_is_dev_mem(trs_soc_get_cq_mem_side(inst)) && !trs_chan_use_coherent_mem(inst)) {
+        if (trs_chan_mem_is_dev_mem(trs_soc_get_cq_mem_side(inst)) == false) {
             ka_dma_addr_t dma_addr = (ka_dma_addr_t)pa;
             dev = hal_kernel_devdrv_get_pci_dev_by_devid(inst->devid);
             if (dev == NULL) {

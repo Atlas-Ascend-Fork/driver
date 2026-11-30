@@ -30,9 +30,7 @@
 #include "ka_errno_pub.h"
 #include "ka_task_pub.h"
 #include "dms_feature_pub.h"
-#ifdef CFG_FEATURE_GET_DEV_UUID
 #include "ascend_platform/ascend_platform.h"
-#endif
 
 typedef enum {
     CORE_NUM_A_INDEX = 1,
@@ -628,8 +626,7 @@ STATIC int dms_make_up_uuid(unsigned int phy_id, unsigned int vfid, unsigned int
         return -EINVAL;
     }
 
-    if ((soc_type == SOC_TYPE_CLOUD_V4) || (soc_type == SOC_TYPE_CLOUD_V5) || (soc_type == SOC_TYPE_MINI_V4) ||
-        (soc_type == SOC_TYPE_CLOUD_V7) || (soc_type == SOC_TYPE_MINI_V5)) {
+    if ((soc_type == SOC_TYPE_CLOUD_V4) || (soc_type == SOC_TYPE_CLOUD_V5)) {
         ret = dms_make_up_uuid_by_guid(phy_id, vfid, uuid_info);
     } else {
         ret = dms_make_up_uuid_by_devid(device_id, phy_id, vfid, uuid_info);

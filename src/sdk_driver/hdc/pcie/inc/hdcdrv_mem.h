@@ -21,6 +21,18 @@
 
 struct hdcdrv_mem_pool *find_mem_pool(int pool_type, int dev_id, int len);
 int alloc_mem(struct hdcdrv_mem_pool *pool, void **buf, ka_dma_addr_t *addr, u32 *offset, ka_list_head_t *wait_head);
+#ifdef CFG_FEATURE_MIRROR
+struct mirror_alloc_para {
+    int dev_id;
+    int len;
+    ka_list_head_t *wait_head;
+    int service_type;
+};
+
+extern int alloc_mem_page(int pool_type, struct mirror_alloc_para para, void **buf, ka_dma_addr_t *addr, int *mem_id);
+extern int get_pool_type(int data_len);
+extern void free_mem_page(void *buf, int mem_id);
+#endif
 extern void free_mem(void *buf);
 extern int alloc_mem_pool(int pool_type, int dev_id, u32 segment, u32 num);
 extern void free_mem_pool(int pool_type, int dev_id, u32 segment);

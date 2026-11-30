@@ -22,12 +22,8 @@
 static int ubmm_query_uba_info(u32 udevid, u64 *uba_base, u64 *uba_size)
 {
     struct soc_reg_base_info io_base;
-    u32 udevid_ex = 0;
     int ret;
-
-    (void)uda_get_cur_ns_udevids(&udevid_ex, 1);
-    udevid_ex = (udevid == uda_get_host_id()) ? udevid_ex : udevid; /* Not host_id real dev, change to first udevid. */
-    ret = soc_resmng_dev_get_reg_base(udevid_ex, "UBA_BASE", &io_base);
+    ret = soc_resmng_dev_get_reg_base(udevid, "UBA_BASE", &io_base);
     if (ret != 0) {
         return -EAGAIN;
     }

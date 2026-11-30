@@ -43,10 +43,6 @@ pthread_mutex_t g_devmm_mmap_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static THREAD int g_svm_host_mem_alloc_mode = SVM_HOST_MEM_ALLOCED_BY_MMAP;
 
-#ifndef UVM_OPEN
-static THREAD int g_uvm_host_mem_alloc_mode = UVM_HOST_MEM_ALLOCED_BY_MMAP;
-#endif
-
 void devmm_set_host_mem_alloc_mode(int mode)
 {
     g_svm_host_mem_alloc_mode = mode;
@@ -61,18 +57,6 @@ bool devmm_is_host_pin_memory_map_failed()
 {
     return g_host_pin_memory_map_failed;
 }
-
-#ifndef UVM_OPEN
-void devmm_set_uvm_host_mem_alloc_mode(int mode)
-{
-    g_uvm_host_mem_alloc_mode = mode;
-}
-
-int devmm_get_uvm_host_mem_alloc_mode(void)
-{
-    return g_uvm_host_mem_alloc_mode;
-}
-#endif
 
 #ifndef EMU_ST
 STATIC DVresult devmm_davinci_open(int fd, const char *davinci_sub_name)
@@ -202,16 +186,7 @@ void *devmm_svm_map_by_size(void *mem_map_addr, uint64_t size)
                       ((uint64_t)(uintptr_t)mem_map_addr >= (DEVMM_SVM_MEM_START + DEVMM_SVM_MEM_SIZE))) ?
                          DEVMM_MAP_NPTMV :
                          0;
-#ifndef UVM_OPEN
-    int fix_va_flag = ((uint64_t)(uintptr_t)mem_map_addr == DEVMM_UVM_MEM_START ||
-                       (uint64_t)(uintptr_t)mem_map_addr == DEVMM_SOMA_MEM_START) ?
-                          1 :
-                          0;
-    return devmm_svm_map_with_flag(mem_map_addr, size, flags, fix_va_flag);
-#else
-    int fix_va_flag = ((uint64_t)(uintptr_t)mem_map_addr == DEVMM_SOMA_MEM_START) ? 1 : 0;
-    return devmm_svm_map_with_flag(mem_map_addr, size, flags, fix_va_flag);
-#endif
+    return devmm_svm_map_with_flag(mem_map_addr, size, flags, 0);
 }
 
 STATIC int devmm_svm_get_mmap_para(struct devmm_mmap_addr_seg *segs, uint32_t *seg_num)
@@ -252,9 +227,6 @@ static DVresult devmm_get_svm_map_err_result(int side)
     if (side == SVM_MASTER_SIDE) {
         /* When asan is enable or host os not support mmap 8T */
         g_mmap_seg_num = 0;
-#ifndef UVM_OPEN
-        devmm_set_uvm_host_mem_alloc_mode(UVM_HOST_MEM_ALLOCED_BY_MALLOC);
-#endif
         devmm_set_host_mem_alloc_mode(SVM_HOST_MEM_ALLOCED_BY_MALLOC);
         return DRV_ERROR_NONE;
     } else {

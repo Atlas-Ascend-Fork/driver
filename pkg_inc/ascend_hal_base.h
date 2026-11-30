@@ -706,17 +706,7 @@ struct capability_group_info {
     unsigned int vfid;
     unsigned int poolid;
     unsigned int poolid_max;
-    unsigned char use_l2cache;
-    unsigned char res[(COMPUTE_GROUP_INFO_RES_NUM - AICORE_MASK_NUM - 1) * 4 + 3]; // * 4 + 3 means reserved space left
-};
-
-#define CAPABILITY_MULTI_GROUP_NUM_MAX 4
-
-struct capability_multi_group_info {
-    unsigned int ts_id;     /* TS type: 0=P die, 1=F die */
-    unsigned int rsv[2];    /* reserved */
-    unsigned int group_num; /* group count, (0, CAPABILITY_MULTI_GROUP_NUM_MAX] */
-    struct capability_group_info group_info[CAPABILITY_MULTI_GROUP_NUM_MAX];
+    unsigned int res[COMPUTE_GROUP_INFO_RES_NUM - AICORE_MASK_NUM];
 };
 
 #define MAX_CHIP_NAME 32
@@ -814,9 +804,6 @@ DLLEXPORT drvError_t halDeviceClose(uint32_t devid, halDevCloseIn *in);
  * @return 0 success, others for fail
  */
 DLLEXPORT drvError_t halRepairFault(uint32_t devid, halRepairFaultInfo *info);
-
-#define HAL_PROC_RES_BACKUP_INCLUDE_OPTIONAL (1ULL << 0U)
-#define HAL_PROC_RES_RESTORE_INCLUDE_OPTIONAL (1ULL << 0U)
 
 typedef struct hal_proc_res_backup_info {
     uint64_t reserve[8]; // reserved parameter
@@ -988,8 +975,8 @@ DLLEXPORT drvError_t halGetDevProbeList(uint32_t *devices, uint32_t len);
  * @brief The device side and the host side both obtain the host IDs of all the current devices.
  * If called in a container, get the host IDs of all devices in the current container.
  * @attention null
- * @param [out] devices  device id Array
  * @param [in]  len  Array length
+ * @param [out] devices  device id Array
  * @return   0 for success, others for fail
  */
 DLLEXPORT drvError_t drvGetDevIDs(uint32_t *devices, uint32_t len);
@@ -1728,8 +1715,8 @@ DLLEXPORT drvError_t drvMemRead(uint32_t devId, MEM_CTRL_TYPE memType, uint32_t 
  * @param [in]  devId  : device physical id
  * @param [in]  memType: MEM_CTRL_TYPE
  * @param [in]  offset : bbox offset
- * @param [in]  value : write value
  * @param [in]  len : length of write content
+ * @param [out] value : write value
  * @return   0 for success, others for fail
  */
 DLLEXPORT drvError_t drvMemWrite(uint32_t devId, MEM_CTRL_TYPE memType, uint32_t offset, uint8_t *value, uint32_t len);
@@ -2063,9 +2050,6 @@ typedef drvError_t DVresult;
 #define DV_MEM_LOCK_HOST_AGENT 0x0040
 #define DV_MEM_USER_MALLOC 0x0080
 #define DV_MEM_USER_REGISTER 0x0100
-#define DV_MEM_UVM 0x0200
-
-#define DV_MEM_SOMA 0x0400
 
 #define DV_MEM_RESV 8
 struct DVattribute {
@@ -2286,8 +2270,6 @@ DLLEXPORT DV_OFFLINE drvError_t halSdmaBatchCopy(void *dst[], void *src[], size_
  * @attention
  * 1. The memory management module does not verify the length of ByteCount. You need to ensure that the length is valid
  * 2. D2D convert don't support same device.
- * 3. Each convert will occupy host memory. It needs to be destroyed promptly after use to avoid memory noise
- * accumulation.
  * @param [in] p_src: source address (virtual address)
  * @param [in] p_dst: destination address (virtual address)
  * @param [in] len: length of the address that needs to be converted.
@@ -2366,16 +2348,6 @@ DLLEXPORT DV_ONLINE DVresult halMemcpyWait(struct DMA_ADDR *dma_addr);
  */
 DLLEXPORT DV_ONLINE DVresult drvMemPrefetchToDevice(DVdeviceptr dev_ptr, size_t len, DVdevice device);
 
-#ifndef UVM_OPEN
-DLLEXPORT int halGetCurrentThreadNumaNode(void);
-
-DLLEXPORT DVresult halMemManagedPrefetch(DVdeviceptr ptr, size_t size, struct drv_uvm_location location,
-                                         unsigned int flags);
-
-DLLEXPORT DVresult halMemManagedPrefetchBatch(DVdeviceptr *ptrs, size_t *sizes, size_t count,
-                                              struct drv_uvm_location *prefetchLocs, size_t *prefetchLocIdxs,
-                                              size_t numPrefetchLocs, unsigned long long flags);
-#endif
 /**
  * @ingroup driver
  * @brief Create a share corresponding to vptr based on name
@@ -2625,7 +2597,6 @@ DLLEXPORT DV_ONLINE int drvMemDeviceClose(uint32_t devid);
  * first successful registration.
  * 9. Host mem map to device scene, we recommend src_ptr is aligned, otherwise halHostRegister time-consuming
  * and page_table overhead will higher.
- * 10. In a confidential VM, MEM_REGISTER_HOST_PINNED supports host memory allocated by halMemAlloc.
  * @param [in] src_ptr: requested the src share memory pointer, srcPtr must be page aligned.
  * @param [in] size: requested byte size.
  * @param [in] flag:  requested memory parameter, the flag is made by map type and proc type.
@@ -2639,9 +2610,8 @@ DLLEXPORT drvError_t halHostRegister(void *src_ptr, UINT64 size, UINT32 flag, UI
 /**
  * @ingroup driver
  * @brief This command is used to unregister src share memory.
- * @attention For a user malloc address, halHostUnregister must not run concurrently with a synchronous memory copy
- *            using the same address. The caller must ensure that the copy has completed before unregistering the
- *            address.
+ * @attention In UB interconnect scenario, concurrent call of halHostUnregisterEx and drvMemcpy on the same
+ *            VA is not supported.
  * @param [in] src_ptr: requested the src share memory pointer.
  * @param [in] devid:  requested input device id when srcPtr isn't in svm range.
  * @return DRV_ERROR_NONE : success
@@ -2652,8 +2622,7 @@ DLLEXPORT drvError_t halHostUnregister(void *src_ptr, UINT32 devid);
 /**
  * @ingroup driver
  * @brief This command is used to unregister src share memory.
- * @attention In UB interconnect scenario, concurrent call of halHostUnregisterEx and drvMemcpy on the same
- *            VA is not supported.
+ * @attention null
  * @param [in] src_ptr: requested the src share memory pointer.
  * @param [in] devid:  requested input device id when srcPtr isn't in svm range.
  * @param [in] flag:   made by map_type and proc_type. Only DEV_MEM_MAP_HOST request map_type input, others judge type
@@ -2705,14 +2674,9 @@ DLLEXPORT drvError_t halHostRegisterCapabilities(uint32_t devid, uint32_t acc_mo
  * 6. For Ascend310B,Ascend910,Ascend310P,Ascend910B,Ascend910_93,
  *    The maximum virtual memory(no page) applied for at a time is 128GB.
  * 7. Sensitive information cannot be stored in this memory.
- * 8. The maximum size of a single memory allocation request through this function must not exceed 512GB.
- *    Exceeding this limit may result in allocation failure.
- * 9. MEM_DEV_PRIVATE identifies device-private business data. It is supported only in a confidential VM and does
- * not
- * support copy interfaces.
- * @param [out] pp:  level-2 pointer that stores the address of the allocated memory pointer.
  * @param [in] size: requested byte size.
  * @param [in] flag:  requested memory parameter.
+ * @param [out] pp:  level-2 pointer that stores the address of the allocated memory pointer.
  * @return DRV_ERROR_NONE : success
  * @return DV_ERROR_XXX : set fail
  */
@@ -2740,37 +2704,6 @@ DLLEXPORT drvError_t halMemFree(void *pp);
  * @return DV_ERROR_XXX : set fail
  */
 DLLEXPORT drvError_t halMemAdvise(DVdeviceptr ptr, size_t count, unsigned int type, DVdevice device);
-
-#ifndef UVM_OPEN
-/**
- * @ingroup driver
- * @brief This command is used to advise UVM memory.
- * @attention When advise continuty virtual memory to different devices, only support the devices in same os.
- * @param [in] ptr: uvm memory pointer, ptr must be 2MB page aligned.
- * @param [in] size: byte size
- * @param [in] advise: advise type parameter.
- * @param [in] location: uvm memlocation.
- * @return DRV_ERROR_NONE : success
- * @return DV_ERROR_XXX : set fail
- */
-DLLEXPORT drvError_t halMemManagedAdvise(DVdeviceptr ptr, size_t size, uint32_t advise,
-                                         struct drv_uvm_location location);
-
-/**
- * @ingroup driver
- * @brief This command is used to get the attributes of the memory which are managed.
- * @attention Do not exceed the range.
- * @param [in] attribute: enumerate the memory attributes.
- * @param [in] ptr: requested the svm memory pointer, ptr must be page aligned.
- * @param [in] size: requested byte size.
- * @param [in] data: store the final result -- the memory has the attribute or not.
- * @param [in] dataSize: requested input device id.
- * @return DRV_ERROR_NONE : success
- * @return DV_ERROR_XXX : set fail
- */
-DLLEXPORT drvError_t halMemManagedRangeGetAttributes(void **data, size_t *data_sizes, uint32_t *attributes,
-                                                     size_t attribute_num, DVdeviceptr ptr, size_t size);
-#endif
 
 /**
  * @ingroup driver
@@ -2856,9 +2789,7 @@ DLLEXPORT drvError_t halMemAddressFree(void *ptr);
 /**
  * @ingroup driver
  * @brief This command is used to alloc physical memory.
- * @attention
- * 1. Only support ONLINE scene.
- * 2. For MEM_NORMAL_PAGE_TYPE on MEM_DEV_SIDE, it is recommended to call this API no more than 10,000 times per device.
+ * @attention Only support ONLINE scene.
  * @param [in] size: size of the allocation requested, must be aligned by 2M.
  * @param [in] prop: properties of the allocation to create.
  * @param [in] flag: currently unused, must be zero.
@@ -2900,7 +2831,6 @@ DLLEXPORT drvError_t halMemRetainAllocationHandle(drv_mem_handle_t **handle, voi
  * 1. Only support ONLINE scene.
  * 2. If page type is MEM_GIANT_PAGE_TYPE, size and ptr must be aligned by 1G.
  * 3. Shared scene not support sdma copy in ascend950, ascend960, which may lead to unpredictable behavior.
- * 4. If page type is MEM_NORMAL_PAGE_TYPE, it is recommended that the same physical memory be mapped only once.
  * @param [in] ptr: address where memory will be mapped, must be aligned by 2M.
  * @param [in] size: size of the memory mapping, must be aligned by 2M.
  * @param [in] offset: currently unused, must be zero.
@@ -2952,11 +2882,7 @@ DLLEXPORT drvError_t halMemUnmap(void *ptr);
  * 3. halMemSetAccess: ptr and size must be same with halMemMap, halMemGetAccess: ptr and size is in range of set
  * 4. after halMemMap, if handle has owner(witch location pa is created or use witch device pa handle is imported)
  *    the owner location has readwrite prop automatic, not need to set again
- * 5. Repeatedly setting the same address and location to the same access type returns success without remapping.
- * 6. An existing MEM_ACCESS_TYPE_READ or MEM_ACCESS_TYPE_READWRITE setting can be changed to
- *    MEM_ACCESS_TYPE_NONE. Other changes to an existing non-NONE access type return DRV_ERROR_BUSY.
- * 7. Descriptors in one call are processed in order. Repeated locations follow rules 5 and 6 based on the access
- *    type established by the preceding descriptors.
+ * 5. repeat set ptr to same location with different type will return DRV_ERROR_BUSY
  * @param [in] ptr: mapped address.
  * @param [in] size: mapped size.
  * @param [in] desc: va location and access type, when location is device, id is devid;
@@ -3175,19 +3101,6 @@ DLLEXPORT drvError_t halMemGetAddressRange(DVdeviceptr ptr, DVdeviceptr *pbase, 
 
 /**
  * @ingroup driver
- * @brief Check whether the given virtual address falls within the SVM-managed device address range.
- * @attention The interface only checks whether the VA is in the global SVM VA range;
- *            it does not verify that the address has been actually allocated or mapped.
- * @param [in] va - Start virtual address to check.
- * @param [in] size - Byte size of the address range to check (must be > 0).
- * @param [out] is_in_range - Output result: true if the VA is within the SVM-managed range, false otherwise.
- * @return DRV_ERROR_NONE : check operation succeeded, *is_in_range is populated.
- * @return DV_ERROR_XXX : fail (e.g., is_in_range is NULL or size is 0).
- */
-DLLEXPORT drvError_t halMemAddressIsInSvmRange(unsigned long long va, unsigned long long size, bool *is_in_range);
-
-/**
- * @ingroup driver
  * @brief Get memory allocation properties from handle.
  * @param [in] handle - memory handle.
  * @param [out] prop - memory allocation properties.
@@ -3347,7 +3260,7 @@ DLLEXPORT drvError_t halHostGetDevicePointerAddrRange(uint32_t dev_id, struct dr
  *    merges continuous segments with the same token_id, and splits by 256MB.
  * 2. The output segments can be directly used for async copy.
  * @param [in]  dev_id  for host address: target device id; for device address: owner device id.
- * @param [in]  addr_in input address range.
+ * @param [in] addr_in input address range.
  * @param [out] addr_out output array of address ranges.
  * @param [in/out] cnt  input: allocated array size, output: actual count of ranges.
  * @param [in] flag     must be 0 currently.
@@ -5166,7 +5079,7 @@ DLLEXPORT drvError_t halEschedQueryInfo(unsigned int devId, ESCHED_QUERY_TYPE ty
  * @param [in] devId: logic devid
  * @param [in] grpId: group id
  * @param [in] eventId: event id
- * @param [in] qos: event schedule group qos info, maxNum in qos means max event num
+ * @param [in] maxNum: max event num
  * @return   0 for success, others for fail
  */
 DLLEXPORT drvError_t halEschedSetGrpEventQos(unsigned int devId, unsigned int grpId, EVENT_ID eventId,
@@ -5505,7 +5418,6 @@ DLLEXPORT drvError_t halQueueGetQidbyName(unsigned int devId, const char *name, 
  * @ingroup driver
  * @Pause or recover Enqueue event in same queue-group
  * @param [in] struct QueueSubscriber subscriber: info of pause event subscriber
- * @param [in] cmdType: QUE_EVENT_CMD command type
  * @return   0 for success, others for fail
  */
 DLLEXPORT drvError_t halQueueCtrlEvent(struct QueueSubscriber *subscriber, QUE_EVENT_CMD cmdType) ASCEND_HAL_WEAK;
@@ -6053,8 +5965,8 @@ DLLEXPORT DV_ONLINE drvError_t halResUnmap(unsigned int devId, struct res_map_in
 
 /**
  * @ingroup driver
- * @brief read value from resource reg
- * @attention In the host scenario, len must not exceed EVENT_PROC_RSP_LEN bytes.
+ * @brief read or write value to resource reg
+ * @attention null
  * @param [in]  dev_id  : device physical id
  * @param [in]  res_info: see struct res_map_info
  * @param [out] data : read value
@@ -6066,8 +5978,8 @@ DLLEXPORT DV_ONLINE drvError_t halResRead(unsigned int dev_id, struct res_map_in
 
 /**
  * @ingroup driver
- * @brief write value to resource reg
- * @attention In the host scenario, len must not exceed 8 bytes.
+ * @brief read or write value to resource reg
+ * @attention null
  * @param [in]  dev_id  : device physical id
  * @param [in]  res_info: see struct res_map_info
  * @param [in]  data : write value
@@ -6122,116 +6034,6 @@ enum vmng_split_mode {
  * @return   0 for success, others for fail
  */
 DLLEXPORT drvError_t halGetDeviceSplitMode(unsigned int dev_id, unsigned int *mode);
-
-typedef struct {
-    uint64_t poolId;
-    uint32_t devId;
-} soma_mem_pool_t;
-
-typedef struct {
-    drv_mem_handle_type handle_type;
-    struct drv_mem_prop mem_prop;
-    uint64_t va;
-    uint64_t maxSize;
-} soma_mem_pool_prop;
-
-enum soma_mem_pool_attr {
-    SOMA_MEM_POOL_ATTR_RELEASE_THRESHOLD = 0x1,
-
-    SOMA_MEM_POOL_ATTR_RESERVED_MEM_CURRENT = 0x2,
-    SOMA_MEM_POOL_ATTR_RESERVED_MEM_HIGH = 0x3,
-    SOMA_MEM_POOL_ATTR_USED_MEM_CURRENT = 0x4,
-    SOMA_MEM_POOL_ATTR_USED_MEM_HIGH = 0x5
-};
-
-/**
- * @ingroup driver
- * @brief create memory pool
- * @attention null
- * @param [in]  pool: pool info
- * @param [in, out]  prop: pool prop
- * @return   0 for success, others for fail
- */
-DLLEXPORT drvError_t halMemPoolCreate(soma_mem_pool_t pool, soma_mem_pool_prop *prop);
-
-/**
- * @ingroup driver
- * @brief destroy memory pool
- * @attention null
- * @param [in]  pool: pool info
- * @return   0 for success, others for fail
- */
-DLLEXPORT drvError_t halMemPoolDestroy(soma_mem_pool_t pool);
-
-/**
- * @ingroup driver
- * @brief apply for memory from the device memory pool
- * @attention null
- * @param [in]  pool: pool info
- * @param [in]  va: virtual memory address
- * @param [in]  size: memory size
- * @param [in]  policy: memory request policy
- * @return   0 for success, others for fail
- */
-DLLEXPORT DV_ONLINE drvError_t halMemPoolMalloc(soma_mem_pool_t pool, uint64_t va, uint64_t size, int32_t policy);
-
-/**
- * @ingroup driver
- * @brief release memory to the device memory pool
- * @attention null
- * @param [in]  pool: pool info
- * @param [in]  va: virtual memory address
- * @param [in]  size: memory size
- * @param [in]  policy: memory release policy
- * @return   0 for success, others for fail
- */
-DLLEXPORT DV_ONLINE drvError_t halMemPoolFree(soma_mem_pool_t pool, uint64_t va, uint64_t size, int32_t policy);
-
-/**
- * @ingroup driver
- * @brief trigger the memory pool shrinking
- * @attention null
- * @param [in]  pool: pool info
- * @param [in/out]  reservedSize: reserved memory size after shrinking
- * @param [in]  usedSize: busy memory size in memory pool
- * @param [in]  freeSize: free memory size in memory pool
- * @return   0 for success, others for fail
- */
-DLLEXPORT drvError_t halMemPoolTrim(soma_mem_pool_t pool, uint64_t *reservedSize, uint64_t usedSize, uint64_t freeSize);
-
-/**
- * @ingroup driver
- * @brief malloc and free pre-process before operator dispatch
- * @attention null
- * @param [in]  pool: pool info
- * @param [in]  va: virtual memory address
- * @param [in]  size: memory size
- * @param [in]  flag: 0:malloc flag; 1:free flag
- * @return   0 for success, others for fail
- */
-DLLEXPORT drvError_t halMemPoolAsyncConfig(soma_mem_pool_t pool, uint64_t va, uint64_t size, uint32_t flag);
-
-/**
- * @ingroup driver
- * @brief set memory pool attribute
- * @attention null
- * @param [in]  pool: pool info
- * @param [in]  attr: attribute type
- * @param [in]  value: attribute value
- * @return   0 for success, others for fail
- */
-DLLEXPORT drvError_t halMemPoolSetAttr(soma_mem_pool_t pool, enum soma_mem_pool_attr attr, void *value);
-
-/**
- * @ingroup driver
- * @brief get memory pool attribute
- * @attention null
- * @param [in]  pool: pool info
- * @param [in]  attr: attribute type
- * @param [out] value: attribute value
- * @return   0 for success, others for fail
- */
-DLLEXPORT drvError_t halMemPoolGetAttr(soma_mem_pool_t pool, enum soma_mem_pool_attr attr, void *value);
 
 #ifdef __cplusplus
 }

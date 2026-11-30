@@ -496,7 +496,7 @@ int que_uma_send_post_and_wait(struct que_jfs *send_jetty, urma_sge_t *sge, unsi
         return ret;
     }
 
-    if ((cr.status == URMA_CR_ACK_TIMEOUT_ERR) || (cr.status == URMA_CR_REM_DATA_POISON)) {
+    if (cr.status == URMA_CR_ACK_TIMEOUT_ERR) {
         ret = que_recreate_jfs(send_jetty->attr.jfs_depth, send_jetty->jfc_s, send_jetty->devid, &send_jetty->jfs,
                                d2d_flag);
         if (que_unlikely(ret != DRV_ERROR_NONE)) {

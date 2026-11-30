@@ -324,6 +324,7 @@ struct devdrv_manager_info {
     struct tsdrv_drv_ops *drv_ops;
     struct devdrv_lib_serve_master lib_serve;
     struct devdrv_container_table *container_table;
+    ka_mutex_t vdev_info_lock;
 };
 
 #define DEVDRV_HEART_BEAT_SQ_CMD 0xAABBCCDDU
@@ -613,7 +614,6 @@ struct ipc_rsp_ts_group_info {
     unsigned char aicpu_number;     // 0~15
     unsigned char active_sq_number; // 0~31
     unsigned int aicore_mask;       // as output in dsmi_get_capability_group_info/halGetCapabilityGroupInfo
-    unsigned char use_l2cache;
 };
 
 enum {

@@ -856,7 +856,7 @@ drvError_t trs_sqcq_alloc_para_check(uint32_t dev_id, struct halSqCqInputInfo *i
     }
 
     if ((trs_is_alloc_sq(in->type) && (in->sqeSize > TRS_SQCQ_BUFF_LEN)) || (in->cqeSize > TRS_SQCQ_BUFF_LEN) ||
-        (in->type >= DRV_INVALID_TYPE) || ((in->type == DRV_CTRL_TYPE) && (in->sqeDepth <= TRS_CTRL_USE_SQE_NUM))) {
+        (in->type >= DRV_INVALID_TYPE)) {
         trs_err("Invalid para. (dev_id=%u; type=%u; sqe_depth=%u; sqe_size=%u; cqe_depth=%u; cqe_size=%u)\n", dev_id,
                 in->type, in->sqeDepth, in->sqeSize, in->cqeDepth, in->cqeSize);
         return DRV_ERROR_INVALID_VALUE;

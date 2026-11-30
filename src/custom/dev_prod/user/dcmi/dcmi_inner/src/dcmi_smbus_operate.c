@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,18 +19,8 @@
 #include "dcmi_smbus_operate.h"
 
 static char g_smbus_dev_name[I2C_MAX][30] = {
-    "/dev/i2c-0",
-    "/dev/i2c-1",
-    "/dev/i2c-2",
-    "/dev/i2c-3",
-    "/dev/i2c-4",
-    "/dev/i2c-5",
-    "/dev/i2c-6",
-    "/dev/i2c-7",
-    "/dev/i2c-8",
-    "/dev/i2c-9",
-    "/dev/i2c-10",
-    "/dev/i2c-11",
+    "/dev/i2c-0", "/dev/i2c-1", "/dev/i2c-2", "/dev/i2c-3", "/dev/i2c-4",  "/dev/i2c-5",
+    "/dev/i2c-6", "/dev/i2c-7", "/dev/i2c-8", "/dev/i2c-9", "/dev/i2c-10", "/dev/i2c-11",
 };
 
 static int dcmi_smbus_init(unsigned int id)
@@ -48,8 +38,8 @@ static int dcmi_smbus_init(unsigned int id)
     return fd;
 }
 
-static int dcmi_smbus_access(
-    int fd, unsigned char read_write, unsigned char reg, unsigned long size, union i2c_smbus_data *data)
+static int dcmi_smbus_access(int fd, unsigned char read_write, unsigned char reg, unsigned long size,
+                             union i2c_smbus_data *data)
 {
     struct dcmi_smbus_ioctl_data32 args;
     int ret;
@@ -66,9 +56,8 @@ static int dcmi_smbus_access(
     }
 }
 
-
-int dcmi_smbus_write_block(
-    unsigned int id, unsigned int addr, unsigned char reg, unsigned long len, const unsigned char *values)
+int dcmi_smbus_write_block(unsigned int id, unsigned int addr, unsigned char reg, unsigned long len,
+                           const unsigned char *values)
 {
     unsigned int i;
     union i2c_smbus_data data = {0};
@@ -106,8 +95,8 @@ int dcmi_smbus_write_block(
     return DCMI_OK;
 }
 
-int dcmi_smbus_read_block(
-    unsigned int id, unsigned int addr, unsigned char reg, unsigned long len, unsigned char *values)
+int dcmi_smbus_read_block(unsigned int id, unsigned int addr, unsigned char reg, unsigned long len,
+                          unsigned char *values)
 {
     int i;
     union i2c_smbus_data data;

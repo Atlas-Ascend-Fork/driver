@@ -30,15 +30,8 @@ struct dms_event_dfx_sysfs {
     char diagrams_opt;
 };
 
-// clang-format off
 static struct dms_event_dfx_sysfs g_event_dfx = {
-    .channel_devid = 0,
-    .event_list_devid = 0,
-    .mask_list_devid = 0,
-    .diagrams_devid = 0,
-    .diagrams_opt = 'a'
-};
-// clang-format on
+    .channel_devid = 0, .event_list_devid = 0, .mask_list_devid = 0, .diagrams_devid = 0, .diagrams_opt = 'a'};
 
 ssize_t dms_event_dfx_channel_flux_store(const char *buf, size_t count)
 {

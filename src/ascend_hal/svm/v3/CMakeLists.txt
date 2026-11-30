@@ -28,7 +28,6 @@ include(${SVM_USER_DIR}/dbi/svm_dbi.cmake)
 include(${SVM_USER_DIR}/mem_show_cfg/svm_mem_show_cfg.cmake)
 include(${SVM_USER_DIR}/urma_adapt/svm_urma_adapt.cmake)
 include(${SVM_USER_DIR}/apbi/svm_apbi.cmake)
-include(${SVM_USER_DIR}/mem_pool/mem_pool.cmake)
 
 target_sources(devmm_obj PRIVATE
     ${SVM_SRC_FILES}
@@ -40,7 +39,6 @@ list(APPEND SVM_SRC_INC_DIRS
     ${SVM_USER_DIR}/inc/op
     ${SVM_USER_DIR}/inc/share
     ${SVM_USER_DIR}/inc/query
-    ${SVM_USER_DIR}/inc/mem_pool
     ${SVM_USER_DIR}/inc/umc
     ${SVM_USER_DIR}/command/msg
     ${SVM_USER_DIR}/inc/urma_adapt

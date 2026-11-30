@@ -127,10 +127,9 @@ typedef struct mp_attr {
     unsigned int align;         /**< must be power of 2 */
     unsigned long hugePageFlag; /**< huge page support */
     char poolName[BUFF_POOL_NAME_LEN];
-    unsigned int poolType;           /* 00: soft buff/mbuf pool; 01: DQS Mbuf */
-    unsigned int useFlag;            /* 00: normal pool; 01: created by DataGW for inter-chip/inter-domain use. */
-    unsigned int allocFailPrintFlag; /* 0: print; 1: no print */
-    int reserve[BUFF_RESERVE_LEN - 3];
+    unsigned int poolType; /* 00: soft buff/mbuf pool; 01: DQS Mbuf */
+    unsigned int useFlag;  /* 00: normal pool; 01: created by DataGW for inter-chip/inter-domain use. */
+    int reserve[BUFF_RESERVE_LEN - 2];
 } mpAttr;
 
 struct memzone_buff_cfg {

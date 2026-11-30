@@ -195,6 +195,7 @@ static int _svm_smp_pin_mem(u32 udevid, int tgid, u64 va, u64 size, bool is_dev_
 {
     struct smp_ctx *smp_ctx = NULL;
     int ret;
+
     smp_ctx = smp_ctx_get(udevid, tgid);
     if (smp_ctx == NULL) {
         return -ESRCH;

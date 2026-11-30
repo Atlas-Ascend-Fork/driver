@@ -59,7 +59,6 @@ typedef enum {
     POWER_RESUME_MODE_BUTTON,        /* resume by button */
     POWER_RESUME_MODE_TIME,          /* resume by time */
     POWER_RESUME_MODE_TIME_POWEROFF, /* poweroff by time */
-    POWER_RESUME_MODE_TEST_TIME,     /* resume for selftest by time*/
     POWER_RESUME_MODE_MAX,
 } DSMI_LP_RESUME_MODE;
 

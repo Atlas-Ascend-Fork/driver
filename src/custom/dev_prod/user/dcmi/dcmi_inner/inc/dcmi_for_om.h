@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -13,9 +13,15 @@
 
 #ifdef __cplusplus
 #if __cplusplus
-extern "C"{
+extern "C" {
 #endif
 #endif /* __cplusplus */
+
+#ifdef DT_FLAG
+#define STATIC
+#else
+#define STATIC static
+#endif
 
 typedef int (*FN_GET_CARD_NUM_LIST)(int *, int *, int);
 typedef int (*FN_GET_DEVICE_NUM_IN_CARD)(int, int *);
@@ -26,9 +32,8 @@ typedef int (*FN_GET_MEMORY_INFO)(int, int, unsigned long long *);
 typedef int (*FN_GET_DEVICE_UTILIZATION_RATE)(int, int, int, unsigned int *);
 typedef int (*FN_GET_OM_ELABEL_INFO)(int, unsigned char *, unsigned short, unsigned short *);
 typedef int (*FN_SET_OM_ELABEL_INFO)(int, unsigned char *, unsigned short, unsigned short);
-typedef int (*GET_ELABEL_FUNC_HOOKEE)(FN_GET_OM_ELABEL_INFO, FN_GET_OM_ELABEL_INFO,
-                                      FN_GET_OM_ELABEL_INFO, FN_SET_OM_ELABEL_INFO,
-                                      FN_GET_OM_ELABEL_INFO);
+typedef int (*GET_ELABEL_FUNC_HOOKEE)(FN_GET_OM_ELABEL_INFO, FN_GET_OM_ELABEL_INFO, FN_GET_OM_ELABEL_INFO,
+                                      FN_SET_OM_ELABEL_INFO, FN_GET_OM_ELABEL_INFO);
 
 typedef int (*HAL_NPU_FUNC_HOOKEE)(FN_GET_CARD_NUM_LIST, FN_GET_DEVICE_NUM_IN_CARD, FN_GET_DEVICE_HEALTH,
                                    FN_GET_DEVICE_TEMPERATURE, FN_GET_DEVICE_POWER_INFO, FN_GET_MEMORY_INFO,

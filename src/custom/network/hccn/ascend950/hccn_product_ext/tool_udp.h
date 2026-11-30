@@ -19,10 +19,11 @@
 #define UDP_SPORT_CFG_MAX_LEN 512
 
 // UDP配置条目解析结果结构体
-#define UDP_CFG_MODE_STR_LEN    32
-#define UDP_CFG_MODE_DATA_LEN   128
-// 配置条目缓冲区最大长度：dev_name(64) + mode_str(32) + sport(最大5位) + 2个冒号 + 1个'\0'
-#define UDP_CFG_ENTRY_BUF_LEN   (UDP_SPORT_DEV_NAME_LEN + UDP_CFG_MODE_STR_LEN + 5 + 2 + 1)
+#define UDP_CFG_MODE_STR_LEN 32
+#define UDP_CFG_MODE_DATA_LEN 128
+// 配置条目缓冲区最大长度：dev_name(64) + mode_str(32) + mode_data(最大:sport(5位):max_sport(5位)=11位) + 2个冒号 +
+// 1个'\0'
+#define UDP_CFG_ENTRY_BUF_LEN (UDP_SPORT_DEV_NAME_LEN + UDP_CFG_MODE_STR_LEN + 11 + 2 + 1)
 typedef struct {
     char dev_name[UDP_SPORT_DEV_NAME_LEN];
     char mode_str[UDP_CFG_MODE_STR_LEN];

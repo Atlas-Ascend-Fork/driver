@@ -203,7 +203,7 @@ STATIC bbox_status bbox_proc_data(u32 phy_id, int logic_id, const dump_data_conf
         if (ret == DRV_ERROR_NOT_SUPPORT) {
             return ret;
         }
-        BBOX_ERR_CTRL(BBOX_ERR, return BBOX_FAILURE, "read data[%s] failed.", config->name);
+        BBOX_ERR_CTRL(BBOX_ERR, return ret, "read data[%s] failed.", config->name);
     }
     if (strcmp(config->name, "vmcore_stat") == 0) {
         if (*(u32 *)buffer == FLAG_ALL_DONE) {
@@ -394,6 +394,9 @@ bbox_status bbox_dump_excep_event(u32 phy_id, const char *path, enum EXCEPTION_E
                 BBOX_ERR("[%s] dump type[%s] failed.", bbox_get_dev_str(phy_id, logic_id, dev_buf, sizeof(dev_buf)),
                          name);
                 dump_done = false;
+            }
+            if (ret == DRV_ERROR_CALL_NO_RETRY) {
+                break;
             }
             continue;
         }

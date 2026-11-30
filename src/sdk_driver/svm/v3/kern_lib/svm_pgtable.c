@@ -243,22 +243,13 @@ static inline u64 svm_make_pgprot_val(bool is_noncache, bool is_rdonly)
     }
 }
 
-static ka_mm_pgprot_t svm_make_pgprot(struct svm_pgtlb_attr *attr, bool is_local_mem)
+static ka_mm_pgprot_t svm_make_pgprot(struct svm_pgtlb_attr *attr)
 {
-    ka_mm_pgprot_t prot;
-
     if (attr->is_writecombine) {
-        prot = ka_mm_pgprot_writecombine(__ka_pgprot(svm_make_pgprot_val(attr->is_noncache, attr->is_rdonly)));
-    } else {
-        prot = __ka_pgprot(svm_make_pgprot_val(attr->is_noncache, attr->is_rdonly));
+        return ka_mm_pgprot_writecombine(__ka_pgprot(svm_make_pgprot_val(attr->is_noncache, attr->is_rdonly)));
     }
 
-    if (!run_in_confidential_virtual_mach()) {
-        return prot;
-    }
-
-    /* Local RAM is private in a confidential VM, while peer memory must remain shared. */
-    return is_local_mem ? ka_mm_pgprot_encrypted(prot) : ka_mm_pgprot_decrypted(prot);
+    return __ka_pgprot(svm_make_pgprot_val(attr->is_noncache, attr->is_rdonly));
 }
 
 #ifndef EMU_ST /* Simulation ST ignore pte */
@@ -457,7 +448,7 @@ int svm_remap_pages(ka_vm_area_struct_t *vma, u64 va, ka_page_t **pages, u64 pag
     enum svm_page_granularity gran = svm_page_size_to_page_gran(pgtlb_attr->page_size);
     u64 page_size = pgtlb_attr->page_size;
     u64 total_size = page_num * page_size;
-    ka_mm_pgprot_t prot = svm_make_pgprot(pgtlb_attr, true);
+    ka_mm_pgprot_t prot = svm_make_pgprot(pgtlb_attr);
     unsigned long stamp = ka_jiffies;
     u64 i;
 
@@ -520,7 +511,7 @@ int svm_remap_phys(ka_vm_area_struct_t *vma, u64 va, struct svm_pa_seg pa_seg[],
 {
     enum svm_page_granularity gran = svm_page_size_to_page_gran(pgtlb_attr->page_size);
     u64 page_size = pgtlb_attr->page_size;
-    ka_mm_pgprot_t prot = svm_make_pgprot(pgtlb_attr, svm_pa_is_local_mem(pa_seg[0].pa));
+    ka_mm_pgprot_t prot = svm_make_pgprot(pgtlb_attr);
     unsigned long stamp = ka_jiffies;
     u64 start, i, total_size;
 

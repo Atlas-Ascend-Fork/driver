@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 
 #ifdef __cplusplus
 #if __cplusplus
-extern "C"{
+extern "C" {
 #endif
 #endif /* __cplusplus */
 
@@ -33,50 +33,50 @@ extern "C"{
 #define SHIFT_SIXTEEN_BITS 16
 
 struct dcmi_ipmi_addr {
-    int   addr_type;
+    int addr_type;
     short channel;
-    char  data[IPMI_MAX_ADDR_SIZE];
+    char data[IPMI_MAX_ADDR_SIZE];
 };
 
 struct dcmi_ipmi_msg {
-    unsigned char     netfn;
-    unsigned char       cmd;
+    unsigned char netfn;
+    unsigned char cmd;
     unsigned short data_len;
-    unsigned char     *data;
+    unsigned char *data;
 };
 
 struct dcmi_ipmi_req {
-    unsigned char      *req_addr;
-    unsigned int    req_addr_len;
-    long               req_msgid;
-    struct dcmi_ipmi_msg      req_msg;
+    unsigned char *req_addr;
+    unsigned int req_addr_len;
+    long req_msgid;
+    struct dcmi_ipmi_msg req_msg;
 };
 
 struct dcmi_ipmi_req_settime {
-    struct dcmi_ipmi_req    req;
-    int                 retries;
-    unsigned int  retry_time_ms;
+    struct dcmi_ipmi_req req;
+    int retries;
+    unsigned int retry_time_ms;
 };
 
 struct dcmi_ipmi_recv {
-    int       recv_type;
+    int recv_type;
     unsigned char *recv_addr;
-    int        recv_addr_len;
-    long          recv_msgid;
+    int recv_addr_len;
+    long recv_msgid;
     struct dcmi_ipmi_msg recv_msg;
 };
 
 struct dcmi_ipmi_system_interface_addr {
-    int           addr_type;
-    short           channel;
-    unsigned char       lun;
+    int addr_type;
+    short channel;
+    unsigned char lun;
 };
 
 struct dcmi_ipmi_ipmb_addr {
-    int            addr_type;
-    short            channel;
+    int addr_type;
+    short channel;
     unsigned char slave_addr;
-    unsigned char        lun;
+    unsigned char lun;
 };
 
 struct ipmi_get_hardware_reg_info_req {
@@ -95,7 +95,6 @@ struct ipmi_get_hardware_reg_info_rsp {
     unsigned char reg_value; // Data. 实际返回的数据可能小于等于读取长度Length.
 };
 
-
 int dcmi_ipmi_reset_npu(int slot_id, int chip_id);
 int dcmi_ipmi_get_npu_outband_channel_state(int *channel_state);
 int dcmi_ipmi_reset_npu_910_93(int card_id);
@@ -113,4 +112,3 @@ int dcmi_ipmi_get_npu_outband_channel_state(int *channel_state);
 #endif /* __cplusplus */
 
 #endif /* __DCMI_IPMI_H__ */
-

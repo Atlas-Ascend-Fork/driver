@@ -12,7 +12,6 @@
  */
 #include "ka_common_pub.h"
 #include "ka_memory_pub.h"
-#include "kernel_cgroup_mem_adapt.h"
 #include "trs_chan.h"
 #include "trs_rsv_mem.h"
 #include "trs_chan_mem.h"
@@ -27,7 +26,6 @@ static void trs_chan_mem_make_exact(ka_page_t *p, u32 order, size_t size)
         return;
     }
     ka_mm_split_page(p, order);
-    ka_split_page_memcg(p, order);
     alloced_num = 1ull << order;
     page_num = KA_MM_PAGE_ALIGN(size) / KA_MM_PAGE_SIZE;
 

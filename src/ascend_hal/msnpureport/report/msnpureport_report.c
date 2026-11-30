@@ -47,7 +47,6 @@
 #define RECV_BUFF_SIZE (1024 * 1024 + sizeof(LogReportMsg))
 #define MAX_RETRY_TIME 3
 #define RETRY_WAIT_TIME 10000
-#define MSN_ACK_SEND_TIMEOUT_MS 3000 // 3s, align with typical hdc kernel session default send timeout
 #define FAULT_EVENT_RETRY_TIMES 2U
 #define SLOGD_WAIT_TIME 9 // 9s
 #define MAX_RECV_TIMEOUT_COUNT 5
@@ -774,9 +773,8 @@ STATIC int32_t MsnSyncDeviceUBInfo(uint32_t devId, uint32_t ubDataType, const ch
 {
     int ret = 0;
     ret = getDrvUBInfo(devId, ubDataType, buffer, bufferSizePtr);
-    ONE_ACT_WARN_LOG(ret != DRV_ERROR_NONE, return EN_ERROR,
-                     "Can not get device ub info, "
-                     "device id:%u ub info:%u, err=%d.",
+    ONE_ACT_WARN_LOG(ret != DRV_ERROR_NONE, return EN_ERROR, "Can not get device ub info, \
+        device id:%u ub info:%u, err=%d.",
                      devId, ubDataType, ret);
     const char *fileName = GetUBInfoFileName(ubDataType);
     char fullFileName[MMPA_MAX_PATH + 1] = {0};
@@ -1211,16 +1209,11 @@ static void MsnReportSaveSlog(uint32_t devId, uint32_t timeout, void **handle, T
             continue;
         }
 
-        const int32_t ackRet = AdxSendMsgTimeout((AdxCommHandle)(*handle), HDC_END_MSG, strlen(HDC_END_MSG),
-                                                 MSN_ACK_SEND_TIMEOUT_MS);
+        if (AdxSendMsg((AdxCommHandle)(*handle), HDC_END_MSG, strlen(HDC_END_MSG)) != EN_OK) {
+            SELF_LOG_WARN("Can not send response message.");
+        }
         (void)MsnFileMgrWriteDeviceSlog(buffer, bufLen, (uint32_t)threadArgInfo->devOsId);
         (void)memset_s(buffer, bufLen, 0, bufLen);
-        if (ackRet != EN_OK) {
-            // hdc send timeout means the peer queue is full or abnormal; release the session so the
-            // next loop iteration recreates the long link, which rebuilds the hdc channel.
-            SELF_LOG_WARN("Can not send response message, release session and recreate. (devId=%u)", devId);
-            MsnReportReleaseHandle(handle);
-        }
     }
     XFREE(buffer);
 }
@@ -1277,7 +1270,7 @@ static int32_t MsnReportConnectToLogDaemon(void **handle, uint32_t timeout, int3
     char devOsId[ACK_LEN] = {0};
     ret = sprintf_s(devOsId, ACK_LEN, "dev-os-%d", devMasterId);
     ONE_ACT_ERR_LOG(ret == -1, return EN_ERROR, "Call sprintf_s failed for devOsId.");
-    ret = AdxSendMsgTimeout(*handle, devOsId, (uint32_t)strlen(devOsId), MSN_ACK_SEND_TIMEOUT_MS);
+    ret = AdxSendMsg(*handle, devOsId, (uint32_t)strlen(devOsId));
     if (ret != IDE_DAEMON_OK) {
         SELF_LOG_ERROR("Send dev os id failed.");
         MsnReportReleaseHandle(handle);

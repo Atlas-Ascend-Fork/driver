@@ -213,7 +213,7 @@ static int trs_sq_shr_info_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_
     }
     sq_ctx->shr_info.len = KA_MM_PAGE_SIZE;
 
-    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_MEM, false, uio_info->sq_ctrl_addr[TRS_UIO_SHR_INFO],
+    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_MEM, uio_info->sq_ctrl_addr[TRS_UIO_SHR_INFO],
                         ka_mm_virt_to_phys(sq_ctx->shr_info.kva), KA_MM_PAGE_SIZE);
     ret = trs_remap_sq(proc_ctx, ts_inst, &map_para);
     if (ret != 0) {
@@ -250,7 +250,7 @@ static void trs_sq_reg_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_i
     int ret;
 
     /* head reg addr not page align */
-    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_RO_REG, true, uio_info->sq_ctrl_addr[TRS_UIO_HEAD_REG],
+    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_RO_REG, uio_info->sq_ctrl_addr[TRS_UIO_HEAD_REG],
                         KA_DRIVER_ALIGN_DOWN(sq_info->head_addr, KA_MM_PAGE_SIZE), KA_MM_PAGE_SIZE);
     ret = trs_remap_sq(proc_ctx, ts_inst, &map_para);
     if (ret == 0) {
@@ -263,7 +263,7 @@ static void trs_sq_reg_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_i
     }
 
     /* tail reg addr not page align */
-    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_RO_REG, true, uio_info->sq_ctrl_addr[TRS_UIO_TAIL_REG],
+    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_RO_REG, uio_info->sq_ctrl_addr[TRS_UIO_TAIL_REG],
                         KA_DRIVER_ALIGN_DOWN(sq_info->tail_addr, KA_MM_PAGE_SIZE), KA_MM_PAGE_SIZE);
     ret = trs_remap_sq(proc_ctx, ts_inst, &map_para);
     if (ret == 0) {
@@ -303,8 +303,7 @@ static int trs_sq_mem_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_in
         return 0;
     }
 
-    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_MEM, uio_info->soft_que_flag == 0, uio_info->sq_que_addr,
-                        sq_info->sq_phy_addr, que_mem_len);
+    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_MEM, uio_info->sq_que_addr, sq_info->sq_phy_addr, que_mem_len);
 
     if (sq_info->addr_num > 1 && sq_info->sq_pa_wraper_list != NULL) {
         map_para.pa_wraper_list = sq_info->sq_pa_wraper_list;
@@ -365,7 +364,7 @@ int trs_sq_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst
     }
 
     /* head addr not page align */
-    trs_remap_fill_para(&map_para, sq_reg_type, sq_reg_type == TRS_MAP_TYPE_REG, uio_info->sq_ctrl_addr[TRS_UIO_HEAD],
+    trs_remap_fill_para(&map_para, sq_reg_type, uio_info->sq_ctrl_addr[TRS_UIO_HEAD],
                         KA_DRIVER_ALIGN_DOWN(sq_info->head_addr, KA_MM_PAGE_SIZE), KA_MM_PAGE_SIZE);
     uio_info->sq_ctrl_addr[TRS_UIO_HEAD] += sq_info->head_addr % KA_MM_PAGE_SIZE;
     ret = trs_sq_head_remap(proc_ctx, ts_inst, sq_ctx, &map_para);
@@ -374,7 +373,7 @@ int trs_sq_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst
     }
 
     /* tail addr not page align */
-    trs_remap_fill_para(&map_para, sq_reg_type, sq_reg_type == TRS_MAP_TYPE_REG, uio_info->sq_ctrl_addr[TRS_UIO_TAIL],
+    trs_remap_fill_para(&map_para, sq_reg_type, uio_info->sq_ctrl_addr[TRS_UIO_TAIL],
                         KA_DRIVER_ALIGN_DOWN(sq_info->tail_addr, KA_MM_PAGE_SIZE), KA_MM_PAGE_SIZE);
     uio_info->sq_ctrl_addr[TRS_UIO_TAIL] += sq_info->tail_addr % KA_MM_PAGE_SIZE;
     ret = trs_sq_tail_remap(proc_ctx, ts_inst, sq_ctx, &map_para);
@@ -383,7 +382,7 @@ int trs_sq_remap(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst
     }
 
     /* db addr not page align */
-    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_REG, true, uio_info->sq_ctrl_addr[TRS_UIO_DB],
+    trs_remap_fill_para(&map_para, TRS_MAP_TYPE_REG, uio_info->sq_ctrl_addr[TRS_UIO_DB],
                         KA_DRIVER_ALIGN_DOWN(sq_info->db_addr, KA_MM_PAGE_SIZE), KA_MM_PAGE_SIZE);
     uio_info->sq_ctrl_addr[TRS_UIO_DB] += sq_info->db_addr % KA_MM_PAGE_SIZE;
     ret = trs_sq_db_remap(proc_ctx, ts_inst, sq_ctx, &map_para);

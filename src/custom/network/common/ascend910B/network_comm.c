@@ -105,6 +105,7 @@ out_get_self_home:
     return ret;
 }
 
+#ifdef CFG_SOC_PLATFORM_CLOUD
 int get_tls_config_path(char *path, unsigned int path_len)
 {
     int ret, ret_val;
@@ -195,7 +196,7 @@ STATIC int get_saved_tls_config_file_path(char *path, unsigned int path_len, con
     int ret, ret_val;
     struct passwd *pwd = getpwuid(getuid());
     CHK_PRT_RETURN(pwd == NULL, roce_err("pwd is NULL! getpwuid fail, errno:%d", errno), -EINVAL);
-    
+
     if (pwd->pw_name == NULL) {
         roce_err("pwd->pw_name is NULL, errno:%d", errno);
         ret = -EINVAL;
@@ -321,8 +322,8 @@ int set_tls_enable_to_hcdev(unsigned int chip_id, unsigned int tls_enable)
 
 STATIC int get_tls_enable_from_hcdev(unsigned int chip_id, const char *name, unsigned char *buf, bool flash_buf)
 {
-    struct hccn_tls_enable enable_info = { 0 };
-    struct tls_cert_mng_info_v2 *mng_info = NULL;
+    struct hccn_tls_enable enable_info = {0};
+    struct tls_cert_mng_info *mng_info = NULL;
     int ret, ret_val;
     int err_buf;
     int fd = -1;
@@ -353,7 +354,7 @@ STATIC int get_tls_enable_from_hcdev(unsigned int chip_id, const char *name, uns
         return ret;
     }
 
-    mng_info = (struct tls_cert_mng_info_v2 *)buf;
+    mng_info = (struct tls_cert_mng_info *)buf;
     if (enable_info.customer_setting == 1) { // 如果客户修改过enable状态，就从ko中读取，否则从flash中读取
         mng_info->tls_enable = enable_info.enable;
         roce_info("Read enable status from hccn_cdev.ko success.");
@@ -373,7 +374,7 @@ STATIC int get_tls_enable_from_hcdev(unsigned int chip_id, const char *name, uns
 
 STATIC int get_flash_tls_config(unsigned int chip_id, const char *name, unsigned char *buf, unsigned int *buf_size)
 {
-    struct tls_cert_mng_info_v2 mng_info = { 0 };
+    struct tls_cert_mng_info mng_info = {0};
     int ret;
 
     ret = dev_read_flash(chip_id, name, buf, buf_size);
@@ -397,8 +398,8 @@ STATIC int get_flash_tls_config(unsigned int chip_id, const char *name, unsigned
     return 0;
 }
 
-int tls_get_user_config(unsigned int save_mode, unsigned int chip_id, const char *name,
-    unsigned char *buf, unsigned int *buf_size)
+int tls_get_user_config(unsigned int save_mode, unsigned int chip_id, const char *name, unsigned char *buf,
+                        unsigned int *buf_size)
 {
     char file_path[TLS_HOST_SAVE_PATH_LEN] = {0};
     int ret;
@@ -441,16 +442,16 @@ int tls_get_user_config(unsigned int save_mode, unsigned int chip_id, const char
 
 void tls_get_enable_info(unsigned int save_mode, unsigned int chip_id, unsigned char *buf, unsigned int buf_size)
 {
-    struct tls_cert_mng_info_v2 *mng_info = NULL;
+    struct tls_cert_mng_info *mng_info = NULL;
     int ret;
 
     if (buf == NULL) {
         roce_err("Buf is NULL. (chip_id=%u)", chip_id);
         return;
     }
-    if (buf_size != sizeof(struct tls_cert_mng_info_v2)) {
-        roce_err("The parameter is error. (buf_size:%u != %lu; chip_id=%u)",
-            buf_size, sizeof(struct tls_cert_mng_info_v2), chip_id);
+    if (buf_size != sizeof(struct tls_cert_mng_info)) {
+        roce_err("The parameter is error. (buf_size:%u != %lu; chip_id=%u)", buf_size, sizeof(struct tls_cert_mng_info),
+                 chip_id);
         return;
     }
 
@@ -467,7 +468,7 @@ void tls_get_enable_info(unsigned int save_mode, unsigned int chip_id, unsigned 
     }
 
     // set magic_words to make sure mng_info is valid
-    mng_info = (struct tls_cert_mng_info_v2 *)buf;
+    mng_info = (struct tls_cert_mng_info *)buf;
     ret = memcpy_s(mng_info->magic_words, TLS_MAGIC_WORDS_LEN, MAGIC_WORD_FOR_TLS, strlen(MAGIC_WORD_FOR_TLS));
     if (ret != 0) {
         roce_err("Memcpy_s failed. (ret=%d; chip_id=%u)", ret, chip_id);
@@ -477,8 +478,8 @@ void tls_get_enable_info(unsigned int save_mode, unsigned int chip_id, unsigned 
     return;
 }
 
-int tls_set_user_config(unsigned int save_mode, unsigned int chip_id, const char *name,
-    unsigned char *buf, unsigned int buf_size)
+int tls_set_user_config(unsigned int save_mode, unsigned int chip_id, const char *name, unsigned char *buf,
+                        unsigned int buf_size)
 {
     int ret;
     char file_path[TLS_HOST_SAVE_PATH_LEN] = {0};
@@ -586,3 +587,4 @@ int tls_get_lock_file_path(char *lock_file_path, unsigned int file_path_len)
 
     return 0;
 }
+#endif

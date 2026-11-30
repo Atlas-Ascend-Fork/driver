@@ -15,6 +15,10 @@
 #include "ds_data.h"
 #include "hccn_log.h"
 
+#define TOOL_PRINT_WARN(fmt, args...)      \
+    do {                                   \
+        fprintf(stdout, fmt "\n", ##args); \
+    } while (0)
 #define OUTBUF_LEN_16 16
 #define OUTBUF_LEN_64 64
 #define OUTBUF_LEN_256 256
@@ -38,11 +42,6 @@
         fprintf(stdout, fmt "\n", ##args); \
     } while (0)
 
-#define TOOL_PRINT_WARN(fmt, args...)      \
-    do {                                   \
-        fprintf(stdout, fmt "\n", ##args); \
-    } while (0)
-
 #define TOOL_PRINT_ERR(fmt, args...)       \
     do {                                   \
         fprintf(stderr, fmt "\n", ##args); \
@@ -52,19 +51,13 @@
 #define TOOL_PRINT_INFO(fmt, args...)               \
     do {                                            \
         fprintf(stdout, fmt "\n", ##args);          \
-        NET_INFO(HAL_MODULE_TYPE_NET, fmt, ##args); \
-    } while (0)
-
-#define TOOL_PRINT_WARN(fmt, args...)               \
-    do {                                            \
-        fprintf(stdout, fmt "\n", ##args);          \
-        NET_WARN(HAL_MODULE_TYPE_NET, fmt, ##args); \
+        DRV_INFO(HAL_MODULE_TYPE_NET, fmt, ##args); \
     } while (0)
 
 #define TOOL_PRINT_ERR(fmt, args...)               \
     do {                                           \
         fprintf(stderr, fmt "\n", ##args);         \
-        NET_ERR(HAL_MODULE_TYPE_NET, fmt, ##args); \
+        DRV_ERR(HAL_MODULE_TYPE_NET, fmt, ##args); \
     } while (0)
 #endif
 

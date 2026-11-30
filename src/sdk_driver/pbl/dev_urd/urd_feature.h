@@ -16,6 +16,7 @@
 #include "pbl/pbl_urd.h"
 #include "ka_system_pub.h"
 #include "ka_base_pub.h"
+#include "ka_task_pub.h"
 
 typedef struct tag_dms_feature_arg {
     u32 devid;
@@ -44,6 +45,7 @@ typedef struct tag_dms_feature_node {
     u32 proc_num;
     u32 state;
     FEATURE_STATISTIC_S s;
+    ka_mutex_t lock;
 } DMS_FEATURE_NODE_S;
 
 /* max time 60s */

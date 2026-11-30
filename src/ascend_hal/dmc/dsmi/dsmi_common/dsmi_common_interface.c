@@ -50,9 +50,6 @@
 #include "pbl_urd_common.h"
 #include "udis_user.h"
 #include "dsmi_common_interface.h"
-#ifdef DRV_HOST
-#include "dmc_feature_user.h"
-#endif
 
 #define DSMI_GET_FLASH_COUNT 0xff
 
@@ -2753,7 +2750,7 @@ int dsmi_upgrade_get_component_static_version(int device_id, DSMI_COMPONENT_TYPE
     return ret;
 }
 
-STATIC int dsmi_user_config_item_check(int device_id, const char *config_name)
+STATIC int dsmi_user_config_item_check(const char *config_name)
 {
     int i = 0;
     int len = sizeof(g_user_config_no_support_list) / sizeof(g_user_config_no_support_list[0]);
@@ -2764,24 +2761,7 @@ STATIC int dsmi_user_config_item_check(int device_id, const char *config_name)
         }
     }
 
-    if (strcmp(config_name, UBMEM_RETRY_FLAG_NAME) != 0) {
-        return DRV_ERROR_NONE;
-    }
-#ifdef CFG_FEATURE_SUPPORT_UBMEM_RETRY_FLAG
-#ifdef DRV_HOST
-    if (!dmc_has_feature_id((unsigned int)device_id, DMC_CFG_FEATURE_SUPPORT_UBMEM_RETRY_FLAG)) {
-        return DRV_ERROR_NOT_SUPPORT;
-    } else {
-        return DRV_ERROR_NONE;
-    }
-#else
-    (void)device_id;
     return DRV_ERROR_NONE;
-#endif
-#else
-    (void)device_id;
-    return DRV_ERROR_NOT_SUPPORT;
-#endif
 }
 
 int dsmi_get_user_config(int device_id, const char *config_name, unsigned int buf_size, unsigned char *buf)
@@ -2802,7 +2782,7 @@ int dsmi_get_user_config(int device_id, const char *config_name, unsigned int bu
         return DRV_ERROR_PARA_ERROR;
     }
 
-    ret = dsmi_user_config_item_check(device_id, config_name);
+    ret = dsmi_user_config_item_check(config_name);
     if (ret != 0) {
         DEV_MON_EX_NOTSUPPORT_ERR(ret, "User config not support. (device_id=%d; ret=%d)\n", device_id, ret);
         return ret;
@@ -2838,7 +2818,7 @@ int dsmi_set_user_config(int device_id, const char *config_name, unsigned int bu
         return DRV_ERROR_PARA_ERROR;
     }
 
-    ret = dsmi_user_config_item_check(device_id, config_name);
+    ret = dsmi_user_config_item_check(config_name);
     if (ret != 0) {
         DEV_MON_EX_NOTSUPPORT_ERR(ret, "User config not support. (device_id=%d; ret=%d)\n", device_id, ret);
         return ret;
@@ -2885,7 +2865,7 @@ int dsmi_clear_user_config(int device_id, const char *config_name)
         return DRV_ERROR_PARA_ERROR;
     }
 
-    ret = dsmi_user_config_item_check(device_id, config_name);
+    ret = dsmi_user_config_item_check(config_name);
     if (ret != 0) {
         DEV_MON_EX_NOTSUPPORT_ERR(ret, "User config not support. (device_id=%d; ret=%d)\n", device_id, ret);
         return ret;
@@ -3722,11 +3702,11 @@ int dsmi_create_capability_group(int device_id, int ts_id, struct dsmi_capabilit
         DEV_MON_ERR("group info is null\n");
         return DRV_ERROR_PARA_ERROR;
     }
-    DEV_MON_EVENT("device id %d is create ts group, ts_id=%d,group_id=%d,state=%d,extend_attribute=%d,"
-                  "aicore_number=%d,aivector_number=%d,sdma_number=%d,aicpu_number=%d,use_l2cache=%u\n",
+    DEV_MON_EVENT("device creates ts group. (device_id=%d; ts_id=%d; group_id=%d; state=%d; extend_attribute=%d; "
+                  "aicore_number=%d; aivector_number=%d; sdma_number=%d; aicpu_number=%d)\n",
                   device_id, ts_id, group_info->group_id, group_info->state, group_info->extend_attribute,
                   group_info->aicore_number, group_info->aivector_number, group_info->sdma_number,
-                  group_info->aicpu_number, group_info->use_l2cache);
+                  group_info->aicpu_number);
     ret = dsmi_cmd_create_capability_group(device_id, ts_id, group_info);
     if (ret != 0) {
         DEV_MON_ERR("Dsmi create capability group fail. (device_id=%d, ts_id=%d, group_id=%u, ret=%d)\n", device_id,
@@ -3760,67 +3740,6 @@ int dsmi_get_capability_group_info(int device_id, int ts_id, int group_id,
         return DRV_ERROR_PARA_ERROR;
     }
     return dsmi_cmd_get_capability_group_info(device_id, ts_id, group_id, group_info, group_count);
-}
-
-int dsmi_create_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info)
-{
-    int ret;
-
-    if (group_info == NULL) {
-        DEV_MON_ERR("group info is null\n");
-        return DRV_ERROR_PARA_ERROR;
-    }
-    if (group_info->group_num == 0 || group_info->group_num > GROUP_NUM_MAX) {
-        DEV_MON_ERR("group_num %u is invalid, should be in (0, %d]\n", group_info->group_num, GROUP_NUM_MAX);
-        return DRV_ERROR_PARA_ERROR;
-    }
-    DEV_MON_EVENT("device id %d is create multi group, ts_id=%u, group_num=%u\n", device_id, group_info->ts_id,
-                  group_info->group_num);
-    ret = dsmi_cmd_create_capability_multi_group(device_id, group_info);
-    if (ret != 0) {
-        DEV_MON_ERR("Dsmi create capability multi group fail. (device_id=%d, ts_id=%u, group_num=%u, ret=%d)\n",
-                    device_id, group_info->ts_id, group_info->group_num, ret);
-        return ret;
-    }
-
-    return ret;
-}
-
-int dsmi_delete_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info)
-{
-    int ret;
-
-    if (group_info == NULL) {
-        DEV_MON_ERR("group info is null\n");
-        return DRV_ERROR_PARA_ERROR;
-    }
-    if (group_info->group_num == 0 || group_info->group_num > GROUP_NUM_MAX) {
-        DEV_MON_ERR("group_num %u is invalid, should be in (0, %d]\n", group_info->group_num, GROUP_NUM_MAX);
-        return DRV_ERROR_PARA_ERROR;
-    }
-    DEV_MON_EVENT("device id %d is delete multi group, ts_id=%u, group_num=%u\n", device_id, group_info->ts_id,
-                  group_info->group_num);
-    ret = dsmi_cmd_delete_capability_multi_group(device_id, group_info);
-    if (ret != 0) {
-        DEV_MON_ERR("Dsmi delete capability multi group fail. (device_id=%d, ts_id=%u, group_num=%u, ret=%d)\n",
-                    device_id, group_info->ts_id, group_info->group_num, ret);
-        return ret;
-    }
-
-    return 0;
-}
-
-int dsmi_get_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info)
-{
-    if (group_info == NULL) {
-        DEV_MON_ERR("group info is null\n");
-        return DRV_ERROR_PARA_ERROR;
-    }
-    if (group_info->group_num == 0 || group_info->group_num > GROUP_NUM_MAX) {
-        DEV_MON_ERR("group_num %u is invalid, should be in (0, %d]\n", group_info->group_num, GROUP_NUM_MAX);
-        return DRV_ERROR_PARA_ERROR;
-    }
-    return dsmi_cmd_get_capability_multi_group(device_id, group_info);
 }
 
 int dsmi_get_total_ecc_isolated_pages_info(int device_id, int module_type,

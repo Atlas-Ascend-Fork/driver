@@ -44,6 +44,7 @@ target_include_directories(dsmi_network PRIVATE
 )
 
 target_compile_definitions(dsmi_network PRIVATE
+    COMM_ERR_FULL
     DRV_HOST
 )
 

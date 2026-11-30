@@ -31,9 +31,9 @@
 #include "ka_base_pub.h"
 
 #define DEBUG_GET_2M_PAGE_NUM 512
-#define ERR_DMA_COPY_FAILED   (-1)
-#define ALIGNED_NUMBER        0xFFF
-#define ALIGNED_OFFSET        12
+#define ERR_DMA_COPY_FAILED (-1)
+#define ALIGNED_NUMBER 0xFFF
+#define ALIGNED_OFFSET 12
 
 #ifndef __GFP_ACCOUNT
 #ifdef __GFP_KMEMCG
@@ -41,14 +41,11 @@
 #endif
 #endif
 
-#define TD_PRINT_ERR(fmt, ...) ka_dfx_printk(KERN_ERR "[ts_debug][ERROR]<%s:%d> " \
-    fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
-#define TD_PRINT_INFO(fmt, ...) ka_dfx_printk(KERN_INFO "[ts_debug][INFO]<%s:%d> " \
-    fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define TD_PRINT_ERR(fmt, ...) \
+    ka_dfx_printk(KERN_ERR "[ts_debug][ERROR]<%s:%d> " fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
+#define TD_PRINT_INFO(fmt, ...) \
+    ka_dfx_printk(KERN_INFO "[ts_debug][INFO]<%s:%d> " fmt, __FUNCTION__, __LINE__, ##__VA_ARGS__)
 
-#define DMA_MAP_FAIL (~(ka_dma_addr_t)0)
-
-#ifndef CFG_SOC_PLATFORM_CLOUD_UB
 static u64 get_page_num(u64 addr, u64 addr_len)
 {
     u64 align_addr_len, page_num;
@@ -63,8 +60,8 @@ static u64 get_page_num(u64 addr, u64 addr_len)
     if ((align_addr_len & (KA_MM_PAGE_SIZE - 1)) != 0) {
         page_num++;
     }
-    TD_PRINT_INFO("get_page_num addr=0x%llx addr_len=%llu align_addr_len=%llu page_num=%llu\n",
-        addr, addr_len, align_addr_len, page_num);
+    TD_PRINT_INFO("get_page_num addr=0x%llx addr_len=%llu align_addr_len=%llu page_num=%llu\n", addr, addr_len,
+                  align_addr_len, page_num);
     return page_num;
 }
 
@@ -101,8 +98,8 @@ static int debug_get_user_pages(u64 va, u64 page_num, ka_page_t **pages)
         got_num += (u64)((tmp_num > 0) ? (u32)tmp_num : 0);
         if (tmp_num != expected_num) {
             TD_PRINT_ERR("Get_user_pages_fast fail. (va=0x%llx; already_got_num=%llu; tmp_va=0x%llx; "
-                "expected_num=%d; get_num_or_ret=%d)\n",
-                va, got_num, tmp_va, expected_num, tmp_num);
+                         "expected_num=%d; get_num_or_ret=%d)\n",
+                         va, got_num, tmp_va, expected_num, tmp_num);
             debug_put_user_pages(pages, page_num, got_num);
             return -EFBIG;
         }
@@ -129,8 +126,9 @@ void kvfree(const void *ptr)
     }
 }
 
-static void debug_make_single_dma_node(struct devdrv_dma_node *dma_node, struct dma_param *param,
-    u64 dma_addr, u64 dma_addr_dev, u32 passid)
+static __attribute__((unused)) void debug_make_single_dma_node(struct devdrv_dma_node *dma_node,
+                                                               struct dma_param *param, u64 dma_addr, u64 dma_addr_dev,
+                                                               u32 passid)
 {
     dma_node->loc_passid = passid;
     dma_node->size = param->size;
@@ -147,7 +145,8 @@ static void debug_make_single_dma_node(struct devdrv_dma_node *dma_node, struct 
     }
 }
 
-static void debug_get_dma_addr_dev(struct dma_param *param, int pid, u32 logical_devid, u64 *dma_addr_dev, u32 *passid)
+static __attribute__((unused)) void debug_get_dma_addr_dev(struct dma_param *param, int pid, u32 logical_devid,
+                                                           u64 *dma_addr_dev, u32 *passid)
 {
     u64 tmp, dev_addr_aligned;
     int ret;
@@ -164,15 +163,15 @@ static void debug_get_dma_addr_dev(struct dma_param *param, int pid, u32 logical
         *dma_addr_dev = dev_addr_aligned;
         TD_PRINT_INFO("Do va copy. (ret=[%d])", ret);
     } else {
-       *passid = 0;
+        *passid = 0;
         TD_PRINT_INFO("Do dma copy. (ret=[%d])", ret);
     }
-    TD_PRINT_INFO("pid=[%d] logical_devid=[%u] dev_addr_aligned=[0x%llx] dma_addr_dev=[0x%llx]\n",
-        pid, logical_devid, dev_addr_aligned, *dma_addr_dev);
+    TD_PRINT_INFO("pid=[%d] logical_devid=[%u] dev_addr_aligned=[0x%llx] dma_addr_dev=[0x%llx]\n", pid, logical_devid,
+                  dev_addr_aligned, *dma_addr_dev);
     *dma_addr_dev += tmp;
 }
 
-static int debug_get_passid(u32 devid, u32 tsid, int pid, u32 *passid)
+static __attribute__((unused)) int debug_get_passid(u32 devid, u32 tsid, int pid, u32 *passid)
 {
 #ifndef CFG_SOC_PLATFORM_CLOUD
     return devdrv_get_ssid(devid, tsid, pid, passid);
@@ -184,7 +183,84 @@ static int debug_get_passid(u32 devid, u32 tsid, int pid, u32 *passid)
 #endif
 #endif
 }
-static ka_page_t **dma_prepare_pages(struct dma_param *param, u64 *page_num)
+
+int dma_copy_sync(u32 logical_devid, u32 devid, u32 tsid, int pid, struct dma_param *param)
+{
+#ifndef CFG_SOC_PLATFORM_CLOUD_UB
+    u32 passid;
+    u64 page_num, offset, dma_addr, dma_addr_dev;
+    int ret;
+    ka_device_t *dev;
+    ka_page_t **pages;
+    struct devdrv_dma_node dma_node = {0};
+
+    TD_PRINT_INFO("enter dma_copy_sync host_addr=0x%llx device_addr=0x%llx size=%llu pid=%d direction=%d\n",
+                  param->host_addr, param->device_addr, param->size, pid, (int)param->direction);
+
+    // 获取passid
+    ret = debug_get_passid(devid, tsid, pid, &passid);
+    if (ret != 0) {
+        TD_PRINT_ERR("get_ssid failed ret=%d devid=%u tsid=%u pid=%d\n", ret, devid, tsid, pid);
+        return ERR_DMA_COPY_FAILED;
+    }
+    // 获取page页数
+    page_num = get_page_num(param->host_addr, param->size);
+    TD_PRINT_INFO("page_num=%llu\n", page_num);
+    if (page_num != 1) {
+        TD_PRINT_ERR("0 page or more than 1 page is not supported.\n");
+        return ERR_DMA_COPY_FAILED;
+    }
+
+    // 分配pages空间
+    pages = (ka_page_t **)kvalloc(page_num * sizeof(ka_page_t *), 0);
+    if (pages == NULL) {
+        TD_PRINT_ERR("pages kvalloc failed\n");
+        return ERR_DMA_COPY_FAILED;
+    }
+
+    // 获取设备
+    dev = uda_get_device(devid);
+    // 获取page指针
+    ret = debug_get_user_pages(param->host_addr, page_num, pages);
+    if (ret != 0) {
+        // 释放pages
+        kvfree(pages);
+        TD_PRINT_ERR("debug_get_user_pages failed\n");
+        return ret;
+    }
+
+    // 获取dma地址
+    offset = (param->host_addr) % KA_MM_PAGE_SIZE;
+    dma_addr = hal_kernel_devdrv_dma_map_page(dev, pages[0], offset, param->size, KA_DMA_BIDIRECTIONAL);
+    TD_PRINT_INFO("hal_kernel_devdrv_dma_map_page done dma_addr=0x%llx, offset=%llu\n", dma_addr, offset);
+
+    debug_get_dma_addr_dev(param, pid, logical_devid, &dma_addr_dev, &passid);
+
+    debug_make_single_dma_node(&dma_node, param, dma_addr, dma_addr_dev, passid);
+
+    // 执行dma拷贝
+    ret = hal_kernel_devdrv_dma_sync_link_copy(devid, DEVDRV_DMA_DATA_TRAFFIC, DEVDRV_DMA_WAIT_INTR, &dma_node, 1);
+
+    TD_PRINT_INFO("dma_node src_addr=0x%llx dst_addr=0x%llx size=%u loc_passid=%u direction=%d\n", dma_node.src_addr,
+                  dma_node.dst_addr, dma_node.size, dma_node.loc_passid, (int)dma_node.direction);
+
+    if (ret != 0) {
+        TD_PRINT_ERR("hal_kernel_devdrv_dma_sync_link_copy fail. (devid=%u; node_cnt=%d; ret=%d)\n", devid, 1, ret);
+        kvfree(pages);
+        return ret;
+    }
+
+    // 释放page
+    debug_put_user_pages(pages, page_num, page_num);
+
+    // 释放pages
+    kvfree(pages);
+#endif
+    TD_PRINT_INFO("dma_copy_sync done\n");
+    return 0;
+}
+
+static __attribute__((unused)) ka_page_t **dma_prepare_pages(struct dma_param *param, u64 *page_num)
 {
     ka_page_t **pages;
     u64 nr_page;
@@ -217,68 +293,12 @@ static ka_page_t **dma_prepare_pages(struct dma_param *param, u64 *page_num)
     return pages;
 }
 
-static void dma_release_pages(ka_page_t **pages, u64 page_num)
+static __attribute__((unused)) void dma_release_pages(ka_page_t **pages, u64 page_num)
 {
     // 释放page
     debug_put_user_pages(pages, page_num, page_num);
     // 释放pages
     kvfree(pages);
 }
-#endif /* !CFG_SOC_PLATFORM_CLOUD_UB */
 
-int dma_copy_sync(u32 logical_devid, u32 devid, u32 tsid, int pid, struct dma_param *param)
-{
-#ifndef CFG_SOC_PLATFORM_CLOUD_UB
-    u32 passid;
-    u64 page_num, offset, dma_addr, dma_addr_dev;
-    int ret;
-    ka_device_t *dev;
-    ka_page_t **pages;
-    struct devdrv_dma_node dma_node = {0};
-
-    TD_PRINT_INFO("enter dma_copy_sync host_addr=0x%llx device_addr=0x%llx size=%llu pid=%d direction=%d\n",
-        param->host_addr, param->device_addr, param->size, pid, (int)param->direction);
-
-    // 获取passid
-    ret = debug_get_passid(devid, tsid, pid, &passid);
-    if (ret != 0) {
-            TD_PRINT_ERR("get_ssid failed ret=%d devid=%u tsid=%u pid=%d\n", ret, devid, tsid, pid);
-            return ERR_DMA_COPY_FAILED;
-    }
-
-    pages = dma_prepare_pages(param, &page_num);
-    if (pages == NULL) {
-        return ERR_DMA_COPY_FAILED;
-    }
-
-    // 获取设备
-    dev = uda_get_device(devid);
-
-    // 获取dma地址
-    offset = (param->host_addr) % KA_MM_PAGE_SIZE;
-    dma_addr = hal_kernel_devdrv_dma_map_page(dev, pages[0], offset, param->size, KA_DMA_BIDIRECTIONAL);
-    if (dma_addr == DMA_MAP_FAIL) {
-        TD_PRINT_ERR("dma map page failed\n");
-        dma_release_pages(pages, page_num);
-        return ERR_DMA_COPY_FAILED;
-    }
-    TD_PRINT_INFO("hal_kernel_devdrv_dma_map_page done dma_addr=0x%llx, offset=%llu\n", dma_addr, offset);
-
-    debug_get_dma_addr_dev(param, pid, logical_devid, &dma_addr_dev, &passid);
-    debug_make_single_dma_node(&dma_node, param, dma_addr, dma_addr_dev, passid);
-
-    // 执行dma拷贝
-    ret = hal_kernel_devdrv_dma_sync_link_copy(devid, DEVDRV_DMA_DATA_TRAFFIC, DEVDRV_DMA_WAIT_INTR, &dma_node, 1);
-
-    TD_PRINT_INFO("dma_node src_addr=0x%llx dst_addr=0x%llx size=%u loc_passid=%u direction=%d\n",
-        dma_node.src_addr, dma_node.dst_addr, dma_node.size, dma_node.loc_passid, (int)dma_node.direction);
-    hal_kernel_devdrv_dma_unmap_page(dev, dma_addr, param->size, KA_DMA_BIDIRECTIONAL);
-    dma_release_pages(pages, page_num);
-    if (ret != 0) {
-        TD_PRINT_ERR("hal_kernel_devdrv_dma_sync_link_copy fail. (devid=%u; node_cnt=%d; ret=%d)\n", devid, 1, ret);
-        return ret;
-    }
-#endif /* !CFG_SOC_PLATFORM_CLOUD_UB */
-    TD_PRINT_INFO("dma_copy_sync done\n");
-    return 0;
-}
+#define DMA_MAP_FAIL (~(ka_dma_addr_t)0)

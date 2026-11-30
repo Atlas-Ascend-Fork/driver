@@ -27,7 +27,9 @@
 #define MAX_TRS_ID_BATCH_NUM 64U
 static ka_mutex_t g_trs_id_mutex;
 
-static ka_kmem_cache_t *trs_id_cache = NULL;
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
+static ka_kmem_cache_t *trs_id_cache;
+#endif
 
 struct trs_id_rsv_node {
     u32 id;
@@ -91,25 +93,47 @@ size_t trs_id_get_pool_size(void)
 
 static struct trs_id_node *trs_id_node_create(void)
 {
-    return (struct trs_id_node *)ka_mm_kmem_cache_alloc(trs_id_cache, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+    struct trs_id_node *node = NULL;
+
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
+    node = ka_mm_kmem_cache_alloc(trs_id_cache, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+#else
+    node = trs_kmalloc(trs_id_get_node_size(), KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+#endif
+    return node;
 }
 
 static void trs_id_node_destroy(struct trs_id_node *node)
 {
     if (node != NULL) {
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
         ka_mm_kmem_cache_free(trs_id_cache, node);
+#else
+        trs_kfree(node);
+#endif
     }
 }
 
 static struct trs_id_rsv_node *trs_id_rsv_node_create(void)
 {
-    return (struct trs_id_rsv_node *)ka_mm_kmem_cache_alloc(trs_id_cache, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+    struct trs_id_rsv_node *node = NULL;
+
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
+    node = ka_mm_kmem_cache_alloc(trs_id_cache, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+#else
+    node = trs_kmalloc(sizeof(struct trs_id_rsv_node), KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+#endif
+    return node;
 }
 
 static void trs_id_rsv_node_destroy(struct trs_id_rsv_node *node)
 {
     if (node != NULL) {
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
         ka_mm_kmem_cache_free(trs_id_cache, node);
+#else
+        trs_kfree(node);
+#endif
     }
 }
 
@@ -1291,11 +1315,13 @@ int init_trs_id(void)
             g_trs_id_pool[trs_inst][type] = NULL;
         }
     }
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
     trs_id_cache = ka_mm_kmem_cache_create("trs_id_cache", sizeof(struct trs_id_node), 0, 0, NULL);
     if (trs_id_cache == NULL) {
         trs_err("kmem cache create fail\n");
         return -ENOMEM;
     }
+#endif
     ka_task_mutex_init(&g_trs_id_mutex);
     return 0;
 }
@@ -1305,12 +1331,13 @@ void exit_trs_id(void)
     int trs_inst, type;
 
     trs_info("Exit trs id\n");
-
+#ifdef CFG_FEATURE_ID_NODE_KMEM_CACHE
     if (trs_id_cache != NULL) {
         ka_mm_kmem_cache_destroy(trs_id_cache);
         trs_id_cache = NULL;
         trs_debug("Trs id cache destroy\n");
     }
+#endif
 
     for (trs_inst = 0; trs_inst < TRS_TS_INST_MAX_NUM; trs_inst++) {
         for (type = TRS_STREAM_ID; type < TRS_ID_TYPE_MAX; type++) {

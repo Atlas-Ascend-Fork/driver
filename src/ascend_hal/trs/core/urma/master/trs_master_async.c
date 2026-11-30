@@ -1960,7 +1960,7 @@ static int trs_async_wqe_convert_normal(struct trs_async_devid *async_devid, str
         addr_pack.len = (uint64_t)credit * TRS_URMA_WR_CPY_MAX_SIZE;
     }
 
-    ret = _trs_async_dma_copy_wqe_convert(async_devid, input->dir, &addr_pack, dst_wqe_addr, false, wr_num);
+    ret = _trs_async_dma_copy_wqe_convert(async_devid, input->dir, &addr_pack, dst_wqe_addr, true, wr_num);
     if (ret != 0) {
         return ret;
     }

@@ -13,6 +13,7 @@
 #include <arpa/inet.h>
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_fault_manage_intf.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_product_judge.h"
@@ -20,11 +21,10 @@
 #include "dcmi_environment_judge.h"
 #include "dcmi_log.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_ubping_intf.h"
 
-
-int dcmiv2_exec_ub_ping(int dev_id, struct dcmi_ub_ping_operate *ping_args,
-    struct ub_ping_result *ping_result)
+int dcmiv2_exec_ub_ping(int dev_id, struct dcmi_ub_ping_operate *ping_args, struct ub_ping_result *ping_result)
 {
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
@@ -35,7 +35,7 @@ int dcmiv2_exec_ub_ping(int dev_id, struct dcmi_ub_ping_operate *ping_args,
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -68,27 +68,26 @@ STATIC int dcmiv2_ubping_mesh_param_check(const struct dcmi_ubping_mesh_params *
     }
 
     if (ubping_mesh->pkt_size < 0 || ubping_mesh->pkt_size > UBPING_MESH_MAX_PKT_SIZE) {
-        gplog(LOG_ERR, "invalid pkt_size:%d, valid range [0, %d].",
-            ubping_mesh->pkt_size, UBPING_MESH_MAX_PKT_SIZE);
+        gplog(LOG_ERR, "invalid pkt_size:%d, valid range [0, %d].", ubping_mesh->pkt_size, UBPING_MESH_MAX_PKT_SIZE);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
     if (ubping_mesh->pkt_send_num < UBPING_MESH_MIN_PKT_NUM || ubping_mesh->pkt_send_num > UBPING_MESH_MAX_PKT_NUM) {
-        gplog(LOG_ERR, "invalid pkt_send_num:%d, valid range [%d, %d].",
-            ubping_mesh->pkt_send_num, UBPING_MESH_MIN_PKT_NUM, UBPING_MESH_MAX_PKT_NUM);
+        gplog(LOG_ERR, "invalid pkt_send_num:%d, valid range [%d, %d].", ubping_mesh->pkt_send_num,
+              UBPING_MESH_MIN_PKT_NUM, UBPING_MESH_MAX_PKT_NUM);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
     if (ubping_mesh->pkt_interval < 0 || ubping_mesh->pkt_interval > UBPING_MESH_MAX_INTERVAL) {
-        gplog(LOG_ERR, "invalid pkt_interval:%d, valid range [0, %d].",
-            ubping_mesh->pkt_interval, UBPING_MESH_MAX_INTERVAL);
+        gplog(LOG_ERR, "invalid pkt_interval:%d, valid range [0, %d].", ubping_mesh->pkt_interval,
+              UBPING_MESH_MAX_INTERVAL);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
     if (ubping_mesh->task_interval < UBPING_MESH_MIN_TASK_INTERVAL ||
         ubping_mesh->task_interval > UBPING_MESH_MAX_TASK_INTERVAL) {
-        gplog(LOG_ERR, "invalid task_interval:%d, valid range [%d, %d].",
-            ubping_mesh->task_interval, UBPING_MESH_MIN_TASK_INTERVAL, UBPING_MESH_MAX_TASK_INTERVAL);
+        gplog(LOG_ERR, "invalid task_interval:%d, valid range [%d, %d].", ubping_mesh->task_interval,
+              UBPING_MESH_MIN_TASK_INTERVAL, UBPING_MESH_MAX_TASK_INTERVAL);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
@@ -113,26 +112,34 @@ STATIC int dcmiv2_ubping_mesh_param_check(const struct dcmi_ubping_mesh_params *
     return DCMI_OK;
 }
 
+STATIC bool dcmi_support_ubping_mesh()
+{
+    if (!dcmi_board_chip_type_is_ascend_950_pod() && !dcmi_board_chip_type_is_ascend_950_server() &&
+        !dcmi_board_chip_type_is_ascend_950_a_x() && !dcmi_board_chip_type_is_ascend_950_card()) {
+        return FALSE;
+    }
+    return TRUE;
+}
+
 STATIC int dcmiv2_ubping_mesh_environment_check(int dev_id)
 {
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api. (dev_id=%d)", dev_id);
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
-    if (!dcmi_board_chip_type_is_ascend_950_pod() &&
-        !dcmi_board_chip_type_is_ascend_950_server() &&
-        !dcmi_board_chip_type_is_ascend_950_a_x() &&
-        !dcmi_board_chip_type_is_ascend_950_card()) {
+    if (!dcmi_support_ubping_mesh()) {
         gplog(LOG_OP, "This product does not support this api. (dev_id=%d)", dev_id);
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
     if (!(dcmi_is_in_phy_machine_root() || dcmi_is_in_vm_root() || dcmi_is_in_privileged_docker_root())) {
-        gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
-            " or privileged docker can call this api. (dev_id=%d)", dev_id);
+        gplog(LOG_OP,
+              "Operation not permitted, only root user on physical or virtual machine"
+              " or privileged docker can call this api. (dev_id=%d)",
+              dev_id);
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
@@ -203,7 +210,7 @@ int dcmiv2_get_ubping_mesh_info(int dev_id, struct dcmi_ubping_mesh_info *ubping
     }
     ubping_mesh_reply->result_num = dsmi_info.result_num;
     retval = memcpy_s(ubping_mesh_reply->ub_ping_result, sizeof(ubping_mesh_reply->ub_ping_result),
-        dsmi_info.ub_ping_result, sizeof(dsmi_info.ub_ping_result));
+                      dsmi_info.ub_ping_result, sizeof(dsmi_info.ub_ping_result));
     if (retval != EOK) {
         gplog(LOG_ERR, "memcpy_s ub_ping_result failed. (dev_id=%d, ret=%d)", dev_id, retval);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;

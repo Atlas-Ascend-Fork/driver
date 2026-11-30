@@ -29,9 +29,9 @@
 #define DMS_EVENT_ID_TO_NODE_TYPE(event_id) (((event_id) >> 17) & 0x7ffU)
 #define DMS_EVENT_ID_TO_SENSOR_TYPE(event_id) (((event_id) >> 9) & 0xffU)
 #define DMS_EVENT_ID_TO_EVENT_STATE(event_id) ((event_id) & 0x1ffU)
-#define DMS_EVENT_ID_IS_BBOX_CODE(event_id)                                  \
-    ((event_id) & (0x3U << 28U)) /* bit28~29 is used for bbox code judgement \
-                                  */
+
+/* bit28~29 is used for bbox code judgement */
+#define DMS_EVENT_ID_IS_BBOX_CODE(event_id) ((event_id) & (0x3U << 28U))
 
 #define DMS_EVENT_CODE_GET_SERVERITY_ASSERTION(code) ((code) & (0x1fU << 25U))
 #define DMS_EVENT_ERROR_CODE_TO_SEVERITY(code) (((code) >> 25U) & 0x7U)

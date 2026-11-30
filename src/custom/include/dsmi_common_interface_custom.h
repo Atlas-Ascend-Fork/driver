@@ -148,6 +148,9 @@ typedef struct dsmi_chip_pcie_err_rate_stru {
     unsigned int dl_dcrc_err_num;
 } PCIE_ERR_RATE_INFO_STU;
 
+/* 部分函数会在其他头文件中重复声明一次，抑制此类告警 */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wredundant-decls"
 DLLEXPORT int dsmi_get_pcie_bdf(int device_id, struct tag_pcie_bdfinfo *pcie_idinfo);
 
 /**
@@ -317,7 +320,7 @@ DLLEXPORT int dsmi_product_get_device_info(unsigned int device_id, DSMI_MAIN_CMD
  * @return  0 for success, others for fail
  */
 DLLEXPORT int dsmi_product_get_mcu_board_id(unsigned int device_id, unsigned int *mcu_board_id);
-
+#pragma GCC diagnostic pop
 #ifdef __cplusplus
 #if __cplusplus
 }

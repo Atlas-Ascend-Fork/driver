@@ -16,7 +16,6 @@
 #include "adx_msg.h"
 #include "extra_config.h"
 #include "adx_service_config.h"
-#include "adx_comm_opt.h"
 namespace Adx {
 using MsgCode = IdeErrorT;
 class AdxMsgProto {
@@ -25,7 +24,7 @@ public:
     static MsgProto *CreateDataMsg(IdeSendBuffT data, uint32_t length);
     static int32_t CreateCtrlMsg(MsgProto &proto, MsgStatus status);
     static MsgCode SendMsgData(const CommHandle &handle, CmdClassT type, MsgStatus status, IdeSendBuffT data,
-                               uint32_t length, int32_t blockType = COMM_OPT_BLOCK);
+                               uint32_t length);
     static MsgCode GetStringMsgData(const CommHandle &handle, std::string &value);
     static MsgCode SendEventFile(const CommHandle &handle, CmdClassT type, uint16_t devId, int32_t fd);
     static MsgCode SendFile(const CommHandle &handle, CmdClassT type, uint16_t devId, int32_t fd);

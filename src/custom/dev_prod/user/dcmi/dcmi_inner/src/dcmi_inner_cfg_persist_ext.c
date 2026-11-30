@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -25,6 +25,8 @@
 #include "dcmi_environment_judge.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_inner_cfg_persist.h"
+#include "dcmi_attribute_set.h"
+#include "dcmi_basic_info_intf.h"
 
 STATIC int dcmi_cfg_op_timeout_get_cfg_path(char *path, unsigned int path_size, char *path_bak,
                                             unsigned int path_bak_size)
@@ -216,14 +218,16 @@ static int dcmi_cfg_op_timeout_check_is_cover(const char *cmdline, char *buf_tmp
         ret = DCMI_CFG_COVER_LINE;
     }
 
-    if (strlen(cmdline) < DCMI_CFG_OP_TIMEOUT_CMD_LINE_LEN) {
-        return DCMI_CFG_DIFF_LINE;
-    }
-    if (strlen(buf_tmp) < DCMI_CFG_OP_TIMEOUT_CMD_LINE_LEN) {
-        return DCMI_CFG_DIFF_LINE;
-    }
-    if (strncmp(cmdline, buf_tmp, DCMI_CFG_OP_TIMEOUT_CMD_LINE_LEN) == 0) {
-        ret = DCMI_CFG_COVER_LINE;
+    if (dcmi_board_chip_type_is_ascend_950() == FALSE) {
+        if (strlen(cmdline) < DCMI_CFG_OP_TIMEOUT_CMD_LINE_LEN) {
+            return DCMI_CFG_DIFF_LINE;
+        }
+        if (strlen(buf_tmp) < DCMI_CFG_OP_TIMEOUT_CMD_LINE_LEN) {
+            return DCMI_CFG_DIFF_LINE;
+        }
+        if (strncmp(cmdline, buf_tmp, DCMI_CFG_OP_TIMEOUT_CMD_LINE_LEN) == 0) {
+            ret = DCMI_CFG_COVER_LINE;
+        }
     }
     return ret;
 }
@@ -241,7 +245,6 @@ static int dcmi_cfg_op_timeout_get_action(unsigned int start, unsigned int end, 
         return DCMI_CFG_NOT_NEED_INSERT;
     }
 
-    // 找到起始位置，检查是否需要插入
     if (start != DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
         if (end == DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
             ret = dcmi_cfg_op_timeout_check_is_cover(cmdline, buf_tmp);
@@ -275,67 +278,102 @@ static int dcmi_cfg_op_timeout_get_action(unsigned int start, unsigned int end, 
     return DCMI_CFG_NOT_NEED_INSERT;
 }
 
+static int dcmiv2_cfg_op_timeout_get_action(unsigned int start, unsigned int end, const char *cmdline, char *buf_tmp)
+{
+    unsigned int card_id_tmp, enable_type_tmp;
+    unsigned int card_id_cmd, enable_type_cmd;
+    int ret;
+
+    ret = sscanf_s(cmdline, "npu-smi set -t op-timeout-cfg -i %u -d %u ", &card_id_cmd, &enable_type_cmd);
+    if (ret < 1) {
+        gplog(LOG_ERR, "sscanf_s failed. ret is %d", ret);
+        return DCMI_CFG_NOT_NEED_INSERT;
+    }
+
+    if (start != DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
+        if (end == DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
+            ret = dcmi_cfg_op_timeout_check_is_cover(cmdline, buf_tmp);
+            if (ret == DCMI_CFG_HAS_SAME_LINE) {
+                gplog(LOG_OP, "The configuration has been configured and does not need to be configured again.");
+                return DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL;
+            }
+            if (ret != DCMI_CFG_DIFF_LINE) {
+                return ret;
+            }
+            ret = sscanf_s((const char *)buf_tmp, "npu-smi set -t op-timeout-cfg -i %u -d %u ", &card_id_tmp,
+                           &enable_type_tmp);
+            if (ret < 1) {
+                gplog(LOG_ERR, "sscanf_s failed. ret is %d", ret);
+                return DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL;
+            }
+
+            if (card_id_tmp > card_id_cmd) {
+                return DCMI_CFG_NEED_INSERT;
+            } else {
+                return DCMI_CFG_NOT_NEED_INSERT;
+            }
+        } else {
+            if (end - start >= 1) {
+                return DCMI_CFG_NEED_INSERT;
+            }
+        }
+    }
+    return DCMI_CFG_NOT_NEED_INSERT;
+}
+
 int dcmi_cfg_insert_op_timeout_cmdline_to_buffer(const char *cmdline, FILE *fp, char **buf_out, unsigned int *len)
 {
     int ret, action;
     char buf_tmp[DCMI_OP_TIMEOUT_CONF_ONE_LINE_MAX_LEN] = {0};
     unsigned int insert_flag = 0, line = 0, start_flag = 0, end_flag = 0;
     struct cfg_buf_info buf_info;
-    unsigned int tmp_len = 0;
 
     (void)fseek(fp, 0, SEEK_END);
     buf_info.buf_size = (unsigned int)ftell(fp) + DCMI_OP_TIMEOUT_CONF_ONE_LINE_MAX_LEN + 1;
     rewind(fp);
-    if (dcmi_cfg_malloc_buffer_and_init(&buf_info.buf, buf_info.buf_size) != DCMI_OK) {
+    if (dcmi_cfg_malloc_buffer_and_init(buf_out, buf_info.buf_size) != DCMI_OK) {
         return DCMI_ERR_CODE_INNER_ERR;
     }
+    buf_info.buf = *buf_out;
 
     while (!feof(fp)) {
         (void)memset_s(buf_tmp, sizeof(buf_tmp), 0, sizeof(buf_tmp));
-        char *str = fgets(buf_tmp, sizeof(buf_tmp), fp);
-        if (str == NULL) {
+        if (fgets(buf_tmp, sizeof(buf_tmp), fp) == NULL) {
             break;
         }
         line++;
 
-        if (insert_flag != DCMI_CFG_INSERT_COMPLETE) {
-            if (end_flag == DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
-                end_flag = (strcmp(buf_tmp, "[op-timeout-config end]\n") == 0) ? (line - 1) : end_flag;
-            }
-
-            action = dcmi_cfg_op_timeout_get_action(start_flag, end_flag, cmdline, buf_tmp);
-            if (action == DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL) {
-                free(buf_info.buf);
-                return DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL;
-            }
-            ret = dcmi_cfg_process_action(action, &buf_info, &tmp_len, cmdline, buf_tmp);
-            insert_flag = ((ret == DCMI_CFG_INSERT_OK) ? DCMI_CFG_INSERT_COMPLETE : insert_flag);
-            if (ret == DCMI_ERR_CODE_SECURE_FUN_FAIL) {
+        if (insert_flag == DCMI_CFG_INSERT_COMPLETE) {
+            if (strncat_s(*buf_out, buf_info.buf_size, buf_tmp, strlen(buf_tmp)) != 0) {
                 goto SECURE_FUN_FAIL;
             }
-            if (start_flag == DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
-                start_flag = (strcmp(buf_tmp, "[op-timeout-config start]\n") == 0) ? (line - 1) : start_flag;
-            }
-        } else {
-            ret = strncat_s(buf_info.buf, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
-            if (ret != 0) {
-                goto SECURE_FUN_FAIL;
-            }
-            tmp_len += strlen(buf_tmp);
+            *len += strlen(buf_tmp);
+            continue;
+        }
+        if (end_flag == DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
+            end_flag = (strcmp(buf_tmp, "[op-timeout-config end]\n") == 0) ? (line - 1) : end_flag;
+        }
+        action = (dcmi_board_chip_type_is_ascend_950()) ?
+                     dcmiv2_cfg_op_timeout_get_action(start_flag, end_flag, cmdline, buf_tmp) :
+                     dcmi_cfg_op_timeout_get_action(start_flag, end_flag, cmdline, buf_tmp);
+        if (action == DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL) {
+            return DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL;
+        }
+        ret = dcmi_cfg_process_action(action, &buf_info, len, cmdline, buf_tmp);
+        if (ret == DCMI_CFG_INSERT_OK) {
+            insert_flag = DCMI_CFG_INSERT_COMPLETE;
+        } else if (ret == DCMI_ERR_CODE_SECURE_FUN_FAIL) {
+            goto SECURE_FUN_FAIL;
+        }
+        if (start_flag == DCMI_OP_TIMEOUT_FLAG_NOT_FIND) {
+            start_flag = (strcmp(buf_tmp, "[op-timeout-config start]\n") == 0) ? (line - 1) : start_flag;
         }
     }
 
-    if (start_flag == 0) {
-        free(buf_info.buf);
-        return DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL;
-    }
-    *buf_out = buf_info.buf;
-    *len = tmp_len;
-    return DCMI_OK;
-
+    ret = (start_flag == 0) ? DCMI_ERR_CODE_OP_TIMEOUT_CONFIG_ILLEGAL : DCMI_OK;
+    return ret;
 SECURE_FUN_FAIL:
     gplog(LOG_ERR, "strncat_s failed. ret is %d", ret);
-    free(buf_info.buf);
     return DCMI_ERR_CODE_SECURE_FUN_FAIL;
 }
 
@@ -347,8 +385,13 @@ int dcmi_cfg_insert_set_op_timeout_cmdline(int card_id, int chip_id, unsigned in
     char cmdline_buf[DCMI_OP_TIMEOUT_CONF_ONE_LINE_MAX_LEN] = {0};
     FILE *fp = NULL;
 
-    ret = snprintf_s(cmdline_buf, sizeof(cmdline_buf), sizeof(cmdline_buf) - 1,
-                     "npu-smi set -t op-timeout-cfg -i %d -c %d -d %u\n", card_id, chip_id, timeout_value);
+    if (dcmi_board_chip_type_is_ascend_950()) {
+        ret = snprintf_s(cmdline_buf, sizeof(cmdline_buf), sizeof(cmdline_buf) - 1,
+                         "npu-smi set -t op-timeout-cfg -i %d -d %u\n", card_id, timeout_value);
+    } else {
+        ret = snprintf_s(cmdline_buf, sizeof(cmdline_buf), sizeof(cmdline_buf) - 1,
+                         "npu-smi set -t op-timeout-cfg -i %d -c %d -d %u\n", card_id, chip_id, timeout_value);
+    }
     if (ret <= 0) {
         gplog(LOG_ERR, "snprintf_s failed, ret is %d", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -917,7 +960,7 @@ int dcmi_cfg_insert_set_device_share_cmdline(int card_id, int chip_id, int enabl
     char cmdline_buf[DCMI_DEVICE_SHARE_CONF_ONE_LINE_MAX_LEN] = {0};
     FILE *fp = NULL;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = snprintf_s(cmdline_buf, sizeof(cmdline_buf), sizeof(cmdline_buf) - 1,
                          "npu-smi set -t device-share -i %d -d %d\n", card_id, enable_value);
     } else {
@@ -1218,14 +1261,14 @@ int dcmi_cfg_insert_device_share_cmdline_to_buffer(const char *cmdline, FILE *fp
     char buf_tmp[DCMI_DEVICE_SHARE_CONF_ONE_LINE_MAX_LEN] = {0};
     unsigned int insert_flag = 0, line = 0, start_flag = 0, end_flag = 0;
     struct cfg_buf_info buf_info;
-    unsigned int tmp_len = 0;
 
     (void)fseek(fp, 0, SEEK_END);
     buf_info.buf_size = (unsigned int)ftell(fp) + DCMI_DEVICE_SHARE_CONF_ONE_LINE_MAX_LEN + 1;
     rewind(fp);
-    if (dcmi_cfg_malloc_buffer_and_init(&buf_info.buf, buf_info.buf_size) != DCMI_OK) {
+    if (dcmi_cfg_malloc_buffer_and_init(buf_out, buf_info.buf_size) != DCMI_OK) {
         return DCMI_ERR_CODE_INNER_ERR;
     }
+    buf_info.buf = *buf_out;
 
     while (!feof(fp)) {
         (void)memset_s(buf_tmp, sizeof(buf_tmp), 0, sizeof(buf_tmp));
@@ -1236,26 +1279,25 @@ int dcmi_cfg_insert_device_share_cmdline_to_buffer(const char *cmdline, FILE *fp
         line++;
 
         if (insert_flag == DCMI_CFG_INSERT_COMPLETE) {
-            ret = strncat_s(buf_info.buf, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
+            ret = strncat_s(*buf_out, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
             if (ret != 0) {
                 goto SECURE_FUN_FAIL;
             }
-            tmp_len += strlen(buf_tmp);
+            *len += strlen(buf_tmp);
         }
 
         if (end_flag == DCMI_DEVICE_SHARE_FLAG_NOT_FIND) {
             end_flag = (strcmp(buf_tmp, "[device-share-config end]\n") == 0) ? (line - 1) : end_flag;
         }
 
-        action = (!dcmi_board_chip_type_is_ascend_950()) ?
+        action = (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) ?
                      dcmi_cfg_device_share_get_action(start_flag, end_flag, cmdline, buf_tmp) :
                      dcmiv2_cfg_device_share_get_action(start_flag, end_flag, cmdline, buf_tmp);
         if (action == DCMI_ERR_CODE_DEVICE_SHARE_CONFIG_ILLEGAL) {
-            free(buf_info.buf);
             return DCMI_ERR_CODE_DEVICE_SHARE_CONFIG_ILLEGAL;
         }
 
-        ret = dcmi_cfg_process_action(action, &buf_info, &tmp_len, cmdline, buf_tmp);
+        ret = dcmi_cfg_process_action(action, &buf_info, len, cmdline, buf_tmp);
         insert_flag = ((ret == DCMI_CFG_INSERT_OK) ? DCMI_CFG_INSERT_COMPLETE : insert_flag);
         if (ret == DCMI_ERR_CODE_SECURE_FUN_FAIL) {
             goto SECURE_FUN_FAIL;
@@ -1265,17 +1307,10 @@ int dcmi_cfg_insert_device_share_cmdline_to_buffer(const char *cmdline, FILE *fp
         }
     }
 
-    if (start_flag == 0) {
-        free(buf_info.buf);
-        return DCMI_ERR_CODE_DEVICE_SHARE_CONFIG_ILLEGAL;
-    }
-    *buf_out = buf_info.buf;
-    *len = tmp_len;
-    return DCMI_OK;
+    return (start_flag == 0) ? DCMI_ERR_CODE_DEVICE_SHARE_CONFIG_ILLEGAL : DCMI_OK;
 
 SECURE_FUN_FAIL:
     gplog(LOG_ERR, "strncat_s failed. ret is %d", ret);
-    free(buf_info.buf);
     return DCMI_ERR_CODE_SECURE_FUN_FAIL;
 }
 
@@ -1285,14 +1320,14 @@ int dcmi_cfg_insert_multi_die_policy_cmdline_to_buffer(const char *cmdline, FILE
     char buf_tmp[DCMI_MULTI_DIE_POLICY_CONF_ONE_LINE_MAX_LINE] = {0};
     unsigned int insert_flag = 0, line = 0, start_flag = 0, end_flag = 0;
     struct cfg_buf_info buf_info;
-    unsigned int tmp_len = 0;
 
     (void)fseek(fp, 0, SEEK_END);
     buf_info.buf_size = (unsigned int)ftell(fp) + DCMI_MULTI_DIE_POLICY_CONF_ONE_LINE_MAX_LINE + 1;
     rewind(fp);
-    if (dcmi_cfg_malloc_buffer_and_init(&buf_info.buf, buf_info.buf_size) != DCMI_OK) {
+    if (dcmi_cfg_malloc_buffer_and_init(buf_out, buf_info.buf_size) != DCMI_OK) {
         return DCMI_ERR_CODE_INNER_ERR;
     }
+    buf_info.buf = *buf_out;
 
     while (!feof(fp)) {
         (void)memset_s(buf_tmp, sizeof(buf_tmp), 0, sizeof(buf_tmp));
@@ -1308,10 +1343,9 @@ int dcmi_cfg_insert_multi_die_policy_cmdline_to_buffer(const char *cmdline, FILE
             }
             action = dcmi_cfg_multi_die_get_action(start_flag, end_flag, cmdline, buf_tmp);
             if (action == DCMI_ERR_CODE_MULTI_DIE_POLIC_CONFIG_ILLEGAL) {
-                free(buf_info.buf);
                 return DCMI_ERR_CODE_MULTI_DIE_POLIC_CONFIG_ILLEGAL;
             }
-            ret = dcmi_cfg_process_action(action, &buf_info, &tmp_len, cmdline, buf_tmp);
+            ret = dcmi_cfg_process_action(action, &buf_info, len, cmdline, buf_tmp);
             insert_flag = ((ret == DCMI_CFG_INSERT_OK) ? DCMI_CFG_INSERT_COMPLETE : insert_flag);
             if (ret == DCMI_ERR_CODE_SECURE_FUN_FAIL) {
                 goto SECURE_FUN_FAIL;
@@ -1320,26 +1354,18 @@ int dcmi_cfg_insert_multi_die_policy_cmdline_to_buffer(const char *cmdline, FILE
                 start_flag = (strcmp(buf_tmp, "[multi-die-policy-config start]\n") == 0) ? (line - 1) : start_flag;
             }
         } else {
-            ret = strncat_s(buf_info.buf, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
+            ret = strncat_s(*buf_out, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
             if (ret != 0) {
                 goto SECURE_FUN_FAIL;
             }
-            tmp_len += strlen(buf_tmp);
+            *len += strlen(buf_tmp);
         }
     }
 
-    if (start_flag == 0) {
-        free(buf_info.buf);
-        return DCMI_ERR_CODE_MULTI_DIE_POLIC_CONFIG_ILLEGAL;
-    }
-
-    *buf_out = buf_info.buf;
-    *len = tmp_len;
-    return DCMI_OK;
-
+    ret = (start_flag == 0) ? DCMI_ERR_CODE_MULTI_DIE_POLIC_CONFIG_ILLEGAL : DCMI_OK;
+    return ret;
 SECURE_FUN_FAIL:
     gplog(LOG_ERR, "strncat_s failed. ret is %d", ret);
-    free(buf_info.buf);
     return DCMI_ERR_CODE_SECURE_FUN_FAIL;
 }
 
@@ -1707,6 +1733,38 @@ qos_write_fail:
 #endif
 }
 
+static int dcmi_cfg_gen_qos_master_cmdline(int card_id, int chip_id, const struct dcmi_qos_master_config *cfg,
+                                           char *buf, size_t buf_size)
+{
+    int ret;
+// 统一数组下标处理，避免重复代码
+#define BITMAP_IDX(x) ((x) - DCMI_QOS_BITMAP_0)
+
+    if (dcmi_board_chip_type_is_ascend_950()) {
+        ret = snprintf_s(buf, buf_size, buf_size - 1,
+                         "npu-smi set -t qos-master-config -i %d -s %d %d %d 0x%llx 0x%llx 0x%llx 0x%llx %u\n", card_id,
+                         cfg->master, cfg->mpamid, cfg->qos, cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_0)],
+                         cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_1)], cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_2)],
+                         cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_3)], cfg->mode);
+        if (ret <= DCMI_QOS_MAX) {
+            gplog(LOG_ERR, "snprintf failed for Ascend 950, ret=%d", ret);
+            return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+        }
+    } else {
+        ret = snprintf_s(buf, buf_size, buf_size - 1,
+                         "npu-smi set -t qos-master-config -i %d -c %d -s %d %d %d 0x%llx 0x%llx 0x%llx 0x%llx %u\n",
+                         card_id, chip_id, cfg->master, cfg->mpamid, cfg->qos,
+                         cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_0)], cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_1)],
+                         cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_2)], cfg->bitmap[BITMAP_IDX(DCMI_QOS_BITMAP_3)],
+                         cfg->mode);
+        if (ret <= DCMI_QOS_MAX + 1) {
+            gplog(LOG_ERR, "snprintf failed for non-950, ret=%d", ret);
+            return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+        }
+    }
+    return DCMI_OK;
+}
+
 int dcmi_cfg_insert_set_qos_master_cmdline(int card_id, int chip_id, struct dcmi_qos_master_config qos_cfg)
 {
     char *buf = NULL;
@@ -1714,16 +1772,9 @@ int dcmi_cfg_insert_set_qos_master_cmdline(int card_id, int chip_id, struct dcmi
     int ret, lock_fd;
     char cmdline_buf[DCMI_QOS_MASTER_CFG_CMD_MAX_LEN] = {0};
     FILE *fp = NULL;
-
-    ret = snprintf_s(
-        cmdline_buf, sizeof(cmdline_buf), sizeof(cmdline_buf) - 1,
-        "npu-smi set -t qos-master-config -i %d -c %d -s %d %d %d 0x%llx 0x%llx 0x%llx 0x%llx %u\n", card_id, chip_id,
-        qos_cfg.master, qos_cfg.mpamid, qos_cfg.qos, qos_cfg.bitmap[DCMI_QOS_BITMAP_0 - DCMI_QOS_BITMAP_0],
-        qos_cfg.bitmap[DCMI_QOS_BITMAP_1 - DCMI_QOS_BITMAP_0], qos_cfg.bitmap[DCMI_QOS_BITMAP_2 - DCMI_QOS_BITMAP_0],
-        qos_cfg.bitmap[DCMI_QOS_BITMAP_3 - DCMI_QOS_BITMAP_0], qos_cfg.mode);
-    if (ret <= DCMI_QOS_MAX + 1) {
-        gplog(LOG_ERR, "call snprintf_s failed, ret is %d", ret);
-        return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+    ret = dcmi_cfg_gen_qos_master_cmdline(card_id, chip_id, &qos_cfg, cmdline_buf, sizeof(cmdline_buf));
+    if (ret != DCMI_OK) {
+        return ret;
     }
 
     ret = dcmi_cfg_set_lock(&lock_fd, DCMI_CFG_GET_LOCK_TIMEOUT, DCMI_CFG_QOS_MASTER_LOCK_FILE_NAME);
@@ -1766,25 +1817,34 @@ int dcmi_cfg_insert_set_qos_master_cmdline(int card_id, int chip_id, struct dcmi
 
 int dcmi_cfg_qos_master_check_is_cover(const char *cmdline, char *buf_tmp)
 {
-    unsigned int card_id_tmp, chip_id_tmp, master_id_tmp;
-    unsigned int card_id_cmd, chip_id_cmd, master_id_cmd;
+    unsigned int card_id_tmp, chip_id_tmp = 0, master_id_tmp;
+    unsigned int card_id_cmd, chip_id_cmd = 0, master_id_cmd;
     int ret = 0;
-    ret = sscanf_s(buf_tmp,
-                   "npu-smi set -t qos-master-config -i %u -c %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
-                   &card_id_tmp, &chip_id_tmp,
-                   &master_id_tmp); // 进行排序，只需要前三个参数
-    if (ret < 3U) {                 // sscanf_s返回值为入参个数
-        gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
-        return ret;
-    }
 
-    ret = sscanf_s(cmdline,
-                   "npu-smi set -t qos-master-config -i %u -c %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
-                   &card_id_cmd, &chip_id_cmd,
-                   &master_id_cmd); // 进行排序，只需要前三个参数
-    if (ret < 3U) {                 // sscanf_s返回值为入参个数
-        gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
-        return ret;
+    if (dcmi_board_chip_type_is_ascend_950()) {
+        ret = sscanf_s(buf_tmp,
+                       "npu-smi set -t qos-master-config -i %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
+                       &card_id_tmp, &master_id_tmp); // 进行排序，只需要前三个参数
+
+        ret += sscanf_s(cmdline,
+                        "npu-smi set -t qos-master-config -i %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
+                        &card_id_cmd, &master_id_cmd); // 进行排序，只需要前三个参数
+        if (ret < 4U) {                                // sscanf_s返回值为入参个数
+            gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
+            return ret;
+        }
+    } else {
+        ret = sscanf_s(
+            buf_tmp, "npu-smi set -t qos-master-config -i %u -c %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
+            &card_id_tmp, &chip_id_tmp, &master_id_tmp); // 进行排序，只需要前三个参数
+
+        ret += sscanf_s(
+            cmdline, "npu-smi set -t qos-master-config -i %u -c %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
+            &card_id_cmd, &chip_id_cmd, &master_id_cmd); // 进行排序，只需要前三个参数
+        if (ret < 6U) {                                  // sscanf_s返回值为入参个数
+            gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
+            return ret;
+        }
     }
 
     ret = DCMI_CFG_DIFF_LINE;
@@ -1802,12 +1862,22 @@ int dcmi_cfg_check_qos_master_cmdline_is_correct(const char *cmdline, unsigned i
                                                  unsigned int *master_id)
 {
     int ret = 0;
-    ret = sscanf_s(cmdline,
-                   "npu-smi set -t qos-master-config -i %u -c %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
-                   card_id, chip_id,
-                   master_id); // 进行排序，只需要前三个参数
-    if (ret < 3U) {            // sscanf_s返回值为入参个数
-        gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
+    if (dcmi_board_chip_type_is_ascend_950()) {
+        ret = sscanf_s(cmdline,
+                       "npu-smi set -t qos-master-config -i %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
+                       card_id, master_id); // 只需要前两个参数
+        if (ret < 2U) {                     // sscanf_s返回值为入参个数
+            gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
+            return DCMI_CFG_NOT_NEED_INSERT;
+        }
+    } else {
+        ret = sscanf_s(
+            cmdline, "npu-smi set -t qos-master-config -i %u -c %u -s %u %*d %*d 0x%*llx 0x%*llx 0x%*llx 0x%*llx %*u\n",
+            card_id, chip_id, master_id); // 只需要前三个参数
+        if (ret < 3U) {                   // sscanf_s返回值为入参个数
+            gplog(LOG_ERR, "call sscanf_s failed. ret is %d", ret);
+            return DCMI_CFG_NOT_NEED_INSERT;
+        }
     }
     return ret;
 }
@@ -1819,10 +1889,12 @@ static bool config_id_greater(const qos_cmd_id *tmp, const qos_cmd_id *cmd)
     if (tmp->card_id < cmd->card_id)
         return false;
 
-    if (tmp->chip_id > cmd->chip_id)
-        return true;
-    if (tmp->chip_id < cmd->chip_id)
-        return false;
+    if (!dcmi_board_chip_type_is_ascend_950()) {
+        if (tmp->chip_id > cmd->chip_id)
+            return true;
+        if (tmp->chip_id < cmd->chip_id)
+            return false;
+    }
 
     if (tmp->master_id > cmd->master_id)
         return true;
@@ -1836,7 +1908,7 @@ int dcmi_cfg_qos_master_get_action(unsigned int start, unsigned int end, const c
     int ret;
 
     ret = dcmi_cfg_check_qos_master_cmdline_is_correct(cmdline, &card_id_cmd, &chip_id_cmd, &master_id_cmd);
-    if (ret < 3U) { // sscanf_s返回值为入参个数
+    if (ret == DCMI_CFG_NOT_NEED_INSERT) { // sscanf_s返回值为入参个数
         gplog(LOG_ERR, "call dcmi_cfg_check_qos_master_cmdline_is_correct failed. ret is %d", ret);
         return DCMI_CFG_NOT_NEED_INSERT;
     }
@@ -1854,7 +1926,7 @@ int dcmi_cfg_qos_master_get_action(unsigned int start, unsigned int end, const c
 
             // 再次校验，防止文件被修改
             ret = dcmi_cfg_check_qos_master_cmdline_is_correct(buf_tmp, &card_id_tmp, &chip_id_tmp, &master_id_tmp);
-            if (ret < 3U) { // sscanf_s返回值为入参个数
+            if (ret == DCMI_CFG_NOT_NEED_INSERT) { // sscanf_s返回值为入参个数
                 gplog(LOG_ERR, "call dcmi_cfg_check_qos_master_cmdline_is_correct failed. ret is %d", ret);
                 return DCMI_ERR_CODE_QOS_MASTER_CONFIG_ILLEGAL;
             }
@@ -1881,14 +1953,14 @@ int dcmi_cfg_insert_qos_master_cmdline_to_buffer(const char *cmdline, FILE *fp, 
     char buf_tmp[DCMI_QOS_MASTER_CFG_CMD_MAX_LEN] = {0};
     unsigned int insert_flag = 0, line = 0, start_flag = 0, end_flag = 0;
     struct cfg_buf_info buf_info;
-    unsigned int tmp_len = 0;
 
     (void)fseek(fp, 0, SEEK_END);
     buf_info.buf_size = (unsigned int)ftell(fp) + DCMI_QOS_MASTER_CFG_CMD_MAX_LEN + 1;
     rewind(fp);
-    if (dcmi_cfg_malloc_buffer_and_init(&buf_info.buf, buf_info.buf_size) != DCMI_OK) {
+    if (dcmi_cfg_malloc_buffer_and_init(buf_out, buf_info.buf_size) != DCMI_OK) {
         return DCMI_ERR_CODE_INNER_ERR;
     }
+    buf_info.buf = *buf_out;
 
     while (!feof(fp)) {
         (void)memset_s(buf_tmp, sizeof(buf_tmp), 0, sizeof(buf_tmp));
@@ -1904,10 +1976,9 @@ int dcmi_cfg_insert_qos_master_cmdline_to_buffer(const char *cmdline, FILE *fp, 
 
             action = dcmi_cfg_qos_master_get_action(start_flag, end_flag, cmdline, buf_tmp);
             if (action == DCMI_ERR_CODE_QOS_MASTER_CONFIG_ILLEGAL) {
-                free(buf_info.buf);
                 return action;
             }
-            ret = dcmi_cfg_process_action(action, &buf_info, &tmp_len, cmdline, buf_tmp);
+            ret = dcmi_cfg_process_action(action, &buf_info, len, cmdline, buf_tmp);
             insert_flag = ret == DCMI_CFG_INSERT_OK ? DCMI_CFG_INSERT_COMPLETE : insert_flag;
             if (ret == DCMI_ERR_CODE_SECURE_FUN_FAIL) {
                 goto secure_func_fail;
@@ -1916,25 +1987,18 @@ int dcmi_cfg_insert_qos_master_cmdline_to_buffer(const char *cmdline, FILE *fp, 
                 start_flag = (strcmp(buf_tmp, "[qos-master-config start]\n") == 0) ? line : start_flag;
             }
         } else {
-            ret = strncat_s(buf_info.buf, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
+            ret = strncat_s(*buf_out, buf_info.buf_size, buf_tmp, strlen(buf_tmp));
             if (ret != 0) {
                 goto secure_func_fail;
             }
-            tmp_len += strlen(buf_tmp);
+            *len += strlen(buf_tmp);
         }
     }
 
-    if (start_flag == 0) {
-        free(buf_info.buf);
-        return DCMI_ERR_CODE_QOS_MASTER_CONFIG_ILLEGAL;
-    }
-
-    *buf_out = buf_info.buf;
-    *len = tmp_len;
-    return DCMI_OK;
-
+    ret = (start_flag == 0) ? DCMI_ERR_CODE_QOS_MASTER_CONFIG_ILLEGAL : DCMI_OK;
+    return ret;
 secure_func_fail:
     gplog(LOG_ERR, "call strncat_s failed. ret is %d", ret);
-    free(buf_info.buf);
+    free(*buf_out);
     return DCMI_ERR_CODE_SECURE_FUN_FAIL;
 }

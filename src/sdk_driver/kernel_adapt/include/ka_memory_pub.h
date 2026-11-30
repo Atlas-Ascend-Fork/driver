@@ -705,8 +705,6 @@ void ka_mm_set_vm_end(ka_vm_area_struct_t *vma, unsigned long end);
 unsigned long ka_mm_get_vm_end(ka_vm_area_struct_t *vma);
 ka_mm_pgprot_t *ka_mm_get_vm_pgprot(ka_vm_area_struct_t *vma);
 void ka_mm_set_vm_pgprot(ka_vm_area_struct_t *vma);
-ka_mm_pgprot_t ka_mm_pgprot_encrypted(ka_mm_pgprot_t prot);
-ka_mm_pgprot_t ka_mm_pgprot_decrypted(ka_mm_pgprot_t prot);
 void ka_mm_set_vm_ops(ka_vm_area_struct_t *vma, const ka_vm_operations_struct_t *vm_ops);
 const ka_vm_operations_struct_t *ka_mm_get_vm_ops(ka_vm_area_struct_t *vma);
 int ka_mm_zap_vma_ptes(ka_vm_area_struct_t *vma, unsigned long address, unsigned long size);
@@ -865,7 +863,6 @@ static inline bool ka_mm_is_support_mmu_notifier_get_put(void)
 #define KA_MM_NODE_DATA(nid) NODE_DATA(nid)
 #define ka_mm_node_online(x) node_online(x)
 
-#ifndef UVM_OPEN
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
 #define ka_mm_mmap_read_lock(x) mmap_read_lock(x)
 #define ka_mm_mmap_read_unlock(x) mmap_read_unlock(x)
@@ -876,34 +873,6 @@ static inline bool ka_mm_is_support_mmu_notifier_get_put(void)
 #define ka_mm_mmap_read_unlock(x) up_read(&(x)->mmap_sem)
 #define ka_mm_mmap_write_lock(x) down_write(&(x)->mmap_sem)
 #define ka_mm_mmap_write_unlock(x) up_write(&(x)->mmap_sem)
-#endif
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
-#define KA_MM_UVM_FAULT_ERROR VM_FAULT_DONE_COW
-#else
-#define KA_MM_UVM_FAULT_ERROR DEVMM_FAULT_OK
-#endif
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0)
-#define KA_MM_UVM_RESET_PTES_OF_HUGEPAGE_HOST(svm_proc, vma, addr, is_read_only, need_lock) \
-    uvm_reset_ptes_of_hugepage_host(svm_proc, vma, addr, is_read_only, need_lock)
-#else
-#define KA_MM_UVM_RESET_PTES_OF_HUGEPAGE_HOST(svm_proc, vma, addr, is_read_only, need_lock) 0
-#endif
-
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
-#define KA_UVM_DEFINE_VM_OPS_PFN_MKWRITE_FUNC(func_name)           \
-    static ka_vm_fault_t ka_##func_name(ka_vm_fault_struct_t *vmf) \
-    {                                                              \
-        return (ka_vm_fault_t)func_name(vmf->vma, vmf);            \
-    }
-#else
-#define KA_UVM_DEFINE_VM_OPS_PFN_MKWRITE_FUNC(func_name)                           \
-    static int ka_##func_name(ka_vm_area_struct_t *vma, ka_vm_fault_struct_t *vmf) \
-    {                                                                              \
-        return (ka_vm_fault_t)func_name(vma, vmf);                                 \
-    }
-#endif
 #endif
 
 void *ka_mm_get_pte(const ka_vm_area_struct_t *vma, u64 va, u64 *kpg_size);

@@ -212,15 +212,17 @@ int devmm_shm_get_pa_list(struct devmm_svm_process_id *process_id, u64 aligned_v
     return -EINVAL;
 }
 
-void devmm_svm_put_pa_list(struct devmm_svm_process_id *process_id, u64 va, u64 size, u64 *pa_list, u32 pa_num)
+void devmm_svm_put_pa_list(struct devmm_svm_process_id *process_id, u64 va, u64 *pa_list, u32 pa_num)
 {
     struct devmm_svm_process *svm_process = NULL;
+    u64 size = ((u64)pa_num << KA_MM_PAGE_SHIFT);
 
-    size = ((u64)pa_num << KA_MM_PAGE_SHIFT);
     svm_process = devmm_svm_proc_get_by_process_id_ex(process_id);
     if (svm_process == NULL) {
+#ifndef EMU_ST
         devmm_drv_err("Process has exited. (va=0x%llx; hostpid=%d; devid=%u; vfid=%u)\n", va, process_id->hostpid,
                       process_id->devid, process_id->vfid);
+#endif
         return;
     }
     devmm_dec_page_ref(svm_process, va, size);

@@ -284,7 +284,7 @@ drvError_t DmsGetUbInfo(unsigned int dev_id, int module_type, int info_type, voi
 
     urd_usr_cmd_fill(&cmd, DMS_GET_GET_DEVICE_INFO_CMD, ZERO_CMD, &filter.filter[0], filter.filter_len);
     urd_usr_cmd_para_fill(&cmd_para, (void *)&in, DMS_HAL_DEV_INFO_HEAD_LEN, buf, *size);
-    ret = urd_dev_usr_cmd_ex(dev_id, URD_QUERY_IOCTL_CMD, &cmd, &cmd_para);
+    ret = urd_dev_usr_cmd(dev_id, &cmd, &cmd_para);
     if (ret != 0) {
         DMS_EX_NOTSUPPORT_ERR(ret, "Get ub_info failed. (dev_id=%u; ret=%d)\n", dev_id, ret);
         return ret;

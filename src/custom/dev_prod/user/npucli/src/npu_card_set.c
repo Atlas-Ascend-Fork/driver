@@ -35,6 +35,7 @@
 #include "dcmi_environment_judge.h"
 #include "npu_chip_set.h"
 #include "npu_chip_set_ext.h"
+#include "npu_feature_map.h"
 #include "npu_card_set.h"
 
 struct args_reset_inband {
@@ -95,8 +96,62 @@ int set_card_nve_level(struct npu_smi_operate_info *operate_info)
     return NPU_ERR_CODE_INVALID_PARAMETER;
 }
 
+#ifdef NPU_SMI_V2
+STATIC int card_sec_revocation_v2(struct npu_smi_operate_info *operate_info)
+{
+    unsigned int file_len = 0;
+    unsigned char revo_file[REVOCATION_FILE_LEN] = {0};
+    int ret;
+
+    if (operate_info->file_path == NULL) {
+        printf("This command must input file path.\n");
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    ret = get_file_length((const char *)operate_info->file_path, &file_len);
+    if (ret != NPU_OK) {
+        gplog(LOG_ERR, "call func failed,(ret=%d).", ret);
+        goto revocation_log;
+    }
+
+    if (file_len != REVOCATION_FILE_LEN) {
+        printf("\t%-30s : %s\n", "Status", "Fail");
+        printf("\t%-30s : file length(%u) is not equal to %d.\n", "Message", file_len, REVOCATION_FILE_LEN);
+        ret = NPU_ERR_CODE_INVALID_PARAMETER;
+        goto revocation_log;
+    }
+
+    ret = get_file_data((const char *)operate_info->file_path, revo_file, sizeof(revo_file), 0, REVOCATION_FILE_LEN);
+    if (ret != NPU_OK) {
+        gplog(LOG_ERR, "call get_file_data failed,(ret=%d).", ret);
+        goto revocation_log;
+    }
+
+    ret = dcmiv2_revoke_device_sec_key(operate_info->id, DCMI_REVOCATION_TYPE_SOC, revo_file, file_len);
+    if (ret == DCMI_OK) {
+        printf("\t%-30s : %s\n", "Status", "OK");
+        printf("\t%-30s : Set %s successfully.\n", "Message", operate_info->stype);
+    } else {
+        gplog(LOG_ERR, "call dcmiv2_revoke_device_sec_key failed,(ret=%d).", ret);
+        printf("\t%-30s : %s\n", "Status", "Fail");
+        printf("\t%-30s : Failed to set %s.\n", "Message", operate_info->stype);
+    }
+
+revocation_log:
+    if (ret == NPU_OK) {
+        gplog(LOG_OP, "Set the revocation for dev%d success.", operate_info->id);
+    } else {
+        gplog(LOG_OP, "Set the revocation for dev%d failed.", operate_info->id);
+    }
+    return (ret == NPU_OK) ? NPU_OK : dcmi_to_npu_error_code(ret);
+}
+#endif
+
 int set_card_sec_revocation(struct npu_smi_operate_info *operate_info)
 {
+#ifdef NPU_SMI_V2
+    return card_sec_revocation_v2(operate_info);
+#else
     if (npu_get_chip_type() != NPU_CHIP_910 && npu_get_chip_type() != NPU_CHIP_910B &&
         npu_get_chip_type() != NPU_CHIP_910_93) {
         printf("This device does not support setting %s.\n", operate_info->stype);
@@ -105,6 +160,7 @@ int set_card_sec_revocation(struct npu_smi_operate_info *operate_info)
 
     printf("Must input parameter of chip id.\n");
     return NPU_ERR_CODE_INVALID_PARAMETER;
+#endif
 }
 
 int set_card_ecc_enable(struct npu_smi_operate_info *operate_info)
@@ -130,7 +186,7 @@ int set_card_ecc_enable(struct npu_smi_operate_info *operate_info)
         if (ret != DCMI_OK) {
             print_result(ret, operate_info, CARD_SET, FALSE);
             gplog(LOG_OP, "Set the ECC function for card%d failed. enable_flag=%d.", operate_info->id,
-                operate_info->enable_value);
+                  operate_info->enable_value);
             return dcmi_to_npu_error_code(ret);
         }
     }
@@ -138,14 +194,14 @@ int set_card_ecc_enable(struct npu_smi_operate_info *operate_info)
     printf("\t%-30s : %s\n", "Status", "OK");
     if (npu_board_type_is_card() == TRUE) {
         printf("\t%-30s : The %s is set successfully. Reset card for the configuration to take effect.\n", "Message",
-            operate_info->stype);
+               operate_info->stype);
     } else {
         printf("\t%-30s : The %s is set successfully. Reset system for the configuration to take effect.\n", "Message",
-            operate_info->stype);
+               operate_info->stype);
     }
 
     gplog(LOG_OP, "Set the ECC function for card%d success. enable_flag=%d.", operate_info->id,
-        operate_info->enable_value);
+          operate_info->enable_value);
     return NPU_OK;
 }
 
@@ -239,6 +295,7 @@ STATIC int reset_card_outband(struct npu_smi_operate_info *operate_info)
 
     if (npu_set_file_lock(fd, MAX_WAIT_TIME_FOR_RESETTING_A_MUTEX) != NPU_OK) {
         printf("Another user is resetting the NPU(s). Please try again later.\n");
+        npu_set_file_unlock(fd);
         return NPU_ERR_CODE_INNER_ERR;
     }
 
@@ -325,8 +382,7 @@ DWORD WINAPI thread_reset_device_inband(_In_ LPVOID arg)
     ret = dcmi_set_device_reset(param->card_id, param->device_id, INBAND_CHANNEL);
     if (ret != 0) {
         param->result = RESET_INBAND_FAIL;
-    }
-    else {
+    } else {
         param->result = RESET_INBAND_SUCCESS;
     }
 
@@ -338,8 +394,8 @@ STATIC int reset_card_inband(struct npu_smi_operate_info *operate_info)
     int ret;
     int chip_count = 0;
     int chip_index;
-    HANDLE  thread[MAX_DEVICE_NUM_IN_CAR] = { 0 };
-    struct args_reset_inband args[MAX_DEVICE_NUM_IN_CAR] = { {0} };
+    HANDLE thread[MAX_DEVICE_NUM_IN_CAR] = {0};
+    struct args_reset_inband args[MAX_DEVICE_NUM_IN_CAR] = {{0}};
 
     ret = show_reset_risk();
     if (ret != NPU_OK) {
@@ -405,12 +461,12 @@ STATIC int set_card_reset_check_permission(struct npu_smi_operate_info *operate_
         // 910B算力切分场景下，不支持该命令
         printf("In the vNPU scenario, this device does not support setting %s.\n", operate_info->stype);
         gplog(LOG_OP, "In the vNPU scenario, this device does not support setting %s, card=%d, chip=%d.",
-            operate_info->stype, operate_info->id, operate_info->chip_id);
+              operate_info->stype, operate_info->id, operate_info->chip_id);
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
     if (((npu_board_type_is_server() == TRUE) || (npu_is_run_in_vm_or_docker() == TRUE)) &&
-          !dcmi_board_chip_type_is_ascend_950_card()) {
+        !dcmi_board_chip_type_is_ascend_950_card()) {
         printf("Must input parameter of chip id.\n");
         if (chip_type == NPU_CHIP_910B) {
             return NPU_ERR_CODE_OPER_NOT_PERMITTED;
@@ -432,9 +488,7 @@ static bool is_chip_inband_reset_supported(void)
 {
     int chip_type = npu_get_chip_type();
     // 明确支持npu-smi set -t reset -i的芯片型号
-    if (chip_type == NPU_CHIP_310 ||
-        chip_type == NPU_CHIP_910B ||
-        chip_type == NPU_CHIP_950) {
+    if (chip_type == NPU_CHIP_310 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_950) {
         return true;
     }
     return false;
@@ -500,14 +554,14 @@ int set_card_ssh_enable(struct npu_smi_operate_info *operate_info)
         if (ret != NPU_OK) {
             print_ssh_result(ret, CARD_SET, operate_info);
             gplog(LOG_OP, "Set the SSH function for card%d failed. enable_flag=%d.", operate_info->id,
-                operate_info->enable_value);
+                  operate_info->enable_value);
             return dcmi_to_npu_error_code(ret);
         }
     }
 
     print_ssh_result(NPU_OK, CARD_SET, operate_info);
     gplog(LOG_OP, "Set the SSH function for card%d success. enable_flag=%d.", operate_info->id,
-        operate_info->enable_value);
+          operate_info->enable_value);
     return NPU_OK;
 }
 
@@ -611,6 +665,7 @@ int set_card_err_count_clear(struct npu_smi_operate_info *operate_info)
 #endif
 }
 
+#ifndef NPU_SMI_V2
 STATIC int set_card_share_for_products(struct npu_smi_operate_info *operate_info)
 {
     int ret, chip_id;
@@ -620,24 +675,25 @@ STATIC int set_card_share_for_products(struct npu_smi_operate_info *operate_info
         printf("Failed to query chip count.\n");
         return ret;
     }
- 
+
     if (dcmi_board_chip_type_is_ascend_910_93()) {
         // A3 场景下 下发配置容器共享命令会配置两个die，也就是配两遍；
         // 如果走正常通道每个die都会配两遍，持久化文件会写4遍，所以保留这个特殊通道，提升执行效率。
         ret = dcmi_set_device_info(operate_info->id, 0, DEVICE_SHARE_MAIN_CMD, DEVICE_SHARE_SUB_CMD,
-            &operate_info->enable_value, sizeof(int));
+                                   &operate_info->enable_value, sizeof(int));
     } else {
         for (chip_id = 0; chip_id < npu_count; chip_id++) {
             ret = dcmi_set_device_info(operate_info->id, chip_id, DEVICE_SHARE_MAIN_CMD, DEVICE_SHARE_SUB_CMD,
-                &operate_info->enable_value, sizeof(int));
+                                       &operate_info->enable_value, sizeof(int));
             if (ret != DCMI_OK) {
                 return ret;
             }
         }
     }
- 
+
     return ret;
 }
+#endif
 
 int set_card_share(struct npu_smi_operate_info *operate_info)
 {
@@ -658,7 +714,11 @@ int set_card_share(struct npu_smi_operate_info *operate_info)
         }
     }
 
+#ifndef NPU_SMI_V2
     ret = set_card_share_for_products(operate_info);
+#else
+    ret = dcmiv2_set_device_share_enable(operate_info->id, operate_info->enable_value);
+#endif
     if (ret != DCMI_OK) {
         if (ret == DCMI_ERR_CODE_OPER_NOT_PERMITTED) {
             printf("Operation not permitted, only root user on physical machine or on physical privilege container "
@@ -667,7 +727,7 @@ int set_card_share(struct npu_smi_operate_info *operate_info)
         ret = dcmi_to_npu_error_code(ret);
         print_result(ret, operate_info, CARD_SET, FALSE);
         gplog(LOG_OP, "Set device share for card%d failed. enable_flag=%d.", operate_info->id,
-            operate_info->enable_value);
+              operate_info->enable_value);
         return ret;
     }
 
@@ -686,9 +746,9 @@ int set_card_ecc_info_clear(struct npu_smi_operate_info *operate_info)
     int npu_count = 0;
     int mcu_id = 0;
     int cpu_id = 0;
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type != NPU_CHIP_910 && chip_type != NPU_CHIP_910B &&
-        chip_type != NPU_CHIP_910_93  && chip_type != NPU_CHIP_950) {
+
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_clear_card_ecc_stats) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -741,14 +801,15 @@ int set_card_cpu_num_config(struct npu_smi_operate_info *operate_info)
     for (i = 0; i < CPU_CFG_INDEX_MAX; i++) {
         if (operate_info->vnpu_conf[i] < 0) {
             gplog(LOG_ERR, "vnpu_conf[%d] value %d less than 0.", i, (int)operate_info->vnpu_conf[i]);
+            printf("Error parameter of -v.\n");
             return NPU_ERR_CODE_INVALID_PARAMETER;
         }
     }
 
     // 添加校验-v参数及解析成cpu_num_config, 海思接口顺序排列与实际习惯不符，对外顺序表现为AI、Ctrl、Data
-    cpu_num_config[2] = (unsigned char)operate_info->vnpu_conf[0];         // 昇腾入参0（AI）对应海思入参2
-    cpu_num_config[0] = (unsigned char)operate_info->vnpu_conf[1];         // 昇腾入参1（Ctrl）对应海思入参0
-    cpu_num_config[1] = (unsigned char)operate_info->vnpu_conf[2];         // 昇腾入参2（Data）对应海思入参1
+    cpu_num_config[2] = (unsigned char)operate_info->vnpu_conf[0]; // 昇腾入参0（AI）对应海思入参2
+    cpu_num_config[0] = (unsigned char)operate_info->vnpu_conf[1]; // 昇腾入参1（Ctrl）对应海思入参0
+    cpu_num_config[1] = (unsigned char)operate_info->vnpu_conf[2]; // 昇腾入参2（Data）对应海思入参1
 
     ret = dcmi_check_cpu_num_config(cpu_num_config, DCMI_CPU_NUM_CFG_LEN);
     if (ret != NPU_OK) {
@@ -795,7 +856,7 @@ int npu_check_vdev_id(int vnpu_id)
     int card_id_list[MAX_CARD_NUM] = {0};
     int card_num = 0;
     int vdev_num = 0;
-    struct dcmi_soc_total_resource soc_total_resource = { 0 };
+    struct dcmi_soc_total_resource soc_total_resource = {0};
     unsigned int resource_len;
 
     ret = dcmi_get_card_list(&card_num, card_id_list, MAX_CARD_NUM);
@@ -807,7 +868,7 @@ int npu_check_vdev_id(int vnpu_id)
     for (num_id = 0; num_id < card_num; num_id++) {
         resource_len = sizeof(soc_total_resource);
         ret = dcmi_get_device_info(card_id_list[num_id], 0, DCMI_MAIN_CMD_VDEV_MNG,
-        DCMI_VMNG_SUB_CMD_GET_TOTAL_RESOURCE, &soc_total_resource, &resource_len);
+                                   DCMI_VMNG_SUB_CMD_GET_TOTAL_RESOURCE, &soc_total_resource, &resource_len);
         if (ret != DCMI_OK) {
             gplog(LOG_INFO, "get total resource failed. ret is %d", ret);
             continue;
@@ -829,11 +890,16 @@ int set_card_reset_vnpu(struct npu_smi_operate_info *operate_info)
 {
     int ret;
     if ((dcmi_check_run_in_docker() && dcmi_check_run_not_root()) || dcmi_check_run_in_vm()) {
-        gplog(LOG_OP, "Operation not permitted, only root user on physical"\
-        " or privileged docker can call this api.");
+        gplog(LOG_OP, "Operation not permitted, only root user on physical"
+                      " or privileged docker can call this api.");
+        printf("Operation not permitted, only root user on physical"
+               " machine or on physical privilege container can call this api.\n");
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
-    if (!dcmi_board_chip_type_is_ascend_910b()) {
+
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_reset_vnpu) {
+        printf("This device does not support setting %s.\n", operate_info->stype);
         gplog(LOG_OP, "This device does not support hot reset vnpu.");
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -855,7 +921,6 @@ int set_card_reset_vnpu(struct npu_smi_operate_info *operate_info)
     print_reset_result(ret, VNPU_SET, operate_info);
     return ret;
 }
-
 
 int reset_vnpu_para_check(struct npu_smi_operate_info *operate_info)
 {
@@ -915,19 +980,19 @@ int set_card_cpu_freq_up_cfg(struct npu_smi_operate_info *operate_info)
     }
 
     for (chip_id = 0; chip_id < npu_count; chip_id++) {
-        ret = dcmi_set_device_user_config(operate_info->id, chip_id, "set_cpu_freq",
-            sizeof(enable_value), enable_value);
+        ret = dcmi_set_device_user_config(operate_info->id, chip_id, "set_cpu_freq", sizeof(enable_value),
+                                          enable_value);
         if (ret != NPU_OK) {
             print_cpu_freq_up_result(ret, CARD_SET, operate_info);
             gplog(LOG_OP, "Set the CPU frequency for card%d failed. enable_flag=%d.", operate_info->id,
-                operate_info->enable_value);
+                  operate_info->enable_value);
             return dcmi_to_npu_error_code(ret);
         }
     }
 
     print_cpu_freq_up_result(NPU_OK, CARD_SET, operate_info);
     gplog(LOG_OP, "Set the CPU frequency for card%d success. enable_flag=%d.", operate_info->id,
-        operate_info->enable_value);
+          operate_info->enable_value);
     return NPU_OK;
 }
 
@@ -964,12 +1029,12 @@ int set_card_custom_op(struct npu_smi_operate_info *operate_info)
 
     for (chip_id = 0; chip_id < npu_count; chip_id++) {
         ret = dcmi_set_device_info(operate_info->id, chip_id, DCMI_MAIN_CMD_SOC_INFO, DCMI_SOC_INFO_SUB_CMD_CUSTOM_OP,
-            &operate_info->enable_value, sizeof(int));
+                                   &operate_info->enable_value, sizeof(int));
         if (ret != DCMI_OK) {
             ret = dcmi_to_npu_error_code(ret);
             print_result(ret, operate_info, CARD_SET, FALSE);
             gplog(LOG_OP, "Set custom op for card%d failed. enable_flag=%d.", operate_info->id,
-                operate_info->enable_value);
+                  operate_info->enable_value);
             return ret;
         }
     }
@@ -1006,21 +1071,21 @@ int set_card_custom_op_secverify_enable(struct npu_smi_operate_info *operate_inf
 
     new_enable = (operate_info->enable_value == 0) ? 0 : 1;
     for (chip_id = 0; chip_id < npu_count; chip_id++) {
-        ret = dcmi_set_custom_op_secverify_enable(operate_info->id, chip_id, "sign_auth_enable",
-            &new_enable, sizeof(new_enable));
+        ret = dcmi_set_custom_op_secverify_enable(operate_info->id, chip_id, "sign_auth_enable", &new_enable,
+                                                  sizeof(new_enable));
         if (ret != DCMI_OK) {
             ret = dcmi_to_npu_error_code(ret);
             print_result(ret, operate_info, CARD_SET, FALSE);
             gplog(LOG_ERR, "Set custom op secverify enable for card%d failed. (chip_id=%d, enable_flag=%d).",
-                operate_info->id, chip_id, operate_info->enable_value);
+                  operate_info->id, chip_id, operate_info->enable_value);
             return ret;
         }
     }
 
     printf("\t%-30s : %s\n", "Status", "OK");
     printf("\t%-30s : The %s is set successfully.\n", "Message", operate_info->stype);
-    gplog(LOG_OP, "Set custom_op_secverify_enable for card%d success. enable_flag=%d.",
-        operate_info->id, operate_info->enable_value);
+    gplog(LOG_OP, "Set custom_op_secverify_enable for card%d success. enable_flag=%d.", operate_info->id,
+          operate_info->enable_value);
     return NPU_OK;
 }
 
@@ -1060,7 +1125,7 @@ int set_card_custom_op_secverify_mode(struct npu_smi_operate_info *operate_info)
             ret = dcmi_to_npu_error_code(ret);
             print_result(ret, operate_info, CARD_SET, FALSE);
             gplog(LOG_ERR, "Set custom op secverify mode for card%d failed. (chip_id=%d, enable_flag=%d).",
-                operate_info->id, chip_id, operate_info->enable_value);
+                  operate_info->id, chip_id, operate_info->enable_value);
             return ret;
         }
     }
@@ -1071,8 +1136,8 @@ int set_card_custom_op_secverify_mode(struct npu_smi_operate_info *operate_info)
     }
     printf("\t%-30s : %s\n", "Status", "OK");
     printf("\t%-30s : The %s is set successfully.\n", "Message", operate_info->stype);
-    gplog(LOG_OP, "Set custom-op-secverify-mode for card%d success. (mode_flag=%d.)",
-        operate_info->id, operate_info->enable_value);
+    gplog(LOG_OP, "Set custom-op-secverify-mode for card%d success. (mode_flag=%d.)", operate_info->id,
+          operate_info->enable_value);
     return NPU_OK;
 }
 
@@ -1081,8 +1146,8 @@ int set_card_custom_op_secverify_cert(struct npu_smi_operate_info *operate_info)
     int ret, device_count, i;
     int mcu_id = NPU_DEFAULT_VALUE;
     int cpu_id = NPU_DEFAULT_VALUE;
-    struct npu_smi_operate_info tmp_npu_intf = { 0 };
- 
+    struct npu_smi_operate_info tmp_npu_intf = {0};
+
     ret = npu_get_card_device_id(operate_info->id, &device_count, &mcu_id, &cpu_id);
     if (ret != NPU_OK) {
         gplog(LOG_ERR, "Failed to query chip count, ret=%d\n", ret);
@@ -1108,8 +1173,7 @@ int set_card_custom_op_secverify_cert(struct npu_smi_operate_info *operate_info)
             }
             return ret;
         }
-        gplog(LOG_OP, "Set %s for card %d chip %d successfully.", operate_info->stype,
-            operate_info->id, i);
+        gplog(LOG_OP, "Set %s for card %d chip %d successfully.", operate_info->stype, operate_info->id, i);
         printf("\t%-30s : %s\n", "Status", "OK");
         printf("\t%-30s : The %s of the chip%d is set successfully.\n", "Message", operate_info->stype, i);
     }

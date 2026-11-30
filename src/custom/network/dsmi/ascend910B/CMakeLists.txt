@@ -20,8 +20,12 @@ target_include_directories(dsmi_network PRIVATE
     ${DRIVER_USER_DIR}/msnpureport/inc/slog
     ${C_SEC_INCLUDE}
     ${DRIVER_USER_DIR}/inc
+    ${DRIVER_USER_DIR}/inc/mmpa
     ${DRIVER_USER_DIR}/inc/dmc
     ${DRIVER_USER_DIR}/inc/dms
+    ${DRIVER_USER_DIR}/dmc/dsmi/include
+    ${DRIVER_USER_DIR}/dmc/device_monitor/include
+    ${DRIVER_USER_DIR}/dmc/device_monitor/lib/include
     ${DRIVER_CUST_INC_DIR}
     ${DRIVER_CUST_DIR}/network/inc
     ${DRIVER_CUST_DIR}/network/inc/ascend910B

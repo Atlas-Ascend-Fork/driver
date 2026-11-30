@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -16,7 +16,7 @@
 
 #ifdef __cplusplus
 #if __cplusplus
-extern "C"{
+extern "C" {
 #endif
 #endif /* __cplusplus */
 
@@ -26,12 +26,13 @@ extern "C"{
 #define STATIC static
 #endif
 
-#define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_NO_LIMIT    0
-#define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_ONLY_ROOT   1
+#define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_NO_LIMIT 0
+#define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_ONLY_ROOT 1
 #define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_ROOT_DOCKER_VM 2
 #define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_PHY_MACHINE 3
+#define DCMI_GET_DEVICE_INFO_CMD_SUPPORT_DOCKER 4
 
-#define COMPAT_ITEM_SIZE_MAX        1024
+#define COMPAT_ITEM_SIZE_MAX 1024
 
 /* user acc ctrl */
 #define DCMI_USER_ACC_MASK 0X000FU
@@ -76,9 +77,9 @@ struct dcmi_device_info_main_cmd_product_table {
 
 /* DCMI sub commond not support for Low power */
 typedef enum {
-    DCMI_LP_SUB_CMD_SET_STRESS_TEST = 12,    // 2024-12-30之后废弃
-    DCMI_LP_SUB_CMD_GET_AIC_CPM,        // 2024-12-30之后废弃
-    DCMI_LP_SUB_CMD_GET_BUS_CPM,        // 2024-12-30之后废弃
+    DCMI_LP_SUB_CMD_SET_STRESS_TEST = 12, // 2024-12-30之后废弃
+    DCMI_LP_SUB_CMD_GET_AIC_CPM,          // 2024-12-30之后废弃
+    DCMI_LP_SUB_CMD_GET_BUS_CPM,          // 2024-12-30之后废弃
     DCMI_LP_SUB_CMD_INNER_MAX = 0x100,
     DCMI_LP_SUB_CMD_INNER_SET_STRESS_TEST,
     DCMI_LP_SUB_CMD_INNER_GET_AIC_CPM,
@@ -92,8 +93,8 @@ int dcmi_set_device_info_permission_check(unsigned int main_cmd, unsigned int su
 
 int dcmi_device_info_is_support(int cmd_permission);
 
-int dcmi_judge_compatibility(unsigned char* version, int ver_len, unsigned char* compat_list, int list_len,
-    enum dcmi_device_compat *compatibility);
+int dcmi_judge_compatibility(unsigned char *version, int ver_len, unsigned char *compat_list, int list_len,
+                             enum dcmi_device_compat *compatibility);
 
 int dcmi_check_user_config_parameter(const char *config_name, unsigned int buf_size, unsigned char *buf);
 

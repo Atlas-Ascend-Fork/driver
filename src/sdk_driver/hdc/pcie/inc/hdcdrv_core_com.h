@@ -83,7 +83,7 @@
 
 #define HDCDRV_SMALL_PACKET_SEGMENT (4 * 1024)
 #define HDCDRV_HUGE_PACKET_SEGMENT (512 * 1024)
-#ifdef CFG_FEATURE_OVER_XCOM
+#if defined(CFG_FEATURE_MIRROR) || defined(CFG_FEATURE_OVER_XCOM)
 #define HDCDRV_SMALL_PACKET_NUM 512 /* power of 2 */
 #else
 #define HDCDRV_SMALL_PACKET_NUM 1024U /* power of 2 */
@@ -255,9 +255,15 @@ struct hdcdrv_link_ctrl_msg_stats {
     int last_err[HDCDRV_LINK_CTRL_MSG_STATUS_MAX];
 };
 
+#ifdef CFG_FEATURE_OPTIMIZE_CHAN_MEM
+#define HDCDRV_NON_TRANS_MSG_S_DESC_SIZE 0x10000 /* 64k, pcie support */
+#define HDCDRV_NON_TRANS_MSG_C_DESC_SIZE 0x10000 /* 64k, pcie support */
+#else
+#define HDCDRV_NON_TRANS_MSG_S_DESC_SIZE 0x100000 /* 1M */
+#define HDCDRV_NON_TRANS_MSG_C_DESC_SIZE 0x100000 /* 1M */
+#endif
+
 /* reserved 1k mem for non trans msg head and hdc ctrl msg head */
-#define HDCDRV_NON_TRANS_MSG_S_DESC_SIZE 0x10000 /* 64k */
-#define HDCDRV_NON_TRANS_MSG_C_DESC_SIZE 0x10000 /* 64k */
 #define HDCDRV_MAX_DMA_NODE ((int)((HDCDRV_NON_TRANS_MSG_S_DESC_SIZE - 0x400) / (int)sizeof(struct hdcdrv_dma_mem)))
 #define HDCDRV_CTRL_MEM_MAX_PHY_NUM ((int)(HDCDRV_CTRL_MEM_MAX_LEN / HDCDRV_MEM_MIN_LEN))
 #define HDCDRV_MEM_MAX_PHY_NUM (HDCDRV_MAX_DMA_NODE - HDCDRV_CTRL_MEM_MAX_PHY_NUM)

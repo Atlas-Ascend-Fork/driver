@@ -131,12 +131,6 @@ static void access_local_mem_init(void)
 static void access_local_mem_uninit(void)
 {
     (void)pthread_mutex_lock(&access_local_mem_mutex);
-    if (register_num == 0) {
-        svm_warn("Access local mem is not initialized.\n");
-        (void)pthread_mutex_unlock(&access_local_mem_mutex);
-        return;
-    }
-
     register_num--;
     if (register_num == 0) {
         access_local_mem_uninit_locked();

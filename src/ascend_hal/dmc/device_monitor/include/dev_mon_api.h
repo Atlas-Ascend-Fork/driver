@@ -270,11 +270,6 @@ void dev_mon_api_get_device_info(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *m
 void dev_mon_api_create_capability_group(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
 void dev_mon_api_delete_capability_group(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
 void dev_mon_api_get_capability_group_info(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
-#ifdef CFG_FEATURE_CAPABILITY_GROUP
-void dev_mon_api_create_capability_multi_group(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
-void dev_mon_api_delete_capability_multi_group(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
-void dev_mon_api_get_capability_multi_group(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
-#endif
 void dev_mon_api_set_device_info(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
 void dev_mon_api_set_device_info_ex(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
 void dev_mon_api_set_detect_info(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);

@@ -64,9 +64,6 @@ STATIC int _hw_vdavinci_rw(struct hw_vdavinci *vdavinci, struct position *p, cha
     uint64_t pos = p->pos;
     size_t count = p->count;
 
-    if (ka_unlikely(vdavinci == NULL || !hw_dvt_is_vdavinci_active(vdavinci))) {
-        return -EINVAL;
-    }
     switch (index) {
         case VFIO_PCI_CONFIG_REGION_INDEX:
             if (write) {

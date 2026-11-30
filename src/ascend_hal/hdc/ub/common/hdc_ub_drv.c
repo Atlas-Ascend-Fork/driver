@@ -417,7 +417,7 @@ uninit_cond_attr:
 }
 
 STATIC signed int hdc_ub_session_pre_init(struct hdc_session *p_session, struct hdc_mem_res_info *mem_info,
-                                          unsigned long long peer_pid, unsigned int unique_val, const char *func_name)
+                                          unsigned long long peer_pid, unsigned int unique_val)
 {
     void *user_va = (void *)(uintptr_t)mem_info->user_va;
     signed int dev_id = (signed int)p_session->device_id;
@@ -428,7 +428,7 @@ STATIC signed int hdc_ub_session_pre_init(struct hdc_session *p_session, struct 
     if (session == NULL) {
         HDC_LOG_ERR("Call malloc failed.(dev_id=%d; type=\"%s\")\n", dev_id,
                     hdc_get_sevice_str(mem_info->service_type));
-        hdc_report_out_of_mem_err_msg(func_name, sizeof(struct hdc_ub_session));
+        hdc_report_out_of_mem_err_msg(sizeof(struct hdc_ub_session));
         return DRV_ERROR_OUT_OF_MEMORY;
     }
 
@@ -437,7 +437,7 @@ STATIC signed int hdc_ub_session_pre_init(struct hdc_session *p_session, struct 
         free(session);
         HDC_LOG_ERR("Call malloc failed for epoll_event_node.(dev_id=%d; type=\"%s\")\n", dev_id,
                     hdc_get_sevice_str(mem_info->service_type));
-        hdc_report_out_of_mem_err_msg(func_name, sizeof(struct hdc_ub_epoll_node));
+        hdc_report_out_of_mem_err_msg(sizeof(struct hdc_ub_epoll_node));
         return DRV_ERROR_OUT_OF_MEMORY;
     }
 
@@ -1125,12 +1125,12 @@ void hdc_ub_uninit(struct hdcConfig *hdc_config)
     return;
 }
 
-signed int hdc_link_event_pre_init(unsigned int dev_id, const char *func_name)
+signed int hdc_link_event_pre_init(unsigned int dev_id)
 {
     signed int ret;
 
     // Create hdc process thread
-    ret = hdc_process_thread_init(dev_id, func_name);
+    ret = hdc_process_thread_init(dev_id);
     if (ret != DRV_ERROR_NONE) {
         HDC_LOG_ERR("hdc_process_thread_init failed.(dev_id=%u;ret=%d)\n", dev_id, ret);
         return ret;
@@ -1246,7 +1246,7 @@ signed int hdc_ub_connect(signed int dev_id, struct hdc_client_head *p_head, sig
 
     hdc_get_time_record(&connect_record.connect_start, &connect_record.fail_times);
     // Process of event scheduling preprocessing
-    ret = hdc_link_event_pre_init((unsigned int)dev_id, "halHdcSessionConnectEx");
+    ret = hdc_link_event_pre_init((unsigned int)dev_id);
     if (ret != 0) {
         HDC_LOG_ERR("hdc_link_event_pre_init failed in connect.(ret=%d; dev_id=%d; service_type=\"%s\")\n", ret, dev_id,
                     hdc_get_sevice_str(p_head->serviceType));
@@ -1271,8 +1271,7 @@ signed int hdc_ub_connect(signed int dev_id, struct hdc_client_head *p_head, sig
 
     idx = hdc_get_lock_index(dev_id, p_session->sockfd);
     (void)mmMutexLock(&g_hdcConfig.session_lock[idx]);
-    ret = hdc_ub_session_pre_init(p_session, &mem_info, (unsigned long long)peer_pid, hdc_cmd.connect.unique_val,
-                                  "halHdcSessionConnectEx");
+    ret = hdc_ub_session_pre_init(p_session, &mem_info, (unsigned long long)peer_pid, hdc_cmd.connect.unique_val);
     if (ret != 0) {
         HDC_LOG_ERR("Pre init ub session failed.(ret=%d; dev_id=%d; session_id=%d; service_type=\"%s\")\n", ret, dev_id,
                     p_session->sockfd, hdc_get_sevice_str(p_head->serviceType));
@@ -1460,8 +1459,7 @@ signed int hdc_ub_accept(struct hdc_server_head *p_serv, signed int dev_id, sign
 
     idx = hdc_get_lock_index(dev_id, p_session->sockfd);
     (void)mmMutexLock(&g_hdcConfig.session_lock[idx]);
-    ret = hdc_ub_session_pre_init(p_session, &mem_info, hdc_cmd.accept.peer_pid, hdc_cmd.accept.unique_val,
-                                  "drvHdcSessionAccept");
+    ret = hdc_ub_session_pre_init(p_session, &mem_info, hdc_cmd.accept.peer_pid, hdc_cmd.accept.unique_val);
     if (ret != 0) {
         HDC_LOG_ERR("Pre init ub session failed.(ret=%d; dev_id=%d; session_id=%d; service_type=\"%s\")\n", ret, dev_id,
                     p_session->sockfd, hdc_get_sevice_str(service_type));
@@ -2000,7 +1998,7 @@ signed int hdc_ub_server_create(mmProcess handle, signed int dev_id, signed int 
         return DRV_ERROR_INVALID_HANDLE;
     }
 
-    ret = hdc_link_event_pre_init((unsigned int)dev_id, "drvHdcServerCreate");
+    ret = hdc_link_event_pre_init((unsigned int)dev_id);
     if (ret != DRV_ERROR_NONE) {
         HDC_LOG_ERR("hdc_link_event_pre_init failed in server create.(ret=%d; dev_id=%d)\n", ret, dev_id);
         return ret;
@@ -2686,7 +2684,7 @@ signed int hdc_ub_recv(const struct hdc_session *p_session, char *buf, signed in
     service_type = session->service_type;
     node = session->epoll_event_node;
     (void)mmMutexLock(&node->mutex);
-    if (node->rx_list[node->head].len > (unsigned long)len) {
+    if ((len < 0) || (node->rx_list[node->head].len > (unsigned long)len)) {
         HDC_LOG_ERR("The input len is invalid. (dev_id=%u; sockfd=%d; service_type=%d; recv_buf=%d; len=%u)\n",
                     p_session->device_id, p_session->sockfd, service_type, len, node->rx_list[node->head].len);
         ret = DRV_ERROR_INVALID_VALUE;

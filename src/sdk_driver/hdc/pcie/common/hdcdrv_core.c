@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
@@ -39,10 +39,15 @@ struct hdcdrv_session_notify g_session_notify[HDCDRV_SUPPORT_MAX_SERVICE];
 struct hdcdrv_ctrl_msg_get_feature_info g_feature_info[HDCDRV_SUPPORT_MAX_DEV][HDC_FEATURE_MAX] = {0};
 
 u32 hdcdrv_dev_num = 0;
+report_process_status hdcdrv_report_process_status_func = NULL;
+bandwidth_limit_check hdcdrv_bandwidth_limit_check_func = NULL;
 
 ka_vm_operations_struct_t hdcdrv_vm_ops_managed;
 
 STATIC int g_rx_notify_sched_mode = HDCDRV_RX_SCHED_TASKLET;
+
+struct hdcdrv_register_symbol g_hdcdrv_register_symbol = {.module_ptr = NULL, .wake_up_context_status = NULL};
+ka_rw_semaphore_t g_symbol_lock;
 
 ka_atomic_t g_ioctl_cnt;
 ka_atomic_t g_ioctl_cmd;
@@ -528,6 +533,71 @@ STATIC void hdcdrv_print_status(int service_type)
     }
 }
 
+#ifdef CFG_FEATURE_MIRROR
+int hdcdrv_alloc_mem_mirror(int pool_type, int dev_id, int len, struct hdcdrv_buf_desc *desc, ka_list_head_t *wait_head)
+{
+    int ret;
+    struct mirror_alloc_para para;
+    struct hdcdrv_session *session = NULL;
+    int block_capacity = HDCDRV_HUGE_PACKET_SEGMENT - HDCDRV_MEM_BLOCK_HEAD_SIZE;
+
+    if ((desc->local_session >= HDCDRV_REAL_MAX_SESSION) || (desc->local_session < 0)) {
+        para.service_type = -1;
+    } else {
+        session = &hdc_ctrl->sessions[desc->local_session];
+        para.service_type = session->service_type;
+    }
+
+    para.dev_id = dev_id;
+    para.len = len;
+    para.wait_head = wait_head;
+
+    if (get_pool_type(len) == HDCDRV_USE_POOL) {
+        ret = alloc_mem(find_mem_pool(pool_type, dev_id, len), &desc->buf, &desc->addr, &desc->offset, wait_head);
+    } else {
+        if (ka_unlikely((len > block_capacity) || (len <= 0))) {
+            hdcdrv_err_limit("data len invalid. (len=%d, capacity=%d)\n", len, block_capacity);
+            return HDCDRV_ERR;
+        }
+        ret = alloc_mem_page(pool_type, para, &desc->buf, &desc->addr, &desc->mem_id);
+        if ((ret == HDCDRV_MEM_ALLOC_FAIL) && (para.service_type == HDCDRV_SERVICE_TYPE_DMP)) {
+            if (pool_type == HDCDRV_MEM_POOL_TYPE_TX) {
+                pool_type = HDCDRV_RESERVE_MEM_POOL_TYPE_TX;
+            } else {
+                pool_type = HDCDRV_RESERVE_MEM_POOL_TYPE_RX;
+            }
+            ret = alloc_mem(find_mem_pool(pool_type, dev_id, len), &desc->buf, &desc->addr, &desc->offset, wait_head);
+        }
+    }
+    if (ret != HDCDRV_OK) {
+        hdcdrv_err_limit("alloc mem failed. (pool_type=%d, dev_id=%d)\n", pool_type, dev_id);
+    }
+    return ret;
+}
+
+void hdcdrv_free_mem_mirror(void *buf, int mem_id, int len)
+{
+    struct hdcdrv_mem_block_head *block_head = NULL;
+
+    if (get_pool_type(len) == HDCDRV_USE_POOL) {
+        free_mem(buf);
+        return;
+    }
+
+    if (hdcdrv_mem_block_head_check(buf) != HDCDRV_OK) {
+        hdcdrv_err_spinlock("Block head check failed.\n");
+        return;
+    }
+    block_head = HDCDRV_BLOCK_HEAD(buf);
+    if ((block_head->type == HDCDRV_RESERVE_MEM_POOL_TYPE_TX) ||
+        (block_head->type == HDCDRV_RESERVE_MEM_POOL_TYPE_RX)) {
+        free_mem(buf);
+    } else {
+        free_mem_page(buf, mem_id);
+    }
+}
+#endif
+
 STATIC u32 g_tx_alloc_mem_print_cnt = 0;
 STATIC u64 g_tx_alloc_mem_jiffies = 0;
 STATIC int hdcdrv_tx_alloc_mem(struct hdcdrv_session *session, const struct hdcdrv_cmd_send *cmd,
@@ -652,7 +722,11 @@ void hdcdrv_free_mem(struct hdcdrv_session *session, void *buf, int flag, struct
         return;
     }
 #endif
+#ifdef CFG_FEATURE_MIRROR
+    hdcdrv_free_mem_mirror(buf, desc->mem_id, desc->len);
+#else
     free_mem(buf);
+#endif
 }
 
 STATIC void hdcdrv_desc_clear(struct hdcdrv_buf_desc *desc)
@@ -698,7 +772,8 @@ STATIC int hdcdrv_copy_from_user(struct hdcdrv_session *session, void *dest, con
     return ret;
 }
 
-STATIC int hdcdrv_copy_to_user(const struct hdcdrv_session *session, struct hdcdrv_cmd_recv *cmd, int len, int mode)
+STATIC int hdcdrv_copy_to_user(const struct hdcdrv_session *session, struct hdcdrv_cmd_recv *cmd, int len, int mode,
+                               int *mem_id_list)
 {
     struct hdcdrv_mem_block_head *block_head = NULL;
     unsigned int offset = 0;
@@ -750,7 +825,12 @@ STATIC int hdcdrv_copy_to_user(const struct hdcdrv_session *session, struct hdcd
     }
 #endif
     for (count = 0; count < cmd->buf_count; count++) {
+#ifdef CFG_FEATURE_MIRROR
+        hdcdrv_free_mem_mirror(cmd->buf_list[count], mem_id_list[count], cmd->buf_len[count]);
+#else
         free_mem(cmd->buf_list[count]);
+        (void)mem_id_list;
+#endif
         cmd->buf_list[count] = NULL;
     }
     cmd->pool_buf = NULL;
@@ -825,8 +905,8 @@ struct hdcdrv_service *hdcdrv_search_service(u32 dev_id, u32 fid, int service_ty
 {
     struct hdcdrv_serv_list_node *node = NULL;
     struct hdcdrv_service *service = NULL;
-    ka_list_head_t *next = NULL;
     ka_list_head_t *pos = NULL;
+    ka_list_head_t *next = NULL;
 
 #ifdef CFG_FEATURE_VFIO
     if ((fid != HDCDRV_DEFAULT_PM_FID) && (fid < VMNG_VDEV_MAX_PER_PDEV)) {
@@ -866,8 +946,8 @@ STATIC struct hdcdrv_service *hdcdrv_alloc_service(u32 dev_id, u32 fid, int serv
     struct hdcdrv_dev *dev = &hdc_ctrl->devices[dev_id];
     struct hdcdrv_serv_list_node *node = NULL;
     struct hdcdrv_service *service = NULL;
-    ka_list_head_t *next = NULL;
     ka_list_head_t *pos = NULL;
+    ka_list_head_t *next = NULL;
 
 #ifdef CFG_FEATURE_VFIO
     if ((fid > HDCDRV_DEFAULT_PM_FID) && (fid < VMNG_VDEV_MAX_PER_PDEV)) {
@@ -916,6 +996,13 @@ STATIC struct hdcdrv_service *hdcdrv_alloc_service(u32 dev_id, u32 fid, int serv
     ka_task_mutex_unlock(&dev->mutex);
 
     return NULL;
+}
+
+STATIC void hdcdrv_free_service(struct hdcdrv_service *service)
+{
+    ka_task_mutex_lock(&service->mutex);
+    service->listen_pid = HDCDRV_INVALID;
+    ka_task_mutex_unlock(&service->mutex);
 }
 
 STATIC void hdcdrv_delay_work_set(struct hdcdrv_session *session, ka_delayed_work_t *work, unsigned int bit_offset,
@@ -2675,7 +2762,6 @@ int __attribute__((weak)) hdcdrv_mem_adapter(const struct hdcdrv_fast_addr_info 
 
     while (total_len > 0) {
         idx = *node_idx;
-
         if (idx >= HDCDRV_MAX_DMA_NODE) {
             hdcdrv_err("Need too many nodes, out of the range. (need=%d, max=%d)\n", idx, HDCDRV_MAX_DMA_NODE);
             return HDCDRV_PARA_ERR;
@@ -3042,6 +3128,11 @@ STATIC int hdcdrv_rx_msg_notify_task_handle(struct hdcdrv_msg_chan *msg_chan, st
         msg_chan->rx[head].status = (int)ret;
         goto jump_next;
     }
+
+#ifdef CFG_FEATURE_MIRROR
+    ka_mm_dma_sync_single_for_cpu(msg_chan->dev, msg_chan->rx[head].addr, (u32)msg_chan->rx[head].len,
+                                  KA_DMA_FROM_DEVICE);
+#endif
 
     msg_chan->submit_dma_head = (int)head;
     msg_chan->rx[head].skip_flag = HDCDRV_INVALID;
@@ -3568,6 +3659,8 @@ STATIC void hdcdrv_free_service_conn_req(struct hdcdrv_service *service)
 #endif
     struct hdcdrv_connect_list *connect_t = NULL;
 
+    ka_task_mutex_lock(&service->mutex);
+
     while (service->conn_list_head != NULL) {
         connect_t = service->conn_list_head;
         service->conn_list_head = service->conn_list_head->next;
@@ -3581,6 +3674,8 @@ STATIC void hdcdrv_free_service_conn_req(struct hdcdrv_service *service)
 #endif
         hdcdrv_kvfree((void **)&connect_t, KA_SUB_MODULE_TYPE_1);
     }
+
+    ka_task_mutex_unlock(&service->mutex);
 }
 
 STATIC int hdcdrv_ctrl_msg_connect_handle(const struct hdcdrv_ctrl_msg *msg, struct hdcdrv_service *service, u32 devid)
@@ -3845,6 +3940,22 @@ STATIC void hdcdrv_remote_close_work(ka_work_struct_t *p_work)
                               session->chan_id, session->local_session_fd);
         }
     }
+}
+
+STATIC void hdcdrv_wake_up_context_status(const struct hdcdrv_session *session)
+{
+#ifndef CFG_FEATURE_DISABLE_TSD_NOTIFY
+    ka_task_down_read(&g_symbol_lock);
+    if ((g_hdcdrv_register_symbol.module_ptr != NULL) && (session->owner_pid != HDCDRV_INVALID_PID) &&
+        (session->service_type == HDCDRV_SERVICE_TYPE_TSD)) {
+        __ka_system_module_get(g_hdcdrv_register_symbol.module_ptr);
+        (void)g_hdcdrv_register_symbol.wake_up_context_status((int)session->owner_pid, (u32)session->dev_id,
+                                                              DEVDRV_STATUS_HDC_CLOSE_FLAG);
+        ka_system_module_put(g_hdcdrv_register_symbol.module_ptr);
+    }
+    ka_task_up_read(&g_symbol_lock);
+#endif
+    return;
 }
 
 STATIC int hdcdrv_ctrl_msg_get_feature_info(u32 devid, struct hdcdrv_ctrl_msg *msg)
@@ -4244,9 +4355,10 @@ STATIC long hdcdrv_server_create(struct hdcdrv_ctx *ctx, const struct hdcdrv_cmd
     service->listen_status = HDCDRV_VALID;
     service->fid = create_fid;
     if (memset_s((void *)&service->data_stat, sizeof(service->data_stat), 0, sizeof(service->data_stat)) != EOK) {
+        service->listen_pid = 0;
         service->listen_status = HDCDRV_INVALID;
-        service->listen_pid = HDCDRV_INVALID;
         ka_task_mutex_unlock(&service->mutex);
+        hdcdrv_free_service(service);
         hdcdrv_err("Calling memset_s failed.\n");
         return HDCDRV_SAFE_MEM_OP_FAIL;
     }
@@ -4289,13 +4401,14 @@ long hdcdrv_server_free(struct hdcdrv_service *service, int dev_id, int service_
 
     hdcdrv_unbind_server_ctx(service);
     service->listen_status = HDCDRV_INVALID;
-    hdcdrv_free_service_conn_req(service);
-    service->listen_pid = HDCDRV_INVALID;
+
     ka_task_mutex_unlock(&service->mutex);
 
     service->service_stat.accept_wait_stamp = ka_jiffies;
     ka_wmb();
     ka_task_wake_up_interruptible(&service->wq_conn_avail);
+    hdcdrv_free_service_conn_req(service);
+    hdcdrv_free_service(service);
 
     return HDCDRV_OK;
 }
@@ -5180,6 +5293,10 @@ again:
     buf_d.skip_flag = HDCDRV_INVALID;
     timeout = hdcdrv_set_send_timeout(session, cmd->timeout);
 
+#ifdef CFG_FEATURE_MIRROR
+    ka_mm_dma_sync_single_for_device(session->msg_chan->dev, buf_d.addr, (u32)buf_d.len, KA_DMA_TO_DEVICE);
+#endif
+
     ret = hdcdrv_msg_chan_send(session->msg_chan, &buf_d, cmd->wait_flag, timeout);
     if (ret != HDCDRV_OK) {
         hdcdrv_free_mem(session, buf_d.buf, HDCDRV_MEMPOOL_FREE_IN_VM, &buf_d);
@@ -5392,6 +5509,9 @@ STATIC long hdcdrv_recv(struct hdcdrv_cmd_recv *cmd, int mode)
     u32 dev_id[HDCDRV_SESSION_RX_LIST_MAX_PKT] = {0};
     u32 fid[HDCDRV_SESSION_RX_LIST_MAX_PKT] = {0};
 #endif
+#ifdef CFG_FEATURE_MIRROR
+    int mem_id_list[HDCDRV_SESSION_RX_LIST_MAX_PKT] = {0};
+#endif
     long ret;
     int len, count = 0, rx_count = 0, rx_index = 0, real_len = 0;
 
@@ -5469,6 +5589,9 @@ STATIC long hdcdrv_recv(struct hdcdrv_cmd_recv *cmd, int mode)
         dev_id[count] = buf_desc->dev_id;
         fid[count] = buf_desc->fid;
 #endif
+#ifdef CFG_FEATURE_MIRROR
+        mem_id_list[count] = buf_desc->mem_id;
+#endif
         hdcdrv_desc_clear(buf_desc);
         count++;
     }
@@ -5493,7 +5616,11 @@ STATIC long hdcdrv_recv(struct hdcdrv_cmd_recv *cmd, int mode)
     hdcdrv_msg_chan_rx_static(msg_chan);
     ka_task_mutex_unlock(&msg_chan->mutex);
     hdcdrv_record_time_stamp(session, RX_TIME_BF_COPY_RX_DATA_TO_USER, DBG_TIME_OP_RECV, hdcdrv_get_current_time_us());
-    ret = hdcdrv_copy_to_user(session, cmd, real_len, mode);
+#ifdef CFG_FEATURE_MIRROR
+    ret = hdcdrv_copy_to_user(session, cmd, real_len, mode, mem_id_list);
+#else
+    ret = hdcdrv_copy_to_user(session, cmd, real_len, mode, NULL);
+#endif
     hdcdrv_record_time_stamp(session, RX_TIME_AFT_COPY_RX_DATA_TO_USER, DBG_TIME_OP_RECV, hdcdrv_get_current_time_us());
     return ret;
 }
@@ -6316,16 +6443,6 @@ STATIC long hdcdrv_fast_operation(struct hdcdrv_ctx *ctx, u32 drv_cmd, union hdc
                                   bool *copy_to_user_flag)
 {
     long ret = HDCDRV_OK;
-    u32 feature_support = HDCDRV_FEATURE_DISABLE;
-
-    ret = (long)hdcdrv_feature_is_support((u32)cmd_data->cmd_com.dev_id, HDCDRV_FEATURE_FAST_CHANNEL, &feature_support);
-    if (ret != HDCDRV_OK) {
-        return ret;
-    }
-
-    if (feature_support == HDCDRV_FEATURE_DISABLE) {
-        return HDCDRV_NOT_SUPPORT;
-    }
 
     switch (drv_cmd) {
         case HDCDRV_CMD_FAST_SEND:
@@ -7033,6 +7150,37 @@ int hdcdrv_get_session_rx_list_status(int session_fd, int *value)
 }
 KA_EXPORT_SYMBOL_GPL(hdcdrv_get_session_rx_list_status);
 
+void hdcdrv_register_symbol_from_tsdrv(struct hdcdrv_register_symbol *module_symbol)
+{
+    if (module_symbol == NULL) {
+        hdcdrv_err("invalid arg.\n");
+        return;
+    }
+
+    ka_task_down_write(&g_symbol_lock);
+    if (g_hdcdrv_register_symbol.module_ptr != NULL) {
+        hdcdrv_err("The module has registered symbols.\n");
+        ka_task_up_write(&g_symbol_lock);
+        return;
+    }
+
+    g_hdcdrv_register_symbol.module_ptr = module_symbol->module_ptr;
+    g_hdcdrv_register_symbol.wake_up_context_status = module_symbol->wake_up_context_status;
+    ka_task_up_write(&g_symbol_lock);
+    return;
+}
+KA_EXPORT_SYMBOL_GPL(hdcdrv_register_symbol_from_tsdrv);
+
+void hdcdrv_unregister_symbol_from_tsdrv(void)
+{
+    ka_task_down_write(&g_symbol_lock);
+    g_hdcdrv_register_symbol.module_ptr = NULL;
+    g_hdcdrv_register_symbol.wake_up_context_status = NULL;
+    ka_task_up_write(&g_symbol_lock);
+    return;
+}
+KA_EXPORT_SYMBOL_GPL(hdcdrv_unregister_symbol_from_tsdrv);
+
 STATIC void hdcdrv_guard_work(ka_work_struct_t *p_work)
 {
     int i, j;
@@ -7514,7 +7662,11 @@ STATIC void hdcdrv_free_msg_chan_mem_handle(struct hdcdrv_buf_desc *desc)
 {
     if (desc->buf != NULL) {
         if (desc->fid == HDCDRV_DEFAULT_PM_FID) {
+#ifdef CFG_FEATURE_MIRROR
+            hdcdrv_free_mem_mirror(desc->buf, desc->mem_id, desc->len);
+#else
             free_mem(desc->buf);
+#endif
         }
         desc->buf = NULL;
     }
@@ -7993,7 +8145,7 @@ STATIC void hdcdrv_session_notify_init(void)
 
 int hdcdrv_init(void)
 {
-#ifdef CFG_FEATURE_VFIO
+#if defined(CFG_FEATURE_VFIO) || defined(CFG_FEATURE_MIRROR)
     g_rx_notify_sched_mode = HDCDRV_RX_SCHED_WORK;
 #endif
 
@@ -8038,6 +8190,7 @@ int hdcdrv_init(void)
     KA_TASK_INIT_DELAYED_WORK(&hdc_ctrl->recycle, hdcdrv_guard_work);
     KA_TASK_INIT_DELAYED_WORK(&hdc_ctrl->recycle_mem, hdcdrv_recycle_mem_work);
     (void)ka_task_schedule_delayed_work(&hdc_ctrl->recycle, HDCDRV_RECYCLE_DELAY_TIME * KA_HZ);
+    ka_task_init_rwsem(&g_symbol_lock);
 
     hdcdrv_info("Get sq cq desc size.(sq_size=%d;cq_size=%d)\n", (int)HDCDRV_SQ_DESC_SIZE, (int)HDCDRV_CQ_DESC_SIZE);
     return HDCDRV_OK;
@@ -8108,7 +8261,7 @@ void hdcdrv_uninit(void)
     hdc_node_tree = NULL;
 #endif
 
-#ifdef CFG_FEATURE_VFIO
+#if defined(CFG_FEATURE_VFIO) || defined(CFG_FEATURE_MIRROR)
     g_rx_notify_sched_mode = HDCDRV_RX_SCHED_TASKLET;
 #endif
 

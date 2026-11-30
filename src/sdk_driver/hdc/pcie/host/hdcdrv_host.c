@@ -32,8 +32,6 @@
 #include "hdc_init.h"
 
 STATIC struct hdc_hotreset_task_info g_hdc_hotreset_task_info[HDCDRV_SUPPORT_MAX_DEV] = {{0}};
-STATIC struct hdcdrv_register_symbol g_hdcdrv_register_symbol = {.module_ptr = NULL, .wake_up_context_status = NULL};
-STATIC ka_rw_semaphore_t g_symbol_lock;
 
 static const ka_pci_device_id_t hdcdrv_tbl[] = {
     {KA_PCI_VDEVICE(HUAWEI, 0xd100U), 0},
@@ -49,7 +47,6 @@ static const ka_pci_device_id_t hdcdrv_tbl[] = {
     {KA_PCI_VDEVICE(HUAWEI, 0xd806U), 0},
     {KA_PCI_VDEVICE(HUAWEI, 0xd807U), 0},
     {KA_PCI_VDEVICE(HUAWEI, 0xd808U), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd200U), 0},
     {DEVDRV_DIVERSITY_PCIE_VENDOR_ID, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
     {0x20C6, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
     {0x203F, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
@@ -723,11 +720,6 @@ int hdcdrv_init_instance(u32 dev_id, ka_device_t *dev)
         return 0;
     }
 
-    if (hdcdrv_feature_init_by_chip(dev_id) != 0) {
-        hdcdrv_err("Calling hdcdrv_feature_init_by_chip failed\n");
-        return HDCDRV_ERR;
-    }
-
     hdc_dev = hdcdrv_add_dev(dev, dev_id);
     if (hdc_dev == NULL) {
         hdcdrv_err("Calling hdcdrv_add_dev failed. (dev_driver=\"%s\")\n", ka_driver_dev_driver_string(dev));
@@ -881,8 +873,6 @@ int hdcdrv_uninit_instance(u32 dev_id)
     hdcdrv_uninit_host_phy_mach_flag(hdc_dev);
     hdc_dev->is_mdev_vm_boot_mode = false;
 
-    (void)hdcdrv_feature_uninit_by_chip(dev_id);
-
     return HDCDRV_OK;
 }
 
@@ -913,8 +903,6 @@ void hdcdrv_module_param_init(void)
     }
 
     hdcdrv_info("Set hdc mem pool level. (level=%d;type=%d).\n", hdc_mempool_level, devdrv_get_host_type());
-
-    ka_task_init_rwsem(&g_symbol_lock);
 }
 
 void hdcdrv_init_hotreset_param(void)
@@ -950,56 +938,3 @@ struct hdcdrv_dev_fmem *hdcdrv_get_dev_fmem_ex(int devid, u32 fid, u32 side)
         return &(hdc_ctrl->devices[devid].fmem);
     }
 }
-
-void hdcdrv_wake_up_context_status(const struct hdcdrv_session *session)
-{
-    u32 feature_support = HDCDRV_FEATURE_DISABLE;
-
-    if (hdcdrv_feature_is_support((u32)session->dev_id, HDCDRV_FEATURE_TSD_NOTIFY, &feature_support) != HDCDRV_OK) {
-        return;
-    }
-
-    if (feature_support == HDCDRV_FEATURE_DISABLE) {
-        return;
-    }
-    ka_task_down_read(&g_symbol_lock);
-    if ((g_hdcdrv_register_symbol.module_ptr != NULL) && (session->owner_pid != HDCDRV_INVALID_PID) &&
-        (session->service_type == HDCDRV_SERVICE_TYPE_TSD)) {
-        __ka_system_module_get(g_hdcdrv_register_symbol.module_ptr);
-        (void)g_hdcdrv_register_symbol.wake_up_context_status((int)session->owner_pid, (u32)session->dev_id,
-                                                              DEVDRV_STATUS_HDC_CLOSE_FLAG);
-        ka_system_module_put(g_hdcdrv_register_symbol.module_ptr);
-    }
-    ka_task_up_read(&g_symbol_lock);
-}
-
-void hdcdrv_register_symbol_from_tsdrv(struct hdcdrv_register_symbol *module_symbol)
-{
-    if (module_symbol == NULL) {
-        hdcdrv_err("invalid arg.\n");
-        return;
-    }
-
-    ka_task_down_write(&g_symbol_lock);
-    if (g_hdcdrv_register_symbol.module_ptr != NULL) {
-        hdcdrv_err("The module has registered symbols.\n");
-        ka_task_up_write(&g_symbol_lock);
-        return;
-    }
-
-    g_hdcdrv_register_symbol.module_ptr = module_symbol->module_ptr;
-    g_hdcdrv_register_symbol.wake_up_context_status = module_symbol->wake_up_context_status;
-    ka_task_up_write(&g_symbol_lock);
-    return;
-}
-KA_EXPORT_SYMBOL_GPL(hdcdrv_register_symbol_from_tsdrv);
-
-void hdcdrv_unregister_symbol_from_tsdrv(void)
-{
-    ka_task_down_write(&g_symbol_lock);
-    g_hdcdrv_register_symbol.module_ptr = NULL;
-    g_hdcdrv_register_symbol.wake_up_context_status = NULL;
-    ka_task_up_write(&g_symbol_lock);
-    return;
-}
-KA_EXPORT_SYMBOL_GPL(hdcdrv_unregister_symbol_from_tsdrv);

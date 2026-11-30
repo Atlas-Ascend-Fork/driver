@@ -174,7 +174,6 @@ int svmm_non_overlap_add_seg(struct svmm_inst *svmm_inst, u32 devid, u64 start, 
     pthread_rwlock_unlock(&svmm_inst->rwlock);
     if (ret != 0) {
         svmm_seg_destroy(seg);
-        (void)svmm_non_overlap_show(svmm_inst, NULL, 0);
         svm_err("Insert failed. (devid=%u; start=0x%llx; size=0x%llx)\n", devid, start, size);
     }
 

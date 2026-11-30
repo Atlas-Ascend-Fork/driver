@@ -1162,30 +1162,26 @@ STATIC int __ka_init ubdrv_module_init(void)
     struct devdrv_comm_ops *comm_ops = NULL;
     int ret;
 
-    ret = ubdrv_adapt_init();
-    if (ret != 0) {
-        ubdrv_err("Register adapt ops failed. (ret=%d)\n", ret);
-        return ret;
-    }
-
     if (ubdrv_get_ub_pcie_sel() != UBDRV_UB_SEL) {
-        ret = ubdrv_module_init_for_pcie();
-        if (ret != 0) {
-            goto unregister_adapt_ops;
-        }
-        return 0;
+        return ubdrv_module_init_for_pcie();
     }
 
     comm_ops = get_global_ubdrv_ops();
     ret = devdrv_register_communication_ops(comm_ops);
     if (ret != 0) {
         ubdrv_err("Register communication ops failed. (ret=%d)\n", ret);
-        goto unregister_adapt_ops;
+        return ret;
     }
     devdrv_set_communication_ops_status_proc(DEVDRV_COMMNS_UB, DEVDRV_COMM_OPS_TYPE_ENABLE, 0);
 
-    if (ubdrv_init_ub_ctrl() != 0) {
+    ret = ubdrv_adapt_init();
+    if (ret != 0) {
+        ubdrv_err("Register adapt ops failed. (ret=%d)\n", ret);
         goto unregister_ops;
+    }
+
+    if (ubdrv_init_ub_ctrl() != 0) {
+        goto unregister_adapt_ops;
     }
 
     ubdrv_init_common_msg_ctrl_rwsem();
@@ -1225,11 +1221,11 @@ register_ub_client_fail:
     ubdrv_unregister_uda_notifier();
 unregister_uda_fail:
     ubdrv_uninit_ub_ctrl();
+unregister_adapt_ops:
+    ubdrv_adapt_uninit();
 unregister_ops:
     devdrv_set_communication_ops_status_proc(DEVDRV_COMMNS_UB, DEVDRV_COMM_OPS_TYPE_DISABLE, 0);
     devdrv_unregister_communication_ops(comm_ops);
-unregister_adapt_ops:
-    ubdrv_adapt_uninit();
     return -EINVAL;
 }
 
@@ -1240,7 +1236,6 @@ STATIC void __ka_exit ubdrv_module_exit(void)
 
     if (ubdrv_get_ub_pcie_sel() != UBDRV_UB_SEL) {
         ubdrv_module_uninit_for_pcie();
-        ubdrv_adapt_uninit();
         return;
     }
     for (i = 0; i < ASCEND_UB_DEV_MAX_NUM; i++) {
@@ -1257,10 +1252,10 @@ STATIC void __ka_exit ubdrv_module_exit(void)
 #endif
     ubdrv_unregister_uda_notifier();
     ubdrv_uninit_ub_ctrl();
+    ubdrv_adapt_uninit();
     devdrv_set_communication_ops_status_proc(DEVDRV_COMMNS_UB, DEVDRV_COMM_OPS_TYPE_DISABLE, 0);
     comm_ops = get_global_ubdrv_ops();
     devdrv_unregister_communication_ops(comm_ops);
-    ubdrv_adapt_uninit();
 }
 
 ka_module_init(ubdrv_module_init);

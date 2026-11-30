@@ -14,70 +14,52 @@
 #include "devmm_proc_mem_copy.h"
 #include "svm_proc_mng.h"
 #include "svm_pa_trans.h"
-#ifndef EMU_ST
-static int svm_pa_seg_v2p_batch(u32 dst_udevid, u64 pa_array[], u32 pa_num, struct svm_pa_seg pm_pa_seg[],
-                                u32 *pm_seg_num)
-{
-    u32 i;
-    int ret;
 
-    ret = devmm_vm_pa_to_pm_pa(dst_udevid, pa_array, pa_num, pa_array, pa_num);
-    if (ret != 0) {
-        return ret;
-    }
-
-    for (i = 0; i < pa_num; i++) {
-        pm_pa_seg[*pm_seg_num].pa = pa_array[i];
-        pm_pa_seg[*pm_seg_num].size = KA_MM_PAGE_SIZE;
-        (*pm_seg_num)++;
-    }
-    return 0;
-}
-
-int svm_pa_seg_v2p(u32 dst_udevid, const struct svm_pa_seg vm_pa_seg[], u32 vm_seg_num, struct svm_pa_seg pm_pa_seg[],
-                   u32 *pm_seg_num)
+static int _svm_pa_seg_v2p(u32 dst_udevid, struct svm_pa_seg pa_seg[], u32 seg_num)
 {
     u64 pa_array[DEVDRV_AGENT_SMMU_SUPPORT_MAX_NUM];
-    u32 pm_seg_capacity = *pm_seg_num;
-    u32 pa_num = 0;
-    u32 output_num = 0;
     u32 stamp = (u32)ka_jiffies;
-    u32 i;
+    u32 i, j;
+    int ret;
 
-    for (i = 0; i < vm_seg_num; i++) {
-        u64 offset;
+    for (i = 0; i < seg_num;) {
+        u32 real_num = ka_base_min_t(u32, seg_num - i, DEVDRV_AGENT_SMMU_SUPPORT_MAX_NUM);
 
-        for (offset = 0; offset < vm_pa_seg[i].size; offset += KA_MM_PAGE_SIZE) {
-            int ret;
-
-            if (output_num + pa_num >= pm_seg_capacity) {
-                devmm_drv_err("Pm pa segment buffer is not enough. (capacity=%u)\n", pm_seg_capacity);
-                return -ENOSPC;
-            }
-            pa_array[pa_num++] = vm_pa_seg[i].pa + offset;
-            if (pa_num != DEVDRV_AGENT_SMMU_SUPPORT_MAX_NUM) {
-                continue;
-            }
-
-            ret = svm_pa_seg_v2p_batch(dst_udevid, pa_array, pa_num, pm_pa_seg, &output_num);
-            if (ret != 0) {
-                return ret;
-            }
-            pa_num = 0;
-            devmm_try_cond_resched(&stamp);
+        for (j = 0; j < real_num; ++j) {
+            pa_array[j] = pa_seg[i + j].pa;
         }
-    }
 
-    if (pa_num != 0) {
-        int ret = svm_pa_seg_v2p_batch(dst_udevid, pa_array, pa_num, pm_pa_seg, &output_num);
+        ret = devmm_vm_pa_to_pm_pa(dst_udevid, pa_array, real_num, pa_array, real_num);
         if (ret != 0) {
             return ret;
         }
+
+        for (j = 0; j < real_num; ++j) {
+            pa_seg[i + j].pa = pa_array[j];
+        }
+        i += real_num;
+        devmm_try_cond_resched(&stamp);
     }
-    *pm_seg_num = output_num;
+
     return 0;
 }
-#else
-void svm_pa_trans_master(void)
-{}
+
+int svm_pa_seg_v2p(u32 dst_udevid, struct svm_pa_seg pa_seg[], u32 seg_num)
+{
+    u32 host_flag;
+    int ret;
+
+    ret = devmm_get_host_phy_mach_flag(dst_udevid, &host_flag);
+    if (ret != 0) {
+#ifndef EMU_ST
+        devmm_drv_err("Get host phy mach flag failed. (devid=%u; ret=%d)\n", dst_udevid, ret);
+        return ret;
 #endif
+    }
+
+    if (!devmm_is_hccs_vm_scene(dst_udevid, host_flag)) {
+        return 0; /* no need trans */
+    }
+
+    return _svm_pa_seg_v2p(dst_udevid, pa_seg, seg_num);
+}

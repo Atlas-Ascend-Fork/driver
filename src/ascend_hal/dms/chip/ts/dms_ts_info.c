@@ -232,12 +232,6 @@ int dms_get_ts_info(unsigned int dev_id, unsigned int vfid, unsigned int sub_cmd
                 return ret;
             }
             break;
-        case DSMI_TS_SUB_CMD_STREAM_AVAILABLE:
-            ret = DmsGetDeviceInfoExV2(dev_id, DSMI_MAIN_CMD_TS, sub_cmd, out_buf, size);
-            if (ret != 0) {
-                DEV_MON_EX_NOTSUPPORT_ERR(ret, "Get ts stream available failed. (dev_id=%u; ret=%d)\n", dev_id, ret);
-            }
-            break;
         default:
             return DRV_ERROR_NOT_SUPPORT;
     }

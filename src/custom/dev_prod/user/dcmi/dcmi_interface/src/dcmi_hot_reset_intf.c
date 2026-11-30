@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -34,6 +35,9 @@
 #include "dcmi_inner_info_get.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_support_feature_map.h"
+#include "dcmi_attribute_set.h"
+#include "dcmi_symbol_control.h"
 #include "dcmi_hot_reset_intf.h"
 
 int g_brother_card_id[MAX_RESET_CARD_NUM] = {-1, -1, -1, -1, -1, -1, -1, -1};
@@ -81,7 +85,7 @@ int dcmi_reset_device_inband_param_check(int card_id, int device_id, enum dcmi_u
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         err = dcmi_get_device_type(card_id, device_id, device_type);
         if (err != DCMI_OK) {
             gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", err);
@@ -120,7 +124,7 @@ int dcmi_reset_device_inband(int card_id, int device_id)
         return err;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -261,6 +265,11 @@ int dcmi_check_device_reset_permission(const enum dcmi_reset_channel channel_typ
     return DCMI_OK;
 }
 
+STATIC bool dcmi_need_query_hccs_status()
+{
+    return dcmi_board_chip_type_is_ascend_910b(); // 当前只有910B需要查询hccs互联状态
+}
+
 int dcmi_check_device_reset_vnpu_mode(int card_id)
 {
     int ret = 0;
@@ -288,7 +297,7 @@ int dcmi_check_device_reset_vnpu_mode(int card_id)
             return DCMI_OK;
         }
     } else {
-        if (dcmi_board_chip_type_is_ascend_910b()) {
+        if (dcmi_need_query_hccs_status()) {
             // 当前只有910B需要查询hccs互联状态
             ret = dcmi_get_hccs_status(card_id, 0, &hccs_status);
             if (ret != DCMI_OK) {
@@ -311,7 +320,7 @@ int dcmi_check_device_reset_vnpu_mode(int card_id)
     return DCMI_ERR_CODE_INNER_ERR;
 }
 
-int execute_npu_reset(int card_id, int device_id, enum dcmi_reset_channel channel_type)
+DCMIDLL_HIDDEN int execute_npu_reset(int card_id, int device_id, enum dcmi_reset_channel channel_type)
 {
     int err;
 
@@ -346,7 +355,7 @@ int dcmi_set_device_reset(int card_id, int device_id, enum dcmi_reset_channel ch
     }
 
     if (card_id != ALL_DEVICE_RESET_CARD_ID || !dcmi_board_chip_type_is_ascend_910_93()) {
-        if (dcmi_board_chip_type_is_ascend_950()) {
+        if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
             err = dcmiv2_get_device_type(card_id, &device_type);
         } else {
             err = dcmi_get_device_type(card_id, device_id, &device_type);
@@ -433,16 +442,16 @@ int dcmi_get_npu_outband_reset_state(int card_id, int device_id, unsigned char *
     }
 
     // 获取pcie卡的槽位号
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = dcmiv2_get_device_logic_id(&logic_id, card_id, device_id);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
             return ret;
         }
 
-        ret = dcmiv2_get_device_pcie_slot_id(logic_id, &pcie_slot_id);
+        ret = dcmiv2_get_slot_id_by_dev_id(logic_id, &pcie_slot_id);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "Call dcmiv2_get_pcie_slot failed. (ret=%d)", ret);
+            gplog(LOG_ERR, "Call dcmiv2_get_slot_id_by_dev_id failed. (ret=%d)", ret);
             return ret;
         }
     } else {
@@ -476,10 +485,13 @@ int dcmi_get_device_outband_channel_state(int card_id, int device_id, int *chann
 
     // 支持物理机和A3、A5 Pod及Server特权容器场景
     main_board_id = dcmi_get_maindboard_id_inner();
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
+        gplog(LOG_OP, "This product does not support this api.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
     if (!dcmi_is_in_phy_machine_root() &&
-        !(dcmi_is_in_privileged_docker_root() &&
-          (dcmi_mainboard_is_arm_910_93(main_board_id) || dcmi_board_chip_type_is_ascend_950_pod() ||
-           dcmi_board_chip_type_is_ascend_950_server()))) {
+        !(dcmi_is_in_privileged_docker_root() && dcmi_mainboard_is_arm_910_93(main_board_id))) {
         gplog(LOG_ERR, "Operation not permitted, only root user on physical machine can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
@@ -487,11 +499,6 @@ int dcmi_get_device_outband_channel_state(int card_id, int device_id, int *chann
     if (channel_state == NULL) {
         gplog(LOG_ERR, "channel state is invalid.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        gplog(LOG_OP, "This product does not support this api.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
     ret = dcmi_get_device_type(card_id, device_id, &device_type);
@@ -675,6 +682,11 @@ int dcmi_pre_reset_brother_card_outbind(int card_id, int brother_card_id)
     return 0;
 }
 
+STATIC bool dcmi_need_clear_running_proc()
+{
+    return (dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93());
+}
+
 int dcmi_pre_reset_device(int card_id, int brother_card_id, int id)
 {
     int ret;
@@ -705,7 +717,7 @@ int dcmi_pre_reset_device(int card_id, int brother_card_id, int id)
         ret = dcmi_pre_reset_brother_card_outbind(card_id, brother_card_id);
         return ret;
     }
-    if (dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93()) {
+    if (dcmi_need_clear_running_proc()) {
         ret = dcmi_clear_running_proc();
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "call dcmi_clear_running_proc failed, id=%d. err is %d.", card_id, ret);
@@ -724,6 +736,16 @@ int dcmi_pre_reset_device(int card_id, int brother_card_id, int id)
     return ret;
 }
 
+STATIC bool dcmi_support_npu_device_hot_reset()
+{
+    return (dcmi_board_chip_type_is_ascend_950_pod() || dcmi_board_chip_type_is_ascend_950_server());
+}
+
+STATIC bool dcmi_need_op_pcie_upstream()
+{
+    return !dcmi_board_chip_type_is_ascend_950(); // 950不需要打开上游端口
+}
+
 int dcmi_set_npu_device_pre_reset(int card_id, int device_id)
 {
     unsigned int device_phy_id = 0, main_board_id = 0;
@@ -732,7 +754,7 @@ int dcmi_set_npu_device_pre_reset(int card_id, int device_id)
 
     main_board_id = dcmi_get_maindboard_id_inner();
     if (dcmi_board_type_is_card() != TRUE && !dcmi_mainboard_is_arm_910_93(main_board_id) &&
-        !dcmi_board_chip_type_is_ascend_950_pod() && !dcmi_board_chip_type_is_ascend_950_server()) {
+        !dcmi_support_npu_device_hot_reset()) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
     // 获取卡的信息
@@ -768,7 +790,7 @@ int dcmi_set_npu_device_pre_reset(int card_id, int device_id)
     sleep(1);
 #ifndef _WIN32
     // 关闭上游端口
-    if (!(dcmi_mainboard_is_arm_910_93(main_board_id) || dcmi_board_chip_type_is_ascend_950())) {
+    if (!dcmi_mainboard_is_arm_910_93(main_board_id) && dcmi_need_op_pcie_upstream()) {
         ret = dcmi_set_npu_device_close_pcie_upstream(card_id, device_id, card_info);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "call dcmi_set_npu_device_close_pcie_upstream failed, id=%d. err is %d.", card_id, ret);
@@ -870,7 +892,7 @@ int dcmi_set_npu_device_rescan(int card_id, int device_id)
     main_board_id = dcmi_get_maindboard_id_inner();
     struct dcmi_card_info *card_info = NULL;
     if (dcmi_board_type_is_card() != TRUE && !dcmi_mainboard_is_arm_910_93(main_board_id) &&
-        !dcmi_board_chip_type_is_ascend_950_pod() && !dcmi_board_chip_type_is_ascend_950_server()) {
+        !dcmi_support_npu_device_hot_reset()) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
     // 获取卡的信息
@@ -889,7 +911,7 @@ int dcmi_set_npu_device_rescan(int card_id, int device_id)
         }
         return ret;
     } else {
-        if (!dcmi_board_chip_type_is_ascend_950()) { // 910A5不需要打开上游端口
+        if (dcmi_need_op_pcie_upstream()) {
             ret = dcmi_set_npu_device_open_pcie_upstream(card_id, device_id, card_info); // 打开上游端口
             if (ret != DCMI_OK) {
                 gplog(LOG_ERR, "call dcmi_set_npu_device_open_pcie_upstream failed. err is %d.", ret);
@@ -921,16 +943,10 @@ int dcmi_set_npu_device_rescan(int card_id, int device_id)
 int dcmi_set_all_npu_hot_reset()
 {
     int ret;
-    int device_id;
-    if ((dcmi_board_chip_type_is_ascend_310()) || (dcmi_board_chip_type_is_ascend_310p()) ||
-        (dcmi_board_chip_type_is_ascend_910())) {
-        device_id = ALL_DEVICE_RESET_FLAG_OLD;
-    } else {
-        device_id = ALL_DEVICE_RESET_FLAG;
-    }
+    int device_id = dcmi_get_attribute_set()->reset_all_device_id;
     gplog(LOG_OP, "Reset all device. device_id is %d.", device_id);
 
-    if (dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_910b()) {
+    if (dcmi_need_clear_running_proc()) {
         ret = dcmi_clear_running_proc();
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "call dcmi_clear_running_proc failed, id=%d. err is %d.", device_id, ret);
@@ -969,15 +985,10 @@ void dcmi_npu_msn_env_clean(int cardId)
                         " > /dev/null 2>&1");
     } else {
         // kill 一个 msn日志传输进程
-        if (dcmi_board_chip_type_is_ascend_950() == TRUE) {
-            ret = dcmiv2_get_device_logic_id(&logicId, cardId,
-                                             0); // 仅使用die0去拉起msn日志传输进程，故只清除die0相关进程
-        } else {
-            ret = dcmi_get_device_logic_id(&logicId, cardId,
-                                           0); // 仅使用die0去拉起msn日志传输进程，故只清除die0相关进程
-        }
+        // 仅使用die0去拉起msn日志传输进程，故只清除die0相关进程
+        ret = dcmi_get_common_device_logic_id(&logicId, cardId, 0);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
+            gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. err is %d.", ret);
             return;
         }
         ret = sprintf_s(clean_cmd, MAX_LINE_LENGTH,
@@ -1402,7 +1413,7 @@ int dcmi_get_current_device_proc(WHITE_PROC_INFO proc_info, int card_id, int dev
         return DCMI_OK;
     }
 
-    ret = dcmi_get_npu_proc_mem_info(card_id, device_id, chip_proc_info, &proc_num, MAX_PROC_NUM_IN_DEVICE);
+    ret = dcmi_get_npu_proc_mem_info(card_id, device_id, chip_proc_info, &proc_num);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_npu_proc_mem_info failed. err is %d.", ret);
         return ret;
@@ -1562,7 +1573,7 @@ int dcmi_reset_brother_card(int card_id, int brother_card_id)
     return 0;
 }
 
-int hccs_reset_all()
+STATIC int hccs_reset_all()
 {
     int ret;
     // -1表示 关闭所有msn日志传输进程
@@ -1590,7 +1601,7 @@ STATIC int dcmi_get_hccs_status_inband(int card_id, int device_id, int *hccs_sta
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
 
-        if (!((dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_950()) &&
+        if (!(dcmi_get_support_feature_map()->supports_hccs_inband &&
               (dcmi_is_in_phy_machine_root() || dcmi_check_run_in_privileged_docker()))) {
             gplog(LOG_ERR, "This card_id is not supported in this scenario.");
             return DCMI_ERR_CODE_INVALID_PARAMETER;
@@ -1634,10 +1645,10 @@ int dcmi_set_npu_device_reset_inband(int card_id, int device_id)
     }
 
     if (card_id != ALL_DEVICE_RESET_CARD_ID) {
-        if (!dcmi_board_chip_type_is_ascend_950()) {
-            ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        } else {
-            ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
+        ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+            return ret;
         }
     }
 
@@ -1646,7 +1657,7 @@ int dcmi_set_npu_device_reset_inband(int card_id, int device_id)
         return hccs_reset_all();
     }
 
-    if (dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_910b()) {
+    if (dcmi_need_clear_running_proc()) {
         ret = dcmi_clear_running_proc();
         if (ret != 0) {
             gplog(LOG_ERR, "call dcmi_clear_running_proc failed, card_id=%d. err is %d.", card_id, ret);
@@ -1830,6 +1841,16 @@ int dcmi_set_double_npu_device_reset(int card_id)
     return ret;
 }
 
+STATIC bool dcmi_support_outband_reset(unsigned int main_board_id)
+{
+    if ((dcmi_board_type_is_card() != TRUE || dcmi_board_chip_type_is_ascend_950() == TRUE) &&
+        !dcmi_mainboard_is_arm_910_93(main_board_id) && !dcmi_board_chip_type_is_ascend_950_pod() &&
+        !dcmi_board_chip_type_is_ascend_950_server()) {
+        return FALSE;
+    }
+    return TRUE;
+}
+
 int dcmi_set_npu_device_reset_outband(int card_id, int device_id)
 {
 #ifdef _WIN32
@@ -1840,10 +1861,8 @@ int dcmi_set_npu_device_reset_outband(int card_id, int device_id)
     unsigned int main_board_id = 0;
 
     main_board_id = dcmi_get_maindboard_id_inner();
-    /* A5标卡暂不支持带外复位 */
-    if ((dcmi_board_type_is_card() != TRUE || dcmi_board_chip_type_is_ascend_950() == TRUE) &&
-        !dcmi_mainboard_is_arm_910_93(main_board_id) && !dcmi_board_chip_type_is_ascend_950_pod() &&
-        !dcmi_board_chip_type_is_ascend_950_server()) {
+    /* 临时新增拦截A5标卡带外复位不支持 */
+    if (!dcmi_support_outband_reset(main_board_id)) {
         gplog(LOG_OP, "The device does not support outband reset. card_id=%d, device_id=%d, main_board_id=%u", card_id,
               device_id, main_board_id);
         return DCMI_ERR_CODE_NOT_SUPPORT;

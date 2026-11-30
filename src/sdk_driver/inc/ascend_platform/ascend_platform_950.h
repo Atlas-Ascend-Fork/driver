@@ -121,7 +121,10 @@
 #define SOC_DEFAULT_L2_BITMAP_PER_DIE 0xFFFF
 #define SOC_DEFAULT_MATA_MIN_NUM_PER_DIE 1
 
-/* Max spec: hbm/mata. */
+/* Max spec: aicore/hbm/mata. */
+#define SOC_MAX_AICORE_NUM_PER_DIE 18
+#define SOC_MAX_AIVECTOR_NUM_PER_DIE 36
+#define SOC_MAX_AIVECTOR_NUM_DIE1_OFFSET 28
 #define SOC_MAX_HBM_NUM_PER_DIE 2
 #define SOC_MAX_MATA_NUM_PER_DIE 16
 

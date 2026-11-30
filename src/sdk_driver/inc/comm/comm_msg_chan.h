@@ -177,15 +177,6 @@ struct devdrv_comm_status_info {
     u32 rsv[COMM_STATUS_STRUCT_RSV];
 };
 int devdrv_get_com_status_inner(u32 devid, struct devdrv_comm_status_info *status);
-
-enum devdrv_dma_copy_support_mode {
-    DEVDRV_DMA_COPY_SUPPORT_MODE_PHY = 0,
-    DEVDRV_DMA_COPY_SUPPORT_MODE_DMA,
-    DEVDRV_DMA_COPY_SUPPORT_MODE_SVA,
-    DEVDRV_DMA_COPY_SUPPORT_MODE_MAX
-};
-int devdrv_get_dma_copy_support_mode(u32 udevid, u32 *support_mode);
-
 #define CONNECT_PROTOCOL_PCIE 0
 #define CONNECT_PROTOCOL_HCCS 1
 #define CONNECT_PROTOCOL_UB 2
@@ -213,7 +204,6 @@ int soc_get_dev_topology(unsigned int dev_id1, unsigned int dev_id2, int *topolo
 int devdrv_p2p_attr_op(struct devdrv_base_comm_p2p_attr *attr);
 int devdrv_get_pfvf_type_by_devid_inner(u32 index_id);
 int devdrv_get_pfvf_type_by_devid(u32 dev_id);
-int devdrv_get_pm_devid_by_vm_devid(u32 udev_id, u32 *pm_devid);
 bool devdrv_is_mdev_vm_boot_mode(u32 dev_id);
 bool devdrv_is_mdev_vm_boot_mode_inner(u32 index_id);
 int devdrv_get_connect_protocol_inner(u32 index_id);
@@ -630,7 +620,6 @@ struct devdrv_comm_ops {
     int (*get_msg_chan_devid)(void *msg_chan);
     int (*get_connect_type)(u32 dev_id);
     int (*get_pfvf_type_by_devid)(u32 dev_id);
-    int (*get_pm_devid_by_vm_devid)(u32 index_id, u32 *pm_index_id);
     bool (*mdev_vm_boot_mode)(u32 dev_id);
     bool (*sriov_support)(u32 dev_id);
     int (*sriov_enable)(u32 dev_id, u32 boot_mode);  /* not must */
@@ -716,7 +705,6 @@ struct devdrv_comm_ops {
                                       ka_dma_data_direction_t dir);
     void (*devdrv_dma_unmap_sg_no_cache)(ka_scatterlist_t *sg, int nents, ka_dma_addr_t dma_handle,
                                          ka_dma_data_direction_t dir);
-    int (*get_dma_copy_support_mode)(u32 udevid, u32 *support_mode);
     void (*set_sq_head)(void *msg_chan, u32 head);
     void *(*get_sq_head)(void *msg_chan, u32 *head);
     void (*move_sq_head)(void *msg_chan);

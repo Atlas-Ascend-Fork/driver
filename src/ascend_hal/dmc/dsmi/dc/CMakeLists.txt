@@ -24,7 +24,6 @@ target_include_directories(drvdsmi_host PRIVATE
     ${DRIVER_USER_DIR}/dmc/device_monitor/dc
     ${DRIVER_USER_DIR}/dmc/device_monitor/include
     ${DRIVER_USER_DIR}/dmc/device_monitor/lib/include
-    ${DRIVER_USER_DIR}/dmc/feature/host
     ${DRIVER_USER_DIR}/inc
     ${DRIVER_USER_DIR}/inc/mmpa_sdk
     ${DRIVER_USER_DIR}/dms/fault

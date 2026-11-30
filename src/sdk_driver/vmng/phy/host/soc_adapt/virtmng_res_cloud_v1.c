@@ -175,8 +175,3 @@ int vmngh_res_init_cloud_v1(u32 devid, struct vmngh_ctrl_ops *ops)
 
     return VMNG_OK;
 }
-
-vmng_feature_bitmap_t vmngh_feature_init_cloud_v1(void)
-{
-    return (1ULL << VMNG_FEATURE_BW_CTRL) | (1ULL << VMNG_FEATURE_MIA_RES) | (1ULL << VMNG_FEATURE_SMP);
-}

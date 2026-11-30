@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
  *
  * This program is free software; you can redistribute it and/or modify
@@ -363,6 +363,364 @@ int hdccom_free_mem(struct hdcdrv_mem_pool *pool, void *buf)
     ka_task_spin_unlock_bh(&pool->mem_lock);
     return HDCDRV_OK;
 }
+
+#ifdef CFG_FEATURE_MIRROR
+void hdcdrv_page_head_init(struct hdcdrv_huge_page *page_head, ka_page_t *page_addr, void *buf, int valid_flag,
+                           int alloc_flag)
+{
+    int i = 0;
+    page_head->page_addr = page_addr;
+    page_head->used_block_num = 0;
+    page_head->buf = buf;
+    for (i = 0; i < HDCDRV_PAGE_BLOCK_NUM; i++) {
+        page_head->used_block[i] = HDCDRV_BLOCK_IS_IDLE;
+    }
+    page_head->valid = valid_flag;
+    page_head->alloc_flag = alloc_flag;
+    return;
+}
+
+void hdccom_get_page_index_and_block_id(int mem_id, int *page_index, int *block_id)
+{
+    *page_index = mem_id / HDCDRV_PAGE_BLOCK_NUM;
+    *block_id = mem_id % HDCDRV_PAGE_BLOCK_NUM;
+}
+
+int hdccom_get_mem_id(int page_index, int block_id)
+{
+    return (page_index * HDCDRV_PAGE_BLOCK_NUM + block_id);
+}
+
+void hdcdrv_free_single_page(ka_page_t *page_addr, int alloc_flag)
+{
+    ka_free_single_page(page_addr, HDCDRV_HUGEPAGE_2M_ORDER, alloc_flag, HAL_MODULE_TYPE_HDC, KA_SUB_MODULE_TYPE_1);
+}
+
+STATIC u32 g_alloc_huge_page_print_cnt = 0;
+STATIC u64 g_alloc_huge_page_jiffies = 0;
+int hdcdrv_alloc_huge_page(struct hdcdrv_mem_pool *pool, int page_index)
+{
+    ka_page_t *page = NULL;
+    int i;
+    int nids[HDC_NID_ID_MAX_NUM] = {0};
+    int node_num;
+    void *buf;
+    ka_dma_addr_t addr;
+    ka_device_t *pdev_dev = hdcdrv_get_pdev_dev(pool->dev_id);
+    int alloc_flag;
+
+    if (pdev_dev == NULL) {
+        hdcdrv_err("pdev_dev is invalid.\n");
+        pool->page_list[page_index].valid = HDCDRV_PAGE_NOT_ALLOC;
+        return HDCDRV_ERR;
+    }
+
+    if (pool->page_list[page_index].valid != HDCDRV_PAGE_PRE_STATUS) {
+        HDC_LOG_ERR_LIMIT(&g_alloc_huge_page_print_cnt, &g_alloc_huge_page_jiffies,
+                          "page status is not correct, now page_status is %d.\n", pool->page_list[page_index].valid);
+        pool->page_list[page_index].valid = HDCDRV_PAGE_NOT_ALLOC;
+        return HDCDRV_PARA_ERR;
+    }
+
+    // get memory from numa id
+    node_num = hal_kernel_dbl_get_ai_nid(pool->dev_id, nids, HDC_NID_ID_MAX_NUM);
+    if (node_num <= 0) {
+        HDC_LOG_ERR_LIMIT(&g_alloc_huge_page_print_cnt, &g_alloc_huge_page_jiffies,
+                          "Failed to get node_num. (device_id=%u;node_num=%d)\n", pool->dev_id, node_num);
+        pool->page_list[page_index].valid = HDCDRV_PAGE_NOT_ALLOC;
+        return HDCDRV_GET_NUMA_ID_FAILED;
+    }
+    // use NORECLAIM flag for the first memory request, which has better performance
+    for (i = 0; i < node_num; i++) {
+        page = ka_alloc_hugetlb(nids[i], HDCDRV_HUGETLB_FOLIO_SIZE, HUGETLB_ALLOC_NORECLAIM, HAL_MODULE_TYPE_HDC,
+                                KA_SUB_MODULE_TYPE_1);
+        if (page != NULL) {
+            alloc_flag = HDCDRV_ALLOC_MEM_BY_HUGE_PAGE;
+            break;
+        }
+    }
+
+    if (page == NULL) {
+        // use NONE flag for the second memory request, if page == NULL means the memory is exhausted
+        for (i = 0; i < node_num; i++) {
+            page = ka_alloc_hugepage(nids[i],
+                                     (KA_GFP_KERNEL) | (__KA_GFP_COMP) | (__KA_GFP_ACCOUNT & ~__KA_GFP_RECLAIM) |
+                                         (__KA_GFP_THISNODE) | (KA_GFP_HIGHUSER_MOVABLE),
+                                     HDCDRV_HUGEPAGE_2M_ORDER, &alloc_flag, HUGETLB_ALLOC_NONE, HAL_MODULE_TYPE_HDC,
+                                     KA_SUB_MODULE_TYPE_1);
+            if (page != NULL) {
+                break;
+            }
+        }
+
+        if (page == NULL) {
+            HDC_LOG_ERR_LIMIT(&g_alloc_huge_page_print_cnt, &g_alloc_huge_page_jiffies,
+                              "Not enough huge page memory.\n");
+            pool->page_list[page_index].valid = HDCDRV_PAGE_NOT_ALLOC;
+            return HDCDRV_MEM_ALLOC_FAIL;
+        }
+    }
+    // huge page init, fill the page index and head of each hdc_mem_block
+    buf = ka_mm_page_address(page);
+    addr = hal_kernel_devdrv_dma_map_page(pdev_dev, page, 0, KA_HPAGE_SIZE, KA_DMA_BIDIRECTIONAL);
+    if (addr == KA_DMA_MAPPING_ERROR) {
+        hdcdrv_free_single_page(page, alloc_flag);
+        HDC_LOG_ERR_LIMIT(&g_alloc_huge_page_print_cnt, &g_alloc_huge_page_jiffies, "dma map failed.\n");
+        pool->page_list[page_index].valid = HDCDRV_PAGE_NOT_ALLOC;
+        return HDCDRV_DMA_MPA_FAIL;
+    }
+
+    hdcdrv_page_head_init(&pool->page_list[page_index], page, buf, HDCDRV_PAGE_HAS_ALLOC, alloc_flag);
+
+    return HDCDRV_ALLOC_LATER_WITH_INDEX;
+}
+
+void hdccom_page_status_change(struct hdcdrv_mem_pool *pool, int page_index, int block_id, int flag)
+{
+    if (flag == HDCDRV_PAGE_BLOCK_ALLOC) {
+        pool->page_list[page_index].used_block_num++;
+        pool->page_list[page_index].used_block[block_id] = HDCDRV_BLOCK_IS_ALLOC;
+        pool->used_block_all++;
+    } else {
+        pool->page_list[page_index].used_block_num--;
+        pool->page_list[page_index].used_block[block_id] = HDCDRV_BLOCK_IS_IDLE;
+        pool->used_block_all--;
+    }
+}
+
+int hdccom_get_free_block_id(struct hdcdrv_mem_pool *pool, int page_index)
+{
+    int j, b_id = -1;
+
+    for (j = 0; j < HDCDRV_PAGE_BLOCK_NUM; j++) {
+        if (pool->page_list[page_index].used_block[j] == HDCDRV_BLOCK_IS_IDLE) {
+            b_id = j;
+            break;
+        }
+    }
+    return b_id;
+}
+
+int hdccom_get_page_mem(struct hdcdrv_mem_pool *pool, int *page_index, int *block_id, void **alloc_buf)
+{
+    int i, p_index = -1, b_id = -1, pre_id = -1, idle_id = -1;
+    void *buf = NULL;
+    int ret;
+
+    for (i = 0; i < HDCDRV_HUGE_PAGE_NUM; i++) {
+        if ((pool->page_list[i].valid == HDCDRV_PAGE_HAS_ALLOC) &&
+            (pool->page_list[i].used_block_num < HDCDRV_PAGE_BLOCK_NUM)) {
+            p_index = i;
+            b_id = hdccom_get_free_block_id(pool, i);
+            break;
+        }
+        if ((pool->page_list[i].valid == HDCDRV_PAGE_PRE_STATUS) && (pre_id == -1)) {
+            pre_id = i;
+        } else if ((pool->page_list[i].valid == HDCDRV_PAGE_NOT_ALLOC) && (idle_id == -1)) {
+            idle_id = i;
+        }
+    }
+
+    if (p_index != -1) { // has free block
+        buf = HDCDRV_BLOCK_BUFFER(pool->page_list[p_index].buf + b_id * HDCDRV_HUGE_PACKET_SEGMENT);
+        hdccom_page_status_change(pool, p_index, b_id, HDCDRV_PAGE_BLOCK_ALLOC);
+        *page_index = p_index;
+        *block_id = b_id;
+        ret = HDCDRV_OK;
+    } else if (pre_id != -1) { // this page prepare to alloc, just wait and retry
+        ret = HDCDRV_ALLOC_AGAIN;
+    } else if (idle_id != -1) { // need to allocate new page, recore page_index then alloc out of spinlock
+        pool->page_list[idle_id].valid = HDCDRV_PAGE_PRE_STATUS;
+        *page_index = idle_id;
+        ret = HDCDRV_ALLOC_LATER_WITH_INDEX;
+    } else {
+        ret = HDCDRV_DMA_MEM_ALLOC_FAIL;
+    }
+
+    *alloc_buf = buf;
+    return ret;
+}
+
+void free_mem_pool_single_page(ka_device_t *dev, struct hdcdrv_mem_block_head *buf, ka_dma_addr_t addr,
+                               ka_page_t *page_addr, int alloc_flag)
+{
+    if ((buf != NULL) && (addr != KA_DMA_MAPPING_ERROR) && (page_addr != NULL) && (dev != NULL)) {
+        hal_kernel_devdrv_dma_unmap_page(dev, addr, KA_HPAGE_SIZE, KA_DMA_BIDIRECTIONAL);
+        hdcdrv_free_single_page(page_addr, alloc_flag);
+    }
+}
+
+STATIC u32 g_alloc_mem_print_cnt = 0;
+STATIC u64 g_alloc_mem_jiffies = 0;
+int hdccom_alloc_mem_page(struct hdcdrv_mem_pool *pool, void **buf, ka_dma_addr_t *addr, int *mem_id)
+{
+    struct hdcdrv_mem_block_head *block_head = NULL;
+    ka_page_t *page_addr = NULL;
+    int page_index = -1, block_id = -1, alloc_flag;
+    void *alloc_buf = NULL;
+    int ret;
+
+    ka_task_spin_lock_bh(&pool->mem_lock);
+
+    if (pool->valid != HDCDRV_VALID) {
+        ka_task_spin_unlock_bh(&pool->mem_lock);
+        hdcdrv_err("pool is invalid. (devid=%u)\n", pool->dev_id);
+        return HDCDRV_ERR;
+    }
+
+    if (pool->used_block_all == HDCDRV_PAGE_BLOCK_NUM_MAX) {
+        ka_task_spin_unlock_bh(&pool->mem_lock);
+        hdcdrv_warn("pool is full when alloc mem. (devid=%u)\n", pool->dev_id);
+        return HDCDRV_DMA_MEM_ALLOC_FAIL;
+    }
+
+    ret = hdccom_get_page_mem(pool, &page_index, &block_id, &alloc_buf);
+    if (ret != HDCDRV_OK) {
+        ka_task_spin_unlock_bh(&pool->mem_lock);
+        if (ret == HDCDRV_ALLOC_LATER_WITH_INDEX) {
+            ret = hdcdrv_alloc_huge_page(pool, page_index);
+            if ((pool->valid != HDCDRV_VALID) && (ret == HDCDRV_ALLOC_AGAIN)) {
+                /* To avoid alloc mem when dev remove, pool invalid and free mem immediately */
+                block_head = pool->page_list[page_index].buf;
+                page_addr = pool->page_list[page_index].page_addr;
+                alloc_flag = pool->page_list[page_index].alloc_flag;
+                hdcdrv_page_head_init(&pool->page_list[page_index], NULL, NULL, HDCDRV_PAGE_NOT_ALLOC,
+                                      HDCDRV_ALLOC_MEM_BY_HUGE_PAGE);
+                free_mem_pool_single_page(hdcdrv_get_pdev_dev(pool->dev_id), block_head,
+                                          HDCDRV_BLOCK_DMA_HEAD(block_head->dma_addr), page_addr, alloc_flag);
+                ret = HDCDRV_ERR;
+            }
+        }
+        return ret;
+    }
+
+    *mem_id = hdccom_get_mem_id(page_index, block_id);
+
+    if (hdcdrv_mem_block_head_check(alloc_buf) != HDCDRV_OK) {
+        hdccom_page_status_change(pool, page_index, block_id, HDCDRV_PAGE_BLOCK_FREE);
+        ka_task_spin_unlock_bh(&pool->mem_lock);
+        HDC_LOG_ERR_LIMIT(&g_alloc_mem_print_cnt, &g_alloc_mem_jiffies, "Block head check failed. (mem_id=%d)\n",
+                          *mem_id);
+        *mem_id = -1;
+        return HDCDRV_MEM_NOT_MATCH;
+    }
+
+    block_head = HDCDRV_BLOCK_HEAD(alloc_buf);
+    if (block_head->ref_count != 0) {
+        hdccom_page_status_change(pool, page_index, block_id, HDCDRV_PAGE_BLOCK_FREE);
+        ka_task_spin_unlock_bh(&pool->mem_lock);
+        hdcdrv_mem_block_head_dump(block_head);
+        HDC_LOG_ERR_LIMIT(&g_alloc_mem_print_cnt, &g_alloc_mem_jiffies, "Memory block ref_count error.\n");
+        return HDCDRV_MEM_NOT_MATCH;
+    }
+    block_head->ref_count++;
+    ka_base_atomic_set(&block_head->status, HDCDRV_BLOCK_STATE_NORMAL);
+
+    *buf = alloc_buf;
+    *addr = block_head->dma_addr;
+
+    ka_task_spin_unlock_bh(&pool->mem_lock);
+
+    return HDCDRV_OK;
+}
+
+int hdccom_free_mem_page(struct hdcdrv_mem_pool *pool, void *buf, int mem_id)
+{
+    struct hdcdrv_mem_block_head *block_head = NULL;
+    ka_device_t *pdev_dev = hdcdrv_get_pdev_dev(pool->dev_id);
+    int page_index, block_id;
+    void *free_buf = NULL;
+    ka_page_t *free_page = NULL;
+    int alloc_flag;
+
+    if (pdev_dev == NULL) {
+        hdcdrv_err("pdev_dev is invalid.\n");
+        return HDCDRV_ERR;
+    }
+
+    ka_task_spin_lock_bh(&pool->mem_lock);
+
+    block_head = HDCDRV_BLOCK_HEAD(buf);
+    if (block_head->ref_count != 1) {
+        ka_task_spin_unlock_bh(&pool->mem_lock);
+        hdcdrv_mem_block_head_dump(block_head);
+        hdcdrv_err_spinlock("Memory block ref_count error.\n");
+        return HDCDRV_MEM_NOT_MATCH;
+    }
+    block_head->ref_count--;
+
+    hdccom_get_page_index_and_block_id(mem_id, &page_index, &block_id);
+
+    hdccom_page_status_change(pool, page_index, block_id, HDCDRV_PAGE_BLOCK_FREE);
+
+    if (pool->page_list[page_index].used_block_num == 0) { // this page need to free
+        free_buf = pool->page_list[page_index].buf;        // get buf addr, this addr contains block head
+        free_page = pool->page_list[page_index].page_addr;
+        alloc_flag = pool->page_list[page_index].alloc_flag;
+        pool->page_list[page_index].buf = NULL; // avoid to be overwrite by other process
+        pool->page_list[page_index].page_addr = NULL;
+        pool->page_list[page_index].valid = HDCDRV_PAGE_NOT_ALLOC; // change page_index status
+    }
+
+    ka_task_spin_unlock_bh(&pool->mem_lock);
+
+    if ((free_buf != NULL) && (free_page != NULL)) {
+        block_head = free_buf;
+        free_mem_pool_single_page(pdev_dev, block_head, HDCDRV_BLOCK_DMA_HEAD(block_head->dma_addr), free_page,
+                                  alloc_flag);
+    }
+    return HDCDRV_OK;
+}
+
+int hdccom_init_page_pool(struct hdcdrv_mem_pool *pool, struct hdccom_mem_init *init_mem)
+{
+    u32 i;
+
+    KA_INIT_LIST_HEAD(&pool->wait_list);
+    ka_task_spin_lock_init(&pool->mem_lock);
+
+    for (i = 0; i < HDCDRV_HUGE_PAGE_NUM; i++) {
+        hdcdrv_page_head_init(&pool->page_list[i], NULL, NULL, HDCDRV_PAGE_NOT_ALLOC, HDCDRV_ALLOC_MEM_BY_HUGE_PAGE);
+    }
+
+    pool->dev_id = (u32)init_mem->dev_id;
+    pool->valid = HDCDRV_VALID;
+    pool->type = init_mem->pool_type;
+
+    return HDCDRV_OK;
+}
+
+int hdccom_free_page_pool(struct hdcdrv_mem_pool *pool)
+{
+    u32 i;
+    int retry_time = 0;
+
+    pool->valid = HDCDRV_INVALID;
+    for (i = 0; i < HDCDRV_HUGE_PAGE_NUM; i++) {
+        retry_time = 0;
+    free_pool_retry:
+        if (pool->page_list[i].valid == HDCDRV_PAGE_PRE_STATUS) {
+            retry_time++;
+            ka_system_msleep(HDCDRV_RETRY_SLEEP_TIME);
+            if (retry_time < HDCDRV_SEND_ALLOC_MEM_RETRY_TIME) {
+                goto free_pool_retry;
+            } else {
+                hdcdrv_info("Wait alloc mem finish too long, exit.\n");
+            }
+        }
+        if ((pool->page_list[i].used_block_num != 0) || (pool->page_list[i].buf != NULL) ||
+            (pool->page_list[i].page_addr != NULL)) {
+            /* Entering this branch means HDC memory is overwritten, will not directly release. Only show the log */
+            hdcdrv_info("page_pool has memory still in use. type=%d;block_num=%d;page_index=%d\n", pool->type,
+                        pool->page_list[i].used_block_num, i);
+        }
+    }
+
+    pool->dev_id = 0;
+
+    return HDCDRV_OK;
+}
+#endif
 
 STATIC void *hdccom_alloc_mem_pool(struct hdccom_mem_init *init_mem, u32 segment, ka_dma_addr_t *addr, u32 *offset,
                                    ka_gfp_t gfp)

@@ -55,10 +55,6 @@ enum devmm_heap_list_type {
     DEVICE_AGENT63_LIST = DEVICE_AGENT0_LIST + DEVMM_MAX_PHY_DEVICE_NUM - 1,
     HOST_AGENT_LIST,
     RESERVE_LIST,
-#ifndef UVM_OPEN
-    UVM_LIST,
-#endif
-    SOMA_LIST,
     HEAP_MAX_LIST,
 };
 
@@ -161,11 +157,6 @@ struct devmm_virt_heap_para {
     uint32_t need_cache_thres[DEVMM_MEMTYPE_MAX];
     bool is_limited;
     bool is_base_heap;
-#ifndef UVM_OPEN
-    bool is_uvm_heap;
-#endif
-    bool is_soma_heap;
-    bool is_host_pin; /* 1: heap belongs to host_pin_heaps[] */
 };
 
 struct devmm_virt_com_heap {
@@ -176,11 +167,6 @@ struct devmm_virt_com_heap {
     uint32_t heap_mem_type;
     uint32_t heap_idx;
     bool is_base_heap;
-#ifndef UVM_OPEN
-    bool is_uvm_heap;
-#endif
-    bool is_soma_heap;
-    bool is_host_pin;                                 /* true: heap belongs to host_pin_heaps[] */
     uint64_t cur_cache_mem[DEVMM_MEMTYPE_MAX];        /* current cached mem */
     uint64_t cache_mem_thres[DEVMM_MEMTYPE_MAX];      /* cached mem threshold */
     uint64_t cur_alloc_cache_mem[DEVMM_MEMTYPE_MAX];  /* current alloc can cache total mem */
@@ -224,12 +210,7 @@ struct devmm_virt_com_heap {
 struct devmm_heap_queue {
     struct devmm_virt_com_heap base_heap;      /* use for manage 32T heap, heap range 1g */
     struct devmm_virt_com_heap host_base_heap; /* use for manage 3T(5T~8T) heap, host pin memory */
-#ifndef UVM_OPEN
-    struct devmm_virt_com_heap uvm_heap; /* use for manage UVM 4T heap */
-#endif
-    struct devmm_virt_com_heap soma_heap; /* use for manage SOMA 3T heap */
     struct devmm_virt_com_heap *heaps[DEVMM_MAX_HEAP_NUM];
-    struct devmm_virt_com_heap *host_pin_heaps[DEVMM_MAX_HOST_PIN_HEAP_NUM]; /* reserve uva heap lookup */
 };
 
 struct devmm_heap_list {
@@ -252,12 +233,6 @@ struct devmm_virt_heap_mgmt {
 
     virt_addr_t host_pin_start; /* Host pin range 5T ~ 8T */
     virt_addr_t host_pin_end;   /* Host pin range 5T ~ 8T */
-#ifndef UVM_OPEN
-    virt_addr_t uvm_start; /* uvm vaddr start */
-    virt_addr_t uvm_end;   /* uvm vaddr end */
-#endif
-    virt_addr_t soma_start;
-    virt_addr_t soma_end;
     virt_addr_t svm_start;
     virt_addr_t svm_end;
 
@@ -271,9 +246,6 @@ struct devmm_virt_heap_mgmt {
     uint32_t svm_page_size;
     uint32_t local_page_size;
     uint32_t huge_page_size;
-#ifndef UVM_OPEN
-    uint32_t uvm_page_size;
-#endif
     bool support_bar_mem[DEVMM_MAX_PHY_DEVICE_NUM];
     bool support_dev_read_only[DEVMM_MAX_PHY_DEVICE_NUM];
     bool support_dev_mem_map_host[DEVMM_MAX_PHY_DEVICE_NUM];
@@ -301,9 +273,6 @@ void *devmm_virt_init_get_heap_mgmt(void);
 void devmm_virt_uninit_heap_mgmt(void);
 DVresult devmm_virt_backup_heap_mgmt(void);
 DVresult devmm_virt_restore_heap_mgmt(void);
-typedef DVresult (*devmm_snapshot_add_fn)(uint64_t va, uint64_t size, bool required, void *priv);
-DVresult devmm_snapshot_collect_memory(bool include_optional, devmm_snapshot_add_fn add, void *priv);
-DVresult devmm_snapshot_mark_required(uint64_t va, uint64_t size, uint32_t device);
 
 void *devmm_virt_get_heap_mgmt(void);
 bool devmm_dev_is_inited(uint32_t devid);
@@ -322,7 +291,7 @@ uint32_t devmm_virt_status_get_free_pgcnt_buddy(uint32_t heap_idx);
 uint32_t devmm_virt_status_get_page_cache_cnt(uint32_t heap_idx);
 
 bool devmm_virt_check_idle_heap(struct devmm_virt_com_heap *heap);
-uint32_t devmm_va_to_heap_idx(const struct devmm_virt_heap_mgmt *mgmt, virt_addr_t va, bool is_host_pin);
+uint32_t devmm_va_to_heap_idx(const struct devmm_virt_heap_mgmt *mgmt, virt_addr_t va);
 struct devmm_virt_com_heap *devmm_va_to_heap(virt_addr_t va);
 DVresult devmm_get_heap_list_by_type(struct devmm_virt_heap_mgmt *p_heap_mgmt, struct devmm_virt_heap_type *heap_type,
                                      struct devmm_heap_list **heap_list);
@@ -337,11 +306,10 @@ drvError_t devmm_alloc_proc(uint32_t devid, uint32_t sub_mem_type, DVmem_advise 
 void devmm_set_module_id_to_advise(uint32_t model_id, DVmem_advise *advise);
 void devmm_virt_status_init(struct devmm_virt_com_heap *heap);
 DVresult devmm_ioctl_enable_heap(uint32_t heap_idx, uint32_t heap_type, uint32_t heap_sub_type, uint64_t heap_size,
-                                 uint32_t heap_list_type, bool is_host_pin);
-int devmm_ioctl_disable_heap(uint32_t heap_idx, uint32_t heap_type, uint32_t heap_sub_type, uint64_t heap_size,
-                             bool is_host_pin);
+                                 uint32_t heap_list_type);
+int devmm_ioctl_disable_heap(uint32_t heap_idx, uint32_t heap_type, uint32_t heap_sub_type, uint64_t heap_size);
 struct devmm_virt_com_heap *devmm_virt_get_heap_from_queue(struct devmm_virt_heap_mgmt *mgmt, uint32_t heap_idx,
-                                                           size_t heap_size, bool is_host_pin);
+                                                           size_t heap_size);
 virt_addr_t devmm_alloc_from_normal_heap(struct devmm_virt_heap_mgmt *p_heap_mgmt, size_t bytesize,
                                          struct devmm_virt_heap_type *heap_type, DVmem_advise advise, DVdeviceptr va);
 uint32_t devmm_virt_heap_size_to_order(uint64_t step, size_t size);
@@ -359,7 +327,6 @@ DVresult devmm_virt_init_heap_customize(struct devmm_virt_heap_mgmt *mgmt, struc
 virt_addr_t devmm_virt_heap_alloc_device(struct devmm_virt_com_heap *heap, virt_addr_t ret_val, size_t alloc_size,
                                          DVmem_advise advise);
 DVresult devmm_virt_heap_free_pages(struct devmm_virt_com_heap *heap, virt_addr_t ptr);
-DVresult devmm_soma_heap_free_pages(virt_addr_t ptr);
 void devmm_print_svm_va_info(uint64_t va, DVresult ret);
 void devmm_host_pin_pre_register_release(virt_addr_t ptr);
 void devmm_host_pin_dma_register_prepare(struct devmm_virt_heap_mgmt *mgmt, uint32_t devid);

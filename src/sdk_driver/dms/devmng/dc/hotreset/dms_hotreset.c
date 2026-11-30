@@ -39,7 +39,7 @@
 #define DEVDRV_CLOUD_V2_BOARD_TYPE_OFFSET 4
 #define DEVDRV_CLOUD_V2_1DIE_TRAIN_PCIE_CARD 0x1
 #define DEVDRV_CLOUD_V2_1DIE_INFER_PCIE_CARD 0x2
-#define DEVDRV_CLOUD_V2_BIT7_MASK 0x80 /* mask to extract bit7 */
+#define DEVDRV_CLOUD_V2_BIT7_MASK 0x80 /* 用于提取bit7的掩码 */
 #endif
 
 STATIC struct hotreset_task_info *g_device_task_info[ASCEND_DEV_MAX_NUM] = {0};
@@ -166,7 +166,7 @@ static bool dms_is_910B_pcie_card(int dev_id, bool *isCard)
     dev_info = (struct devdrv_info *)dev_cb->dev_info;
     board_id = dev_info->board_id;
 
-    // non-910B
+    // 非910B
     if ((board_id & DEVDRV_CLOUD_V2_BIT7_MASK) != 0) {
         *isCard = false;
         return 0;
@@ -202,7 +202,7 @@ static int dms_is_910_A3(int dev_id, int *is_910_A3)
     dev_info = (struct devdrv_info *)dev_cb->dev_info;
     board_id = dev_info->board_id;
 
-    // non-910A3
+    // 非910A3
     if (((board_id & DEVDRV_CLOUD_V2_BIT7_MASK) >> DEVDRV_CLOUD_V2_BOARD_TYPE_MASK) != 1) {
         *is_910_A3 = 0;
         return 0;
@@ -236,14 +236,14 @@ int dms_power_check_phy_mach(unsigned int dev_id)
     }
 
 #ifdef ENABLE_BUILD_PRODUCT
-    // 910B standard card does not support reset in container and VM scenarios
+    // 910B 标卡在容器和虚拟机场景不支持复位
     ret = dms_is_910B_pcie_card(dev_id, &isCard);
     if (ret != 0) {
         dms_err("get board id failed. (dev_id=%u; ret=%d)\n", dev_id, ret);
         return ret;
     }
 
-    // upgrade_tool intercepts non-physical-machine hot reset for 910B standard card
+    // upgrade_tool 拦截910B 标卡非物理机热复位流程
     if (isCard == true && host_flag != DEVDRV_HOST_PHY_MACH_FLAG) {
         dms_err("910_A2 Pcie card not phy mach not support hot_reset. (devid=%u; host_flag=0x%x)\n", dev_id, host_flag);
         return -EPERM;
@@ -542,11 +542,6 @@ ALL_DEV_HORESET_END:
 
 STATIC int dms_single_device_hotreset_excuting_check_set(unsigned int phy_id, unsigned int bro_phy_id)
 {
-    if ((phy_id >= ASCEND_DEV_MAX_NUM) || (bro_phy_id >= ASCEND_DEV_MAX_NUM)) {
-        dms_err("Invalid physical id. (phy_id=%u; bro_phy_id=%u)\n", phy_id, bro_phy_id);
-        return -EINVAL;
-    }
-
     ka_task_spin_lock(&g_hotreset_executing_spinlock);
     if (g_hotreset_executing_flag[phy_id] || g_hotreset_executing_flag[bro_phy_id]) {
         ka_task_spin_unlock(&g_hotreset_executing_spinlock);
@@ -563,11 +558,6 @@ STATIC int dms_single_device_hotreset_excuting_check_set(unsigned int phy_id, un
 
 STATIC void dms_set_single_device_hotreset_excuting_flag(unsigned int phy_id, unsigned int bro_phy_id, bool flag)
 {
-    if ((phy_id >= ASCEND_DEV_MAX_NUM) || (bro_phy_id >= ASCEND_DEV_MAX_NUM)) {
-        dms_err("Invalid physical id. (phy_id=%u; bro_phy_id=%u)\n", phy_id, bro_phy_id);
-        return;
-    }
-
     ka_task_spin_lock(&g_hotreset_executing_spinlock);
 
     g_hotreset_executing_flag[phy_id] = flag;
@@ -589,11 +579,6 @@ STATIC int dms_power_set_single_hot_reset(void *feature, unsigned int virt_id)
         return ret;
     }
 
-    if (phy_id >= ASCEND_DEV_MAX_NUM) {
-        dms_err("Invalid physical id. (phy_id=%u)\n", phy_id);
-        return -EINVAL;
-    }
-
     if (devdrv_manager_is_pf_device(phy_id)) {
         ret = dms_power_check_phy_mach(phy_id);
         if (ret != 0) {
@@ -607,9 +592,6 @@ STATIC int dms_power_set_single_hot_reset(void *feature, unsigned int virt_id)
     }
 
     if (devdrv_get_brother_udevid(phy_id, &bro_phy_id) != 0) {
-        bro_phy_id = phy_id;
-    } else if (bro_phy_id >= ASCEND_DEV_MAX_NUM) {
-        dms_err("Invalid brother physical id. (bro_phy_id=%u)\n", bro_phy_id);
         bro_phy_id = phy_id;
     }
 
@@ -919,7 +901,7 @@ int dms_power_pcie_pre_reset_v1(void *feature, char *in, unsigned int in_len, ch
     if ((chip_type == HISI_CLOUD_V1) || (chip_type == HISI_CLOUD_V2)) {
         return 0;
     } else if ((chip_type == HISI_MINI_V2) || (chip_type == HISI_MINI_V3) || (chip_type == HISI_CLOUD_V4) ||
-               (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4) || (chip_type == HISI_MINI_V5)) {
+               (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4)) {
         ret = devdrv_uda_one_dev_ctrl_hotreset(udevid);
         if (ret != 0) {
             devdrv_drv_err("Call uda_dev_ctrl failed, (udevid=%u; ret=%d).\n", udevid, ret);

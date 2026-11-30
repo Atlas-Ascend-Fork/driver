@@ -501,13 +501,14 @@ int32_t HdcReadTimeout(HDC_SESSION session, uint32_t timeout, IdeRecvBuffT recvB
  *      others:         send failed
  */
 static hdcError_t HdcWritePackage(HDC_SESSION session, DataSendMsg dataSendMsg, struct drvHdcMsg *pmsg,
-                                  struct IdeHdcPacket *packet, int32_t flag, uint32_t timeout)
+                                  struct IdeHdcPacket *packet, int32_t flag)
 {
     hdcError_t hdcError = DRV_ERROR_NONE;
     uint32_t reservedLen = dataSendMsg.bufLen;
     uint32_t totalLen = reservedLen;
     uint32_t sendLen = 0;
     IdeSendBuffT buf = dataSendMsg.buf;
+    uint32_t timeout = 0;
 
     IDE_CTRL_VALUE_FAILED(session != nullptr, return DRV_ERROR_INVALID_VALUE, "session is nullptr");
     IDE_CTRL_VALUE_FAILED(buf != nullptr, return DRV_ERROR_INVALID_VALUE, "buf is nullptr");
@@ -566,7 +567,7 @@ static hdcError_t HdcWritePackage(HDC_SESSION session, DataSendMsg dataSendMsg, 
  *      IDE_DAEMON_OK:    write succ
  *      IDE_DAEMON_ERROR: write failed
  */
-int32_t HdcSessionWrite(HDC_SESSION session, IdeSendBuffT buf, int32_t len, int32_t flag, uint32_t timeout)
+int32_t HdcSessionWrite(HDC_SESSION session, IdeSendBuffT buf, int32_t len, int32_t flag)
 {
     hdcError_t hdcError;
     struct drvHdcMsg *pmsg = nullptr;
@@ -600,7 +601,7 @@ int32_t HdcSessionWrite(HDC_SESSION session, IdeSendBuffT buf, int32_t len, int3
     }
 
     struct DataSendMsg dataSendMsg = {buf, len, maxDatalen};
-    hdcError = HdcWritePackage(session, dataSendMsg, pmsg, packet, flag, timeout);
+    hdcError = HdcWritePackage(session, dataSendMsg, pmsg, packet, flag);
 
     // free packet
     IDE_XFREE_AND_SET_NULL(packet);
@@ -629,7 +630,7 @@ int32_t HdcWrite(HDC_SESSION session, IdeSendBuffT buf, int32_t len)
     IDE_CTRL_VALUE_FAILED(buf != nullptr, return IDE_DAEMON_ERROR, "buf is nullptr");
     IDE_CTRL_VALUE_FAILED(len > 0, return IDE_DAEMON_ERROR, "len is invalid");
 
-    return HdcSessionWrite(session, buf, len, IDE_DAEMON_BLOCK, 0);
+    return HdcSessionWrite(session, buf, len, IDE_DAEMON_BLOCK);
 }
 
 /**
@@ -648,27 +649,7 @@ int32_t HdcWriteNb(HDC_SESSION session, IdeSendBuffT buf, int32_t len)
     IDE_CTRL_VALUE_FAILED(buf != nullptr, return IDE_DAEMON_ERROR, "buf is nullptr");
     IDE_CTRL_VALUE_FAILED(len > 0, return IDE_DAEMON_ERROR, "len is invalid");
 
-    return HdcSessionWrite(session, buf, len, IDE_DAEMON_NOBLOCK, 0);
-}
-
-/**
- * @brief write data by hdc session
- * @param session: HDC session
- * @param timeout: max wait time in milliseconds, 0 means hdc session default timeout
- * @param buf: a buffer that store data to send
- * @param len: the length of buffer
- *
- * @return
- *      IDE_DAEMON_OK:    write succ
- *      IDE_DAEMON_ERROR: write failed
- */
-int32_t HdcWriteTimeout(HDC_SESSION session, uint32_t timeout, IdeSendBuffT buf, int32_t len)
-{
-    IDE_CTRL_VALUE_FAILED(session != nullptr, return IDE_DAEMON_ERROR, "session is nullptr");
-    IDE_CTRL_VALUE_FAILED(buf != nullptr, return IDE_DAEMON_ERROR, "buf is nullptr");
-    IDE_CTRL_VALUE_FAILED(len > 0, return IDE_DAEMON_ERROR, "len is invalid");
-
-    return HdcSessionWrite(session, buf, len, IDE_DAEMON_TIMEOUT, timeout);
+    return HdcSessionWrite(session, buf, len, IDE_DAEMON_NOBLOCK);
 }
 
 /**

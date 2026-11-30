@@ -595,14 +595,12 @@ int pcivnic_pciedev_send(ka_sk_buff_t *skb, struct pcivnic_pcidev *pcidev, ka_ne
 
     /* update netdev */
     if (ndev != NULL) {
-#ifndef DRV_UT
         ka_task_spin_lock_bh(&vnic_dev->lock);
         ka_net_netdev_set_trans_start(ndev);
         ka_net_netdev_tx_packets_add(ndev);
         ka_net_netdev_tx_bytes_add(ndev, skb->len);
         ka_net_netdev_sent_queue(ndev, skb->len);
         ka_task_spin_unlock_bh(&vnic_dev->lock);
-#endif
     }
 
     sq_desc->data_buf_addr = addr;

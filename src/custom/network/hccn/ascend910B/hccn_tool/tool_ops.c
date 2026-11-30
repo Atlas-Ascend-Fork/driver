@@ -24,27 +24,15 @@
 #include "tool_ops_ip.h"
 #include "tool_ops.h"
 
-static char *g_mac_filter_list[] = {
-    "09:00:2B:00:00:04", "09:00:2B:00:00:05", "03:00:00:00:00:08",
-    "03:00:00:00:00:10", "03:00:00:00:00:40", "03:00:00:00:01:00",
-    "03:00:00:00:02:00", "03:00:00:00:04:00", "03:00:00:00:08:00",
-    "03:00:00:00:10:00", "03:00:00:00:20:00", "03:00:00:00:40:00",
-    "03:00:00:40:00:00", "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF",
-    "ff:ff:ff:ff:ff:ff", "09:00:2b:00:00:04", "09:00:2b:00:00:05"
-};
+static char *g_mac_filter_list[] = {"09:00:2B:00:00:04", "09:00:2B:00:00:05", "03:00:00:00:00:08", "03:00:00:00:00:10",
+                                    "03:00:00:00:00:40", "03:00:00:00:01:00", "03:00:00:00:02:00", "03:00:00:00:04:00",
+                                    "03:00:00:00:08:00", "03:00:00:00:10:00", "03:00:00:00:20:00", "03:00:00:00:40:00",
+                                    "03:00:00:40:00:00", "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF", "ff:ff:ff:ff:ff:ff",
+                                    "09:00:2b:00:00:04", "09:00:2b:00:00:05"};
 
 static struct net_health_status_map g_net_health_status[] = {
-    { 0x0, "Success" },
-    { 0x1, "Socket fail" },
-    { 0x2, "Receive timeout" },
-    { 0x3, "Unreachable" },
-    { 0x4, "Time exceeded" },
-    { 0x5, "Fault" },
-    { 0x6, "Init" },
-    { 0x7, "Thread error" },
-    { 0x8, "Detect ip set" },
-    { 0x9, "Unknown" }
-};
+    {0x0, "Success"}, {0x1, "Socket fail"}, {0x2, "Receive timeout"}, {0x3, "Unreachable"},   {0x4, "Time exceeded"},
+    {0x5, "Fault"},   {0x6, "Init"},        {0x7, "Thread error"},    {0x8, "Detect ip set"}, {0x9, "Unknown"}};
 
 int check_str_is_num(char *str, size_t len)
 {
@@ -228,7 +216,7 @@ static int tool_check_net_segment_config(struct tool_param *param, const char *a
 }
 
 static int tool_prepare_device_ip_address(ip_addr_t *ip_address, ip_addr_t *ip_mask_address, unsigned int address_ip,
-    unsigned int netmask_ip)
+                                          unsigned int netmask_ip)
 {
     int ret;
 
@@ -297,8 +285,8 @@ int tool_ip_set_address(struct tool_param *param, const char *address, const cha
 
     ret = dsmi_set_device_ip_address(param->logic_id, port_type, 0, ip_address, ip_mask_address);
     if (ret) {
-        roce_err("dsmi set ip fail! ret[%d] logic_id[%d] address_ip[0x%x] netmask_ip[0x%x]",
-                 ret, param->logic_id, address_ip, netmask_ip);
+        roce_err("dsmi set ip fail! ret[%d] logic_id[%d] address_ip[0x%x] netmask_ip[0x%x]", ret, param->logic_id,
+                 address_ip, netmask_ip);
         return UDA_DSMI_EXE_ERR;
     }
 
@@ -328,8 +316,8 @@ STATIC int tool_ip_get_gateway(int argc, char *argv[], char *gateway)
     return 0;
 }
 
-STATIC int tool_ip_read_gateway_conf(int logic_id, int phy_id, bool is_pcie_card,
-                                     unsigned int *gateway, int *gateway_phy_id)
+STATIC int tool_ip_read_gateway_conf(int logic_id, int phy_id, bool is_pcie_card, unsigned int *gateway,
+                                     int *gateway_phy_id)
 {
     int ret, max, min, loop;
     unsigned int gw_ip = 0;
@@ -366,8 +354,8 @@ STATIC int tool_ip_read_gateway_conf(int logic_id, int phy_id, bool is_pcie_card
 
         ret = tool_inet_pton_ipv4_address(gw, &gw_ip);
         if (ret) {
-            roce_err("Tool inet pton ipv4 address fail. (ret=%d; logic_id=%d; gw_ip=0x%x)",
-                     ret, list_info.logic_list[loop], gw_ip);
+            roce_err("Tool inet pton ipv4 address fail. (ret=%d; logic_id=%d; gw_ip=0x%x)", ret,
+                     list_info.logic_list[loop], gw_ip);
             return ret;
         }
 
@@ -399,8 +387,8 @@ STATIC int tool_ip_get_gateway_conf(int logic_id, int phy_id, unsigned int *gate
 #endif
 }
 
-STATIC int tool_ip_sync_handle_cfg_conf(int has_conf, int phy_id, unsigned int *gateway,
-    int *port, unsigned int gw_conf)
+STATIC int tool_ip_sync_handle_cfg_conf(int has_conf, int phy_id, unsigned int *gateway, int *port,
+                                        unsigned int gw_conf)
 {
     int ret = 0;
 
@@ -421,7 +409,7 @@ STATIC int tool_ip_sync_handle_cfg_conf(int has_conf, int phy_id, unsigned int *
 }
 
 STATIC int tool_ip_sync_hw_gateway_to_conf(int logic_id, int phy_id, unsigned int *gateway,
-    unsigned int *default_gateway_phy_id, bool is_gateway_on_eth)
+                                           unsigned int *default_gateway_phy_id, bool is_gateway_on_eth)
 {
     int ret, port, has_conf = 1, gateway_phy_id = 0;
     unsigned int gw_conf = 0, *tmp_phy_id = default_gateway_phy_id;
@@ -584,8 +572,8 @@ int is_dev_ipaddr_conflict(int logic_id, int port_type, int port_id, unsigned in
     return 0;
 }
 
-static bool is_total_dev_ipaddr_conflict(int logic_id, int device_start, int device_end,
-                                         unsigned int ipaddr, unsigned int mask)
+static bool is_total_dev_ipaddr_conflict(int logic_id, int device_start, int device_end, unsigned int ipaddr,
+                                         unsigned int mask)
 {
     int node_id, ret, port_id = 0;
     for (node_id = device_start; node_id < device_end; node_id++) {
@@ -612,8 +600,8 @@ int is_ipaddr_conflict(int logic_id, const char *address, const char *netmask)
 {
     int ret, end, start = 0;
     unsigned int phy_id;
-    const char* vnic_host_addr = "192.168.1.199";
-    const char* vnic_host_mask = "255.255.255.0";
+    const char *vnic_host_addr = "192.168.1.199";
+    const char *vnic_host_mask = "255.255.255.0";
     unsigned int ipaddr = inet_addr(address), mask = inet_addr(netmask);
     unsigned int vnic_h_ipaddr = inet_addr(vnic_host_addr), vnic_h_mask = inet_addr(vnic_host_mask);
     bool is_pcie_card = false;
@@ -664,7 +652,8 @@ int is_ipaddr_conflict(int logic_id, const char *address, const char *netmask)
 
 CHECK_IP:
     /* check if there has confliction that ip with device vnic's host_ip */
-    if ((ipaddr & vnic_h_mask) == (vnic_h_ipaddr & vnic_h_mask)) { // vnic_h_ipaddr/vnic_h_mask网段下的所有子网都不支持
+    if ((ipaddr & vnic_h_mask) ==
+        (vnic_h_ipaddr & vnic_h_mask)) { // vnic_h_ipaddr/vnic_h_mask网段下的所有子网都需要拦截
         return UDA_PARAM_CONFLICT_IP_ADDR_ERR;
     }
 
@@ -752,8 +741,8 @@ STATIC int tool_cfg_gateway_recovery(struct tool_param *param)
         gw_addr.is_gateway_on_eth = is_ATLAS_900_A3_SUPERPOD(param->mainboard_id);
         ret = dsmi_set_default_gateway_address(param->logic_id, 0, gw_addr);
         if (ret) {
-            roce_err("dsmi set default gw fail! ret[%d] logic_id[%d] gateway_ip[0x%x]",
-                ret, param->logic_id, gateway_ip);
+            roce_err("dsmi set default gw fail! ret[%d] logic_id[%d] gateway_ip[0x%x]", ret, param->logic_id,
+                     gateway_ip);
             return dsmi_analysis_dsmi_ret_to_uda(ret);
         }
     }
@@ -787,8 +776,8 @@ STATIC int tool_cfg_route_recovery(struct tool_param *param)
     return 0;
 }
 
-int tool_set_ipaddr_recovery(struct tool_param *param, const char *address, const char *netmask,
-    char *gateway, unsigned int gateway_len)
+int tool_set_ipaddr_recovery(struct tool_param *param, const char *address, const char *netmask, char *gateway,
+                             unsigned int gateway_len)
 {
     int ret;
 
@@ -918,7 +907,7 @@ int tool_ip_cmd_execute(int argc, char **argv, struct tool_param *param)
 
 int tool_inner_gateway_set_execute(int argc, char **argv, struct tool_param *param, bool is_gateway_on_eth)
 {
-    int ret, ipv4_len =  MAX_IP_LEN, port_type = DSMI_ROCE_PORT;
+    int ret, ipv4_len = MAX_IP_LEN, port_type = DSMI_ROCE_PORT;
     char gateway_ip[MAX_IP_LEN] = "";
     char ip[MAX_IP_LEN] = "";
     char mask[MAX_IP_LEN] = "";
@@ -976,8 +965,7 @@ STATIC int tool_get_mac(int argc, char **argv, const struct tool_param *param)
         return dsmi_analysis_dsmi_ret_to_uda(ret);
     }
 
-    TOOL_PRINT_INFO("mac addr: %02x:%02x:%02x:%02x:%02x:%02x",
-                    mac_addr[0x0], mac_addr[0x1], mac_addr[0x2],
+    TOOL_PRINT_INFO("mac addr: %02x:%02x:%02x:%02x:%02x:%02x", mac_addr[0x0], mac_addr[0x1], mac_addr[0x2],
                     mac_addr[0x3], mac_addr[0x4], mac_addr[0x5]);
     return 0;
 }
@@ -996,7 +984,7 @@ STATIC int tool_mac_filter_check(const char *argv)
         return UDA_PARAM_MAC_ADDR_INVALID_ERR;
     }
 
-    // mac address like x1:xx:xx:xx:xx:xx is multicast mac addr
+    // mac address like x1:xx:xx:xx:xx:xx is multicast mac address
     if (argv[1] == '1') {
         roce_err("mac address is likely a multicast mac address");
         return UDA_PARAM_MAC_ADDR_INVALID_ERR;
@@ -1146,7 +1134,7 @@ int tool_get_netdetect(int argc, char **argv, const struct tool_param *param)
         return ret;
     }
 
-    TOOL_PRINT_INFO("netdetect addr: %s", address);
+    TOOL_PRINT_INFO("netdetect address: %s", address);
     return 0;
 }
 
@@ -1333,13 +1321,11 @@ STATIC int tool_set_mtu(struct tool_param *param, int argc, char **argv)
 
     ret = dsmi_get_mac_type(logic_id, 0, &mac_type);
     if (ret) {
-        roce_err("Dsmi get mac type fail. (ret=%d; logic_id=%d; mac_type=%u)",
-                 ret, logic_id, mac_type);
+        roce_err("Dsmi get mac type fail. (ret=%d; logic_id=%d; mac_type=%u)", ret, logic_id, mac_type);
         return dsmi_analysis_dsmi_ret_to_uda(ret);
     }
     if (mac_type >= INVALID_MAC_TYPE) {
-        roce_err("Dsmi get mac type fail. (ret=%d; logic_id=%d; mac_type=%u)",
-                 ret, logic_id, mac_type);
+        roce_err("Dsmi get mac type fail. (ret=%d; logic_id=%d; mac_type=%u)", ret, logic_id, mac_type);
         return UDA_DSMI_EXE_ERR;
     }
 
@@ -1485,7 +1471,7 @@ STATIC int tool_dscp_tc_value_check(unsigned char dscp, unsigned char tc)
 }
 
 STATIC int tool_dscp_cfg_read(struct tool_param *param, struct dscp_tc_data *tos_data, int tos_data_len, int *tos_len,
-    int(*func)(int, unsigned int, unsigned char, unsigned char))
+                              int (*func)(int, unsigned int, unsigned char, unsigned char))
 {
     char dscp_str[MAX_DSCP_LEN] = {0};
     char tos_str[DS_MAX_USER_TOS][DSCP_STR_LEN];
@@ -1604,8 +1590,7 @@ STATIC int tool_cfg_auto_adapt_recovery(struct tool_param *param)
     LOG_CONFIG("start to set auto_adapt speed of logic_id [%d]", param->logic_id);
     ret = dsmi_set_optical_auto_adapt(param->logic_id, inbuf, AUTO_ADAPT_INBUFF_LEN);
     if (ret != UDA_EXE_SUCCESS) {
-        roce_err("dsmi_set_optical_auto_adapt error[%d], phy_id[%d], status[%s]",
-                 ret, param->phy_id, "on");
+        roce_err("dsmi_set_optical_auto_adapt error[%d], phy_id[%d], status[%s]", ret, param->phy_id, "on");
         ret = dsmi_analysis_dsmi_ret_to_uda(ret);
     }
 
@@ -1859,7 +1844,7 @@ int tool_link_cmd_execute(int argc, char **argv, struct tool_param *param)
             ret = recovery_process_cfg_cmd(param);
             if (ret != 0) {
                 TOOL_PRINT_INFO("Link up executed, "
-                    "but recovery failed, please check '/var/log/hccn_tool/hccn_config.log' for details.");
+                                "but recovery failed, please check '/var/log/hccn_tool/hccn_config.log' for details.");
                 roce_err("The recovery_process_cfg_cmd failed. (ret=%d; logic_id=%d)", ret, logic_id);
                 return ret;
             }
@@ -1941,8 +1926,9 @@ int tool_net_health_cmd_execute(int argc, char **argv, struct tool_param *param)
     int logic_id = param->logic_id;
     int num = sizeof(g_net_health_status) / sizeof(g_net_health_status[0]);
     DSMI_NET_HEALTH_STATUS presult;
+    struct ds_network_health_all_info presult_all;
 
-    if (argc != 1) {
+    if (argc != 1 && argc != SECOND_PARA) {
         roce_err("err argc[%d]", argc);
         return UDA_PARAM_CMD_COUNT_ERR;
     }
@@ -1953,13 +1939,31 @@ int tool_net_health_cmd_execute(int argc, char **argv, struct tool_param *param)
     }
 
     param->get_cmd_flag = true;
-    ret = dsmi_get_network_health(logic_id, &presult);
-    if (ret || (int)presult >= num) {
-        roce_err("dsmi get net health fail ret[%d] logic_id[%d] presult[%d]", ret, logic_id, presult);
-        return UDA_DSMI_EXE_ERR;
+
+    if (argc == SECOND_PARA && strncmp(argv[1], "all", strlen("all") + 1) == 0) {
+        ret = dsmi_get_network_health_all(logic_id, &presult_all);
+        if (ret) {
+            roce_err("dsmi get network health all fail ret[%d] logic_id[%d]", ret, logic_id);
+            return UDA_DSMI_EXE_ERR;
+        }
+        if ((int)presult_all.ipv4_result >= num || (int)presult_all.ipv6_result >= num) {
+            roce_err("dsmi get network health all invalid result ipv4[%d] ipv6[%d] logic_id[%d]",
+                     presult_all.ipv4_result, presult_all.ipv6_result, logic_id);
+            return UDA_DSMI_EXE_ERR;
+        } else {
+            TOOL_PRINT_INFO("IPv4 net health status: %s", g_net_health_status[(int)presult_all.ipv4_result].status_str);
+            TOOL_PRINT_INFO("IPv6 net health status: %s", g_net_health_status[(int)presult_all.ipv6_result].status_str);
+        }
     } else {
-        TOOL_PRINT_INFO("net health status: %s", g_net_health_status[(int)presult].status_str);
+        ret = dsmi_get_network_health(logic_id, &presult);
+        if (ret || (int)presult >= num) {
+            roce_err("dsmi get net health fail ret[%d] logic_id[%d] presult[%d]", ret, logic_id, presult);
+            return UDA_DSMI_EXE_ERR;
+        } else {
+            TOOL_PRINT_INFO("net health status: %s", g_net_health_status[(int)presult].status_str);
+        }
     }
+
     return ret;
 }
 
@@ -1996,7 +2000,7 @@ STATIC int tool_str_to_u8(const char *argv, unsigned char *val_ptr)
 }
 
 STATIC void tool_dscp_update_data(struct dscp_tc_data *tos_data, int *tos_len, unsigned char dscp_val,
-    unsigned char tc_val)
+                                  unsigned char tc_val)
 {
     int i;
 
@@ -2035,8 +2039,8 @@ STATIC int tool_dscp_write_conf(struct tool_param *param, unsigned char dscp_val
 
     ret = tool_dscp_cfg_read(param, tos_data, DS_MAX_USER_TOS, &tos_len, NULL);
     if (ret || (tos_len > DS_MAX_USER_TOS)) {
-        roce_err("tool_dscp_cfg_read cfg fail[%d], conf[%s] logic_id[%d] dscp cfg_len[%d].",
-            ret, DSCP_TC_CONF, param->logic_id, tos_len);
+        roce_err("tool_dscp_cfg_read cfg fail[%d], conf[%s] logic_id[%d] dscp cfg_len[%d].", ret, DSCP_TC_CONF,
+                 param->logic_id, tos_len);
         return ret;
     }
 
@@ -2046,8 +2050,8 @@ STATIC int tool_dscp_write_conf(struct tool_param *param, unsigned char dscp_val
     for (i = 0; i < tos_len; i++) {
         ret = sprintf_s(p, CONLINE_LENGTH - conf_len, "%u:%u,", tos_data[i].dscp, tos_data[i].tc);
         if (ret <= 0) {
-            roce_err("sprintf_s fail[%d], tos_data[%d].dscp[%u], tos_data[%d].tc[%u].",
-                ret, i, tos_data[i].dscp, i, tos_data[i].tc);
+            roce_err("sprintf_s fail[%d], tos_data[%d].dscp[%u], tos_data[%d].tc[%u].", ret, i, tos_data[i].dscp, i,
+                     tos_data[i].tc);
             return UDA_TOOL_NO_MEM_ERR;
         }
         conf_len += ret;
@@ -2138,8 +2142,8 @@ STATIC int tool_dscp_set_map(int argc, char **argv, unsigned int port_id, struct
 
     ret = tool_dscp_write_conf(param, dscp_val, tc_val);
     if (ret) {
-        roce_err("dscp to tc write conf fail,ret[%d],phy_id[%d], dscp[%u], tc[%u].",
-            ret, param->phy_id, dscp_val, tc_val);
+        roce_err("dscp to tc write conf fail,ret[%d],phy_id[%d], dscp[%u], tc[%u].", ret, param->phy_id, dscp_val,
+                 tc_val);
         return ret;
     }
 
@@ -2242,8 +2246,8 @@ int tool_dscp_cmd_execute(int argc, char **argv, struct tool_param *param, unsig
     return ret;
 }
 
-int tool_get_vnic_ipaddr(struct tool_param *param, char ip_addr[], unsigned int ip_len,
-                         char netmask_addr[], unsigned int netmask_len)
+int tool_get_vnic_ipaddr(struct tool_param *param, char ip_addr[], unsigned int ip_len, char netmask_addr[],
+                         unsigned int netmask_len)
 {
     int ret, port_id = 0;
     ip_addr_t ip_address, mask_address;
@@ -2323,4 +2327,3 @@ bool is_address_gateway_same_segment(unsigned int address, unsigned int gateway,
 {
     return ((address & netmask) == (gateway & netmask));
 }
-

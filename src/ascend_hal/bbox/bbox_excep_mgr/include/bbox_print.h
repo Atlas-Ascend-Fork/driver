@@ -35,7 +35,7 @@
 #define BBOX_ERR(msg, ...) BBOX_CUSTOM_LOG_ERR(msg, ##__VA_ARGS__)
 #define BBOX_DBG(msg, ...)
 #else
-#include "dlog_pub.h"
+#include "slog.h"
 #define BBOX_INF(msg, ...) Dlog(BBOX, DLOG_INFO, msg, ##__VA_ARGS__)
 #define BBOX_WAR(msg, ...) Dlog(BBOX, DLOG_WARN, msg, ##__VA_ARGS__)
 #define BBOX_ERR(msg, ...) Dlog(BBOX, DLOG_ERROR, msg, ##__VA_ARGS__)

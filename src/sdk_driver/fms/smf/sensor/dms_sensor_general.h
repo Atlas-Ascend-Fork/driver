@@ -47,7 +47,7 @@ int dms_sensor_thres_set(unsigned int sensor_type, const struct dms_general_sens
 int dms_sensor_class_check_general(struct dms_sensor_object_cfg *psensor_obj_cfg);
 unsigned int dms_sensor_class_init_general(struct dms_sensor_object_cb *psensor_obj);
 unsigned int dms_process_general_result_report(struct dms_node_sensor_cb *node_sensor_cb,
-                                               struct dms_sensor_object_cb *psen_obj_cb,
+                                               struct dms_sensor_object_cb *psensor_obj_cb,
                                                struct dms_sensor_event_data *pevent_data);
 unsigned int dms_sensor_class_check_statis(struct dms_sensor_object_cfg *psensor_obj_cfg);
 #endif

@@ -604,7 +604,7 @@ bool devdrv_get_device_boot_finish(u32 dev_id);
 bool devdrv_check_half_probe_finish(u32 dev_id);
 
 bool agentdrv_is_mdev_vm_full_spec(u32 udevid);
-int devdrv_pci_get_pm_devid_by_vm_devid(u32 index_id, u32 *pm_index_id);
+
 int devdrv_get_devid_by_pfvf_id(u32 pf_id, u32 vf_id, u32 *udevid);
 int devdrv_get_pfvf_id_by_devid(u32 udevid, u32 *pf_id, u32 *vf_id);
 int devdrv_get_device_vfid(u32 dev_id, u32 *vf_en, u32 *vf_id);
@@ -634,7 +634,7 @@ ka_dma_addr_t devdrv_pci_dma_map_resource(ka_device_t *dev, phys_addr_t phys_add
 void devdrv_pci_dma_unmap_resource(ka_device_t *dev, ka_dma_addr_t addr, size_t size, ka_dma_data_direction_t dir,
                                    unsigned long attrs);
 int devdrv_get_reserve_mem_info(u32 devid, enum devdrv_msg_client_type msg_type, phys_addr_t *pa, size_t *size);
-int devdrv_pci_get_dma_copy_support_mode(u32 udevid, u32 *support_mode);
+
 /* agent smmu only can transform 32 addr one time */
 #define DEVDRV_AGENT_SMMU_SUPPORT_MAX_NUM 120
 int agentdrv_smmu_iova_to_phys(u32 dev_id, ka_dma_addr_t *va, u32 va_cnt, phys_addr_t *pa);

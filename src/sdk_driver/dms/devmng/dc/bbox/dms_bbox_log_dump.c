@@ -27,6 +27,7 @@
 #define STATIC static
 #endif
 
+#ifdef CFG_FEATURE_DEVMNG_BBOX
 STATIC int dms_devlog_dump_from_logdrv(void *feature, char *in, unsigned int in_len, char *out, unsigned int out_len)
 {
     int ret;
@@ -48,6 +49,7 @@ STATIC int dms_devlog_dump_from_logdrv(void *feature, char *in, unsigned int in_
 
     return 0;
 }
+#endif
 
 #ifdef CFG_FEATURE_LOG_DUMP_FROM_PCIE
 STATIC int dms_devlog_dump_from_pcie(void *feature, char *in, unsigned int in_len, char *out, unsigned int out_len)
@@ -75,10 +77,11 @@ STATIC int dms_devlog_dump_from_pcie(void *feature, char *in, unsigned int in_le
 
 BEGIN_DMS_MODULE_DECLARATION(DMS_MODULE_BBOX)
 BEGIN_FEATURE_COMMAND()
+#ifdef CFG_FEATURE_DEVMNG_BBOX
 ADD_FEATURE_COMMAND(DMS_MODULE_BBOX, DMS_MAIN_CMD_BBOX, DMS_SUBCMD_GET_LOG_DUMP_INFO, NULL, NULL,
                     DMS_ACC_NOT_LIMIT_USER | DMS_ENV_NOT_NORMAL_DOCKER | DMS_VDEV_NOTSUPPORT,
                     dms_devlog_dump_from_logdrv)
-
+#endif
 #ifdef CFG_FEATURE_LOG_DUMP_FROM_PCIE
 ADD_FEATURE_COMMAND(DMS_MODULE_BBOX, DMS_MAIN_CMD_BBOX, DMS_SUBCMD_GET_PCIE_LOG_DUMP_INFO, NULL, NULL,
                     DMS_ACC_NOT_LIMIT_USER | DMS_ENV_NOT_NORMAL_DOCKER | DMS_VDEV_NOTSUPPORT, dms_devlog_dump_from_pcie)

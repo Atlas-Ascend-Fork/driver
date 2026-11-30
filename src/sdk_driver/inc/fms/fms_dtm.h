@@ -211,8 +211,6 @@ struct dms_node_operations {
     int (*disable_device)(struct dms_node *device);
     int (*set_power_info)(struct dms_node *device, void *buf, unsigned int size);
     int (*get_power_info)(struct dms_node *device, void *buf, unsigned int size);
-    /* Bus path detection hook, called in softirq context, sleeping is prohibited */
-    int (*set_hw_bus_test)(struct dms_node *device, unsigned int cpu_id);
 };
 
 struct dms_converge_event_list {

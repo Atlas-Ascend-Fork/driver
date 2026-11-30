@@ -11,6 +11,10 @@
 #ifndef CFG_CMD_DATA_H
 #define CFG_CMD_DATA_H
 
+#ifdef __CPP__
+extern "C" {
+#endif
+
 enum {
     TOOL_NET_CFG_NONE = 0,
     TOOL_NET_CFG_START,
@@ -18,5 +22,9 @@ enum {
     TOOL_NET_CFG_SUCCESS,
     MAX_NET_CFG_STATUS_SIZE,
 };
+
+#ifdef __CPP__
+}
+#endif
 
 #endif // CFG_CMD_DATA_H

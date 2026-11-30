@@ -162,11 +162,11 @@ int ubdrv_procfs_mem_host_cfg_dfx_show(ka_seq_file_t *seq, void *offset)
 
 int ubdrv_query_host_mem_decoder_info(u32 dev_id, enum ubdrv_log_level log_level)
 {
+    size_t cfg_len = sizeof(struct ubmem_host_cfg_msg_data);
     struct ubmem_host_cfg_msg_data *msg_data = NULL;
     struct ubcore_user_ctl user_ctl = {0};
     struct ubcore_device *ubc_dev = NULL;
     struct ubdrv_ubmem_set_decoder_info set_decoder_info;
-    size_t cfg_len = sizeof(struct ubmem_host_cfg_msg_data);
     int update_cnt;
     int ret = 0;
 
@@ -208,15 +208,14 @@ int ubdrv_query_host_mem_decoder_info(u32 dev_id, enum ubdrv_log_level log_level
         return 0;
     }
 
-    /* Config changed or first query, log the new snapshot before overwriting, then set to soc_res. */
+    /* Config changed or first query, log the new snapshot, then set to soc_res before refreshing the cache. */
     update_cnt = ka_base_atomic_inc_return(&g_host_cfg_info.update_cnt);
-    ubdrv_info("Ub host mem cfg info changed, update cache. (dev_id=%u; update_cnt=%d; uba_changed=%d; "
+    ubdrv_info("Ub host mem cfg info changed, update soc_res and cache. (dev_id=%u; update_cnt=%d; uba_changed=%d; "
                "max_share_mem_size=0x%llx; tid=%llu; mem_id=%llu)\n",
                dev_id, update_cnt, (int)(g_host_cfg_info.cfg_info->uba != msg_data->uba), msg_data->max_share_mem_size,
                (u64)msg_data->tid, (u64)msg_data->mem_id);
-    (void)memcpy_s(g_host_cfg_info.cfg_info, cfg_len, msg_data, cfg_len);
 
-    set_decoder_info.dev_id = dev_id;
+    set_decoder_info.dev_id = uda_get_host_id();
     set_decoder_info.uba = msg_data->uba;
     set_decoder_info.max_share_mem_size = msg_data->max_share_mem_size;
     set_decoder_info.mem_id = (u64)msg_data->mem_id;
@@ -225,9 +224,13 @@ int ubdrv_query_host_mem_decoder_info(u32 dev_id, enum ubdrv_log_level log_level
     ret = ubdrv_set_mem_decoder_info(&set_decoder_info);
     if (ret != 0) {
         ubdrv_err("Set host ub mem cfg info to soc_res fail. (dev_id=%u;ret=%d)\n", dev_id, ret);
-    } else {
-        g_host_cfg_info.valid = ASCEND_UB_VALID;
+        ka_task_up_write(&g_host_cfg_info.rw_sem);
+        ubdrv_kfree(msg_data);
+        return ret;
     }
+
+    (void)memcpy_s(g_host_cfg_info.cfg_info, cfg_len, msg_data, cfg_len);
+    g_host_cfg_info.valid = ASCEND_UB_VALID;
 
     ka_task_up_write(&g_host_cfg_info.rw_sem);
     ubdrv_kfree(msg_data);

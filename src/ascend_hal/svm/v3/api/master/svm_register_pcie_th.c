@@ -109,14 +109,9 @@ static int svm_register_pcie_th_show_node(void *seg_handle, u64 start, struct sv
     struct svm_show_para *para = (struct svm_show_para *)priv;
     char *buf = para->buf;
     u32 buf_len = para->buf_len;
-    int len;
 
-    if (buf_len == 0) {
-        return 0;
-    }
-
-    len = snprintf_s(buf, buf_len, buf_len - 1, "0x%llx   0x%llx   %u   0x%llx\n", src_info->va, src_info->size,
-                     svm_svmm_get_seg_devid(seg_handle), start);
+    int len = snprintf_s(buf, buf_len, buf_len - 1, "0x%llx   0x%llx   %u   0x%llx\n", src_info->va, src_info->size,
+                         svm_svmm_get_seg_devid(seg_handle), start);
     if (len >= 0) {
         para->buf += len;
         para->buf_len -= (u32)len;
@@ -130,14 +125,11 @@ u32 svm_show_register_pcie_th(u32 devid, char *buf, u32 buf_len)
     struct svm_show_para para = {.buf = buf, .buf_len = buf_len};
     int len;
 
-    if ((devid >= SVM_MAX_DEV_AGENT_NUM) || (buf_len == 0)) {
+    if (devid >= SVM_MAX_DEV_AGENT_NUM) {
         return 0;
     }
 
     len = snprintf_s(buf, buf_len, buf_len - 1, "pcie th register: src va, size, dst devid, dst va\n");
-    if (len < 0) {
-        return 0;
-    }
     para.buf += len;
     para.buf_len -= (u32)len;
 

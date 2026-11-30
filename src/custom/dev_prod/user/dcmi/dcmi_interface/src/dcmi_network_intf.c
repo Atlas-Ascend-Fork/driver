@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -31,7 +31,20 @@
 #include "dcmi_npu_link_intf.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_permission_judge.h"
+#include "dcmi_basic_info_intf.h"
+#include "dcmi_support_feature_map.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_network_intf.h"
+
+STATIC bool dcmi_check_prior_generation_network(char *op_log)
+{
+    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93()) ||
+        dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
+        gplog(LOG_OP, "%s", op_log);
+        return FALSE;
+    }
+    return TRUE;
+}
 
 int dcmi_get_rdma_bandwidth_info(int card_id, int device_id, int port_id, unsigned int prof_time,
                                  struct dcmi_network_rdma_bandwidth_info *network_rdma_bandwidth_info)
@@ -54,13 +67,7 @@ int dcmi_get_rdma_bandwidth_info(int card_id, int device_id, int port_id, unsign
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93())) {
-        gplog(LOG_OP, "This device does not support get rdma bandwidth info.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get rdma bandwidth info.");
+    if (!dcmi_check_prior_generation_network("This device does not support get rdma bandwidth info.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -114,13 +121,7 @@ int dcmi_get_netdev_pkt_stats_info(int card_id, int device_id, int port_id,
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_910_93()) {
-        gplog(LOG_OP, "This device does not support get dcmi_get_netdev_pkt_stats_info info.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get dcmi_get_netdev_pkt_stats_info info.");
+    if (!dcmi_check_prior_generation_network("This device does not support get dcmi_get_netdev_pkt_stats_info info.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -169,13 +170,7 @@ int dcmi_get_netdev_tc_stat_info(int card_id, int device_id, struct dcmi_tc_stat
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93())) {
-        gplog(LOG_OP, "This device does not support get traceroute info.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get tc stat info.");
+    if (!dcmi_check_prior_generation_network("This device does not support get traceroute info.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -223,13 +218,7 @@ int dcmi_set_device_clear_tc_pkt_stats(int card_id, int device_id)
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93())) {
-        gplog(LOG_OP, "The device does not support get traceroute info.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support clear tc pkt stats.");
+    if (!dcmi_check_prior_generation_network("The device does not support get traceroute info.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -266,13 +255,7 @@ STATIC int dcmi_traceroute_environment_check(int card_id, int device_id, int *lo
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_910_93()) {
-        gplog(LOG_ERR, "This device does not support get traceroute info.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get traceroute info.");
+    if (!dcmi_check_prior_generation_network("The device does not support get traceroute info.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -681,7 +664,7 @@ int dcmi_get_ping_info_v2(int card_id, int device_id, int port_id, struct dcmi_p
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_hccs_ping_or_avail_credit) {
         gplog(LOG_OP, "This device does not support get ping info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -715,7 +698,7 @@ int dcmi_get_ping_info(int card_id, int device_id, int port_id, struct dcmi_ping
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         free(info);
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -829,6 +812,7 @@ static int dcmi_parse_hccsping_mesh_addr(struct dcmi_hccsping_mesh_operate *hccs
     *destnum = valid_sdid_num;
     return DCMI_OK;
 }
+
 static int dcmi_check_hccsping_mesh_addr(struct dcmi_hccsping_mesh_operate *hccsping_mesh,
                                          struct hccs_ping_mesh_operate *operate)
 {
@@ -1037,7 +1021,7 @@ int dcmi_start_hccsping_mesh(int card_id, int device_id, int port_id, struct dcm
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_hccs_ping_or_avail_credit) {
         gplog(LOG_OP, "This device does not support start hccs ping mesh.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1085,7 +1069,7 @@ int dcmi_stop_hccsping_mesh(int card_id, int device_id, int port_id, unsigned in
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_hccs_ping_or_avail_credit) {
         gplog(LOG_OP, "This device does not support start hccs ping mesh.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1175,7 +1159,7 @@ int dcmi_get_hccsping_mesh_info_v2(int card_id, int device_id, int port_id, unsi
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_hccs_ping_or_avail_credit) {
         gplog(LOG_OP, "This device does not support start hccs ping mesh.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1206,7 +1190,7 @@ int dcmi_get_hccsping_mesh_info(int card_id, int device_id, int port_id, unsigne
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1255,7 +1239,7 @@ int dcmi_get_hccsping_mesh_state(int card_id, int device_id, int port_id, unsign
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_hccs_ping_or_avail_credit) {
         gplog(LOG_OP, "This device does not support start hccs ping mesh.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1328,13 +1312,7 @@ int dcmi_get_pfc_duration_info(int card_id, int device_id, struct dcmi_pfc_durat
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_910_93()) {
-        gplog(LOG_OP, "This device does not support clear pfc duration.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get pfc duration.");
+    if (!dcmi_check_prior_generation_network("This device does not support clear pfc duration.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -1376,13 +1354,7 @@ int dcmi_clear_pfc_duration(int card_id, int device_id)
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if ((!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_910_93())) {
-        gplog(LOG_OP, "This device does not support clear pfc duration.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support clear pfc duration.");
+    if (!dcmi_check_prior_generation_network("This device does not support clear pfc duration.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -1448,18 +1420,7 @@ int dcmi_get_qpn_list(int card_id, int device_id, int port_id, struct dcmi_qpn_l
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2() == TRUE) {
-        gplog(LOG_OP, "This device does not support get qpn list.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (!(dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_910b())) {
-        gplog(LOG_OP, "This device does not support get qpn list.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get qpn list.");
+    if (!dcmi_check_prior_generation_network("This device does not support get qpn list.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -1513,18 +1474,7 @@ int dcmi_get_qp_info(int card_id, int device_id, int port_id, unsigned int qpn, 
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2() == TRUE) {
-        gplog(LOG_OP, "This device does not support get qp context.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (!(dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_910b())) {
-        gplog(LOG_OP, "This device does not support get qp context.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get qp context.");
+    if (!dcmi_check_prior_generation_network("This device does not support get qp context.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -1589,13 +1539,7 @@ int dcmi_get_extra_statistics_info(int card_id, int device_id, int port_id,
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_910b())) {
-        gplog(LOG_OP, "This device does not support get extra statistics info.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
-        gplog(LOG_OP, "This device does not support get extra statistics info.");
+    if (!dcmi_check_prior_generation_network("This device does not support get extra statistics info.")) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 

@@ -61,7 +61,7 @@ target_include_directories(dcmi_obj PRIVATE
     ${DRIVER_CUST_INC_DIR}
 )
 
-target_compile_definitions(dcmi_obj PRIVATE DCMI_VERSION=\"${PROJECT_VERSION}\")
+target_compile_definitions(dcmi_obj PRIVATE COMM_ERR_FULL DCMI_VERSION=\"${PROJECT_VERSION}\")
 
 install(TARGETS dcmi
     LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR}  OPTIONAL)

@@ -21,7 +21,7 @@ static struct tsdrv_mng g_tsdrv_mng[ASCEND_DEV_MAX_NUM][DEVDRV_MAX_TS_NUM];
 
 void tsdrv_set_ts_status(u32 devid, u32 tsid, enum devdrv_ts_status status)
 {
-    if (devid >= ASCEND_DEV_MAX_NUM || tsid >= DEVDRV_MAX_TS_NUM || status < 0 || status >= TS_MAX_STATUS) {
+    if (devid >= ASCEND_DEV_MAX_NUM || tsid >= DEVDRV_MAX_TS_NUM || status < 0 || status > TS_MAX_STATUS) {
         devdrv_drv_err("devid:%u, tsid:%u, status:%u\n", devid, tsid, status);
         return;
     }

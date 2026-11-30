@@ -17,7 +17,9 @@
 #include "ka_kernel_def_pub.h"
 #include "ka_compiler_pub.h"
 
+#ifdef CFG_FEATURE_TRACE_EVENT_FUNC
 #include "pbl_uda.h"
+#endif
 
 #include "securec.h"
 #include "chan_rxtx.h"
@@ -30,7 +32,7 @@ static ka_proc_dir_entry_t *chan_top_entry = NULL;
 
 ssize_t chan_trace_ops_write(ka_file_t *filp, const char __ka_user *ubuf, size_t count, loff_t *ppos);
 int chan_trace_ops_open(ka_inode_t *inode, ka_file_t *file);
-#ifdef CFG_BUILD_DEBUG
+#ifdef CFG_FEATURE_VADDR_SWITCH
 ssize_t chan_vaddr_ops_write(ka_file_t *filp, const char __ka_user *ubuf, size_t count, loff_t *ppos);
 int chan_vaddr_ops_open(ka_inode_t *inode, ka_file_t *file);
 #endif
@@ -67,6 +69,7 @@ static ssize_t _chan_parse_bool_from_user(struct trs_chan_ts_inst *ts_inst, cons
     return (ssize_t)count;
 }
 
+#ifdef CFG_FEATURE_TRACE_EVENT_FUNC
 static int chan_trace_show(ka_seq_file_t *seq, void *offset)
 {
     struct trs_chan_ts_inst *ts_inst = (struct trs_chan_ts_inst *)(uintptr_t)ka_fs_get_seq_file_private(seq);
@@ -103,8 +106,9 @@ static const ka_procfs_ops_t chan_trace_ops = {
     ka_fs_init_pf_release(ka_fs_single_release) \
 };
 // clang-format on
+#endif
 
-#ifdef CFG_BUILD_DEBUG
+#ifdef CFG_FEATURE_VADDR_SWITCH
 static int chan_vaddr_show(ka_seq_file_t *seq, void *offset)
 {
     struct trs_chan_ts_inst *ts_inst = (struct trs_chan_ts_inst *)(uintptr_t)ka_fs_get_seq_file_private(seq);
@@ -131,16 +135,10 @@ int chan_vaddr_ops_open(ka_inode_t *inode, ka_file_t *file)
     return ka_fs_single_open(file, chan_vaddr_show, ka_base_pde_data(inode));
 }
 
-// clang-format off
 static const ka_procfs_ops_t chan_vaddr_ops = {
-    ka_fs_init_pf_owner(KA_THIS_MODULE) \
-    ka_fs_init_pf_open(chan_vaddr_ops_open) \
-    ka_fs_init_pf_read(ka_fs_seq_read) \
-    ka_fs_init_pf_write(chan_vaddr_ops_write) \
-    ka_fs_init_pf_lseek(ka_fs_seq_lseek) \
-    ka_fs_init_pf_release(ka_fs_single_release) \
-};
-// clang-format on
+    ka_fs_init_pf_owner(KA_THIS_MODULE) ka_fs_init_pf_open(chan_vaddr_ops_open) ka_fs_init_pf_read(ka_fs_seq_read)
+        ka_fs_init_pf_write(chan_vaddr_ops_write) ka_fs_init_pf_lseek(ka_fs_seq_lseek)
+            ka_fs_init_pf_release(ka_fs_single_release)};
 #endif
 
 static int chan_sum_show(ka_seq_file_t *seq, void *offset)
@@ -207,8 +205,10 @@ void chan_proc_fs_add_ts_inst(struct trs_chan_ts_inst *ts_inst)
         return;
     }
 
+#ifdef CFG_FEATURE_TRACE_EVENT_FUNC
     (void)ka_fs_proc_create_data("trace_enable", PROC_FS_MODE, ts_inst->entry, &chan_trace_ops, ts_inst);
-#ifdef CFG_BUILD_DEBUG
+#endif
+#ifdef CFG_FEATURE_VADDR_SWITCH
     (void)ka_fs_proc_create_data("vaddr_enable", PROC_FS_MODE, ts_inst->entry, &chan_vaddr_ops, ts_inst);
 #endif
 }

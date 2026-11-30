@@ -16,7 +16,7 @@
 #include "devmm_proc_info.h"
 #include "svm_define.h"
 
-#define DEVMM_MAX_ACCESS_DEVICE_NUM SVM_UAGENT_MAX_NUM
+#define DEVMM_MAX_ACCESS_DEVICE_NUM (DEVMM_MAX_PHY_DEVICE_NUM + 2) /* +2: include host: david 64 + 1, host is 65 */
 
 struct devmm_vmma_info {
     u64 va;
@@ -34,12 +34,13 @@ struct devmm_vmma_info {
     u64 vmm_map_flag; /* Immutable initial map semantics after the VMMA is created. */
     bool owner_mapped;
     drv_mem_access_type type;
+    drv_mem_access_type device_access_type[DEVMM_MAX_ACCESS_DEVICE_NUM];
 
     u32 module_id;
     int phy_addr_blk_id;
     u64 offset_pg_num;
     u64 phy_addr_blk_pg_num;
-    u64 pa_pg_size; /* Source physical-memory granularity used by VMM access. */
+    u64 pa_pg_size; /* Source physical-memory granularity, used only by the no-access mapping flow. */
 };
 
 static inline bool devmm_vmma_is_owner_no_access(const struct devmm_vmma_info *info)
@@ -58,9 +59,6 @@ struct devmm_vmma_struct {
     ka_mutex_t mutex;
 
     struct devmm_vmma_info info;
-#ifdef DRV_HOST
-    drv_mem_access_type device_access_type[DEVMM_MAX_ACCESS_DEVICE_NUM]; /* Indexed by udevid. */
-#endif
 };
 
 struct devmm_vmma_mng {

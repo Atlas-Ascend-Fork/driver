@@ -102,7 +102,7 @@ int32_t AdxMsgProto::CreateCtrlMsg(MsgProto &proto, MsgStatus status)
 }
 
 MsgCode AdxMsgProto::SendMsgData(const CommHandle &handle, CmdClassT type, MsgStatus status, IdeSendBuffT data,
-                                 uint32_t length, int32_t blockType)
+                                 uint32_t length)
 {
     int32_t writeLen = 0;
     if (!GetWriteLength(length, writeLen)) {
@@ -113,7 +113,7 @@ MsgCode AdxMsgProto::SendMsgData(const CommHandle &handle, CmdClassT type, MsgSt
     std::unique_ptr<MsgProto, decltype(&IdeXfree)> sendDataMsgPtr(msg, IdeXfree);
     sendDataMsgPtr->status = status;
     msg = nullptr;
-    int32_t ret = AdxCommOptManager::Instance().Write(handle, sendDataMsgPtr.get(), writeLen, blockType);
+    int32_t ret = AdxCommOptManager::Instance().Write(handle, sendDataMsgPtr.get(), writeLen, COMM_OPT_BLOCK);
     if (ret != IDE_DAEMON_OK) {
         IDE_LOGE("send message failed, ret: %d, session: %zu, length: %u bytes, please check peer end is alive", ret,
                  handle.session, length);

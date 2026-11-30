@@ -41,7 +41,7 @@ struct uba_dev_ops *uba_add_adapt_ops_ref(enum uba_ops_type ops_type)
     struct uba_dev_ops *dev_ops;
 
     if (ops_type >= UBA_OPS_TYPE_MAX) {
-        devdrv_err("Invalid adapt ops type when add ref. (ops_type=%u).\n", ops_type);
+        devdrv_err("Invalid ops_type when add ref. (ops_type=%u).\n", ops_type);
         return NULL;
     }
 
@@ -64,7 +64,7 @@ void uba_sub_adapt_ops_ref(struct uba_dev_ops *dev_ops)
 struct uba_dev_ops *uba_get_adapt_ops(enum uba_ops_type ops_type)
 {
     if (ops_type >= UBA_OPS_TYPE_MAX) {
-        devdrv_err("Invalid adapt ops type. (ops_type=%u).\n", ops_type);
+        devdrv_err("Invalid ops_type. (ops_type=%u).\n", ops_type);
         return NULL;
     }
     return &g_adapt_dev_ops[ops_type];
@@ -108,12 +108,12 @@ int uba_register_adapt_ops(enum uba_ops_type ops_type, struct uba_dev_ops *dev_o
     int ret;
 
     if ((dev_ops == NULL) || (ops_type >= UBA_OPS_TYPE_MAX)) {
-        devdrv_err("Invalid adapt ops type or dev_ops is null. (ops_type=%u).\n", ops_type);
+        devdrv_err("Invalid ops_type or dev_ops is null. (ops_type=%u).\n", ops_type);
         return -EINVAL;
     }
 
     if (g_adapt_dev_ops[ops_type].status == UBA_OPS_STATUS_ENABLE) {
-        devdrv_err("Adapt ops already registered. (ops_type=%u).\n", ops_type);
+        devdrv_err("Ops already registered. (ops_type=%u).\n", ops_type);
         return -EEXIST;
     }
 
@@ -139,12 +139,12 @@ int uba_register_adapt_ops(enum uba_ops_type ops_type, struct uba_dev_ops *dev_o
     g_adapt_dev_ops[ops_type].status = UBA_OPS_STATUS_ENABLE;
     ka_base_atomic_set(&g_adapt_dev_ops[ops_type].ref_cnt, 0);
     ka_task_write_unlock(&g_adapt_dev_ops[ops_type].rwlock);
-    devdrv_info("Adapt ops register success. (ops_type=%u).\n", ops_type);
+    devdrv_info("Ops register success. (ops_type=%u).\n", ops_type);
     return ret;
 
 register_fail:
     ka_task_write_unlock(&g_adapt_dev_ops[ops_type].rwlock);
-    devdrv_err("Unknown adapt ops type when register. (ops_type=%u).\n", ops_type);
+    devdrv_err("Unknown ops_type when register. (ops_type=%u).\n", ops_type);
     return ret;
 }
 KA_EXPORT_SYMBOL(uba_register_adapt_ops);
@@ -154,7 +154,7 @@ void uba_unregister_adapt_ops(enum uba_ops_type ops_type)
     int i = 0;
 
     if (ops_type >= UBA_OPS_TYPE_MAX) {
-        devdrv_err("Invalid adapt ops type when unregister. (ops_type=%u).\n", ops_type);
+        devdrv_err("Invalid ops_type when unregister. (ops_type=%u).\n", ops_type);
         return;
     }
 
@@ -167,7 +167,7 @@ void uba_unregister_adapt_ops(enum uba_ops_type ops_type)
         i++;
     }
     if (i == OPS_WAIT_MAX_CNT) {
-        devdrv_info("Adapt ops will force to unregister. (ref_cnt=%u; ops_type=%u).\n",
+        devdrv_info("Ops will force to unregister. (ref_cnt=%u; ops_type=%u).\n",
                     ka_base_atomic_read(&g_adapt_dev_ops[ops_type].ref_cnt), ops_type);
     }
     ka_task_write_lock(&g_adapt_dev_ops[ops_type].rwlock);
@@ -185,6 +185,6 @@ void uba_unregister_adapt_ops(enum uba_ops_type ops_type)
     }
     g_adapt_dev_ops[ops_type].type = 0;
     ka_task_write_unlock(&g_adapt_dev_ops[ops_type].rwlock);
-    devdrv_info("Adapt ops unregister success. (ops_type=%u).\n", ops_type);
+    devdrv_info("Ops unregister success. (ops_type=%u).\n", ops_type);
 }
 KA_EXPORT_SYMBOL(uba_unregister_adapt_ops);

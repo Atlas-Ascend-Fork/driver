@@ -90,10 +90,7 @@ STATIC int vdavinci_pin_vpmem_pages(struct hw_vdavinci *vdavinci, ka_pin_info *p
         return -EINVAL;
     }
     for (i = 0; i < pin_info->npage; i++) {
-        /* Call kvmdt directly: the pin path runs under the vm_dom->sem
-         * write side, taking the read side in the interface layer would
-         * self-deadlock on the non-recursive rwsem. */
-        pfn = g_hw_kvmdt_ops.gfn_to_mfn(vdavinci, pin_info->gfn + i);
+        pfn = hw_dvt_hypervisor_gfn_to_mfn(vdavinci, pin_info->gfn + i);
         if (pfn == KVMDT_ERROR_PFN) {
             vascend_err(vdavinci_to_dev(vdavinci), "error pfn: 0x%lx, gfn: 0x%lx\n", pfn, pin_info->gfn + i);
             return -EFAULT;
@@ -510,8 +507,7 @@ bool vdavinci_gfn_is_vpmem(struct hw_vdavinci *vdavinci, unsigned long gfn)
     if (vdavinci == NULL) {
         return false;
     }
-    /* Same as vdavinci_pin_vpmem_pages: called under the sem write side. */
-    pfn = g_hw_kvmdt_ops.gfn_to_mfn(vdavinci, gfn);
+    pfn = hw_dvt_hypervisor_gfn_to_mfn(vdavinci, gfn);
     if (pfn == KVMDT_ERROR_PFN) {
         return false;
     }

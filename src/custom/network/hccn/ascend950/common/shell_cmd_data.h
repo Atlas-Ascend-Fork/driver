@@ -25,6 +25,11 @@
 #define RX_PORT_BW "real_time_bandwidth_rx: "
 #define BIT_TO_BYTE 8
 
+#define BW_UNIT_KBPS_STR "Kbps"
+#define BW_UNIT_MBPS_STR "Mbps"
+#define BW_UNIT_STR_LEN 4 /* unit string length: "Mbps"/"Kbps" */
+#define KBPS_PER_MBPS 1000.0
+
 #define TOOL_MAC_STR_LEN 6
 #define MAC_STR_LEN 17
 
@@ -39,7 +44,7 @@
 #define SPLIT_UIP(ip, number) (((ip) >> (number)) & 0xff)
 
 #define UDHCPC_TIMEOUT_DEFAULT 3
-#define MAX_UDHCPC_TIMEOUT 300
+#define MAX_UDHCPC_TIMEOUT 25
 #define MAX_UDHCPC_OUTBUFF_LEN 5000
 
 #define MAX_LOOPBACK_MODE_NAME 16
@@ -48,11 +53,11 @@
 #define TXPCS2RXPCS "txpcs2rxpcs"
 #define LOOPBACK_EN "loopback_en: "
 
-#define PRIORITY_NUM  8
+#define PRIORITY_NUM 8
 #define PFC_CFG_STR_LEN 15 // 2 * PRIORITY_NUM - 1
 
-#define UBOE_PKT_STAT_NUM 48
-#define UB_PKT_STAT_NUM 40
+#define UBOE_PKT_STAT_NUM 52
+#define UB_PKT_STAT_NUM 44
 
 #define PRIORITY_ARGS(args) (args)[0], (args)[1], (args)[2], (args)[3], (args)[4], (args)[5], (args)[6], (args)[7]
 struct pfc_cmd_args {
@@ -82,6 +87,8 @@ struct set_link_args {
     enum link_ops_type type;
 };
 
+#define LINK_TYPE_TO_STRING(type) (((type) == SET_LINK_UP) ? "up" : "down")
+
 #define MAC_ADDR_ARGS(mac) (mac)[0], (mac)[1], (mac)[2], (mac)[3], (mac)[4], (mac)[5]
 
 struct mac_val {
@@ -90,7 +97,7 @@ struct mac_val {
 
 struct show_res_cmd_args {
     int res_type;
-    int key_id;
+    unsigned int key_id;
 };
 
 struct show_list_cmd_args {
@@ -115,7 +122,7 @@ enum eth_test_mode {
 };
 
 struct eth_test_cmd_args {
-   enum eth_test_mode mode;
+    enum eth_test_mode mode;
 };
 
 enum stat_set_mode {
@@ -124,7 +131,7 @@ enum stat_set_mode {
 };
 
 struct stat_cmd_args {
-   enum stat_set_mode mode;
+    enum stat_set_mode mode;
 };
 
 struct bit_err_res {
@@ -177,7 +184,11 @@ struct ds_port_stat_info {
             unsigned long long retry_req_sum;
             unsigned long long retry_ack_sum;
             unsigned long long crc_error_sum;
-            union  {
+            unsigned long long rxdma_icrc_err_cnt_queue_0; // queue_id 0
+            unsigned long long rxdma_icrc_err_cnt_queue_1; // queue_id 1
+            unsigned long long rxdma_icrc_err_cnt_queue_2; // queue_id 2
+            unsigned long long rxdma_icrc_err_cnt_queue_3; // queue_id 3
+            union {
                 struct {
                     unsigned long long core_mib_rxpausepkts;
                     unsigned long long core_mib_txpausepkts;
@@ -234,8 +245,8 @@ enum lb_set_mode {
 };
 
 struct lb_cmd_args {
-   enum lb_set_mode mode;
-   char lb_mode_name[MAX_LOOPBACK_MODE_NAME];
+    enum lb_set_mode mode;
+    char lb_mode_name[MAX_LOOPBACK_MODE_NAME];
 };
 
 struct lb_state {
@@ -254,9 +265,18 @@ enum udhcp_proc_type {
     UDHCP_PROC_QUIT = 2,
 };
 
+enum udhcp_set_mode {
+    UDHCPC_SET_NONE = 0,
+    UDHCPC_SET_GET_IP,
+    UDHCPC_SET_RELEASE_IP,
+    UDHCPC_SET_MODE_MAX
+};
+
 struct udhcpc_cmd_args {
     int timeout;
+    enum udhcp_set_mode mode;
     enum udhcp_proc_type proc_type;
+    bool recovery_flag;
 };
 
 enum tc_set_mode {

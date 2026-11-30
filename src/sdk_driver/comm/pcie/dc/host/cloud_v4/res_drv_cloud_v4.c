@@ -387,7 +387,7 @@ STATIC struct devdrv_load_file_cfg cloud_v5_file[CLOUD_V5_BLOCKS_NUM] = {
     },
 };
 
-#define MINI_V4_BLOCKS_NUM 15
+#define MINI_V4_BLOCKS_NUM 16
 /* load file adapt */
 STATIC struct devdrv_load_file_cfg mini_v4_file[MINI_V4_BLOCKS_NUM] = {
     {
@@ -447,6 +447,11 @@ STATIC struct devdrv_load_file_cfg mini_v4_file[MINI_V4_BLOCKS_NUM] = {
     },
     {
         .file_name = "/driver/device/ascend_350_device_config.bin",
+        .file_type = DEVDRV_CRITICAL_FILE,
+        .fail_mode = DEVDRV_NON_NOTICE,
+    },
+    {
+        .file_name = "/driver/device/ascend_350_imu.bin",
         .file_type = DEVDRV_CRITICAL_FILE,
         .fail_mode = DEVDRV_NON_NOTICE,
     },

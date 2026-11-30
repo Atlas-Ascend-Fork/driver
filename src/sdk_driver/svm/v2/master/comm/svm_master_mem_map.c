@@ -12,104 +12,334 @@
  */
 
 #include "ka_type.h"
-#include "pbl_feature_loader.h"
 #include "svm_kernel_msg.h"
 #include "devmm_common.h"
-#include "devmm_chan_handlers.h"
 #include "svm_heap_mng.h"
 #include "svm_mem_map.h"
 #include "svm_rbtree.h"
+#include "devmm_chan_handlers.h"
 #include "devmm_page_cache.h"
+#include "svm_master_remote_map.h"
 #include "svm_msg_client.h"
 #include "svm_phy_addr_blk_mng.h"
 #include "svm_vmma_mng.h"
 #include "svm_master_query.h"
 #include "svm_master_mem_map.h"
 #include "svm_vmm_access_master.h"
-#include "svm_vmm_access_msg.h"
 #include "svm_master_mem_create.h"
 #include "svm_master_mem_share.h"
 #include "ka_compiler_pub.h"
 #include "ka_base_pub.h"
 
-static int svm_vmm_vmma_ref_op_msg_check(struct devmm_svm_heap *heap, struct svm_vmm_vmma_ref_op_msg *msg)
+static bool devmm_is_d2h_access(u32 owner_udevid, u32 access_udevid)
 {
-    if ((heap == NULL) || (heap->heap_sub_type != SUB_RESERVE_TYPE) || (msg->size == 0)) {
+    return ((owner_udevid == uda_get_host_id()) && (access_udevid != uda_get_host_id()));
+}
+
+static bool devmm_is_h2d_access(u32 owner_udevid, u32 access_udevid)
+{
+    return ((owner_udevid != uda_get_host_id()) && (access_udevid == uda_get_host_id()));
+}
+
+static u64 *devmm_h2d_access_mmap_src_pa_list_create(struct devmm_svm_process *svm_proc, struct devmm_devid *devids,
+                                                     struct devmm_mem_remote_map_para *map_para,
+                                                     struct devmm_memory_attributes *attr)
+{
+    u32 stamp = (u32)ka_jiffies;
+    u64 page_num, tmp_va;
+    u64 *palist = NULL;
+    int ret;
+    u64 i;
+
+    page_num = map_para->size / attr->page_size;
+    if (page_num == 0) {
+        return NULL;
+    }
+
+    palist = devmm_kvzalloc_ex(sizeof(u64) * page_num, KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
+    if (palist == NULL) {
+        devmm_drv_err("Kvzalloc fail. (page_num=%llu)\n", page_num);
+        return NULL;
+    }
+
+    for (i = 0, tmp_va = map_para->src_va; i < page_num; i++, tmp_va += attr->page_size) {
+        ret = devmm_find_pa_cache(svm_proc, devids->logical_devid, tmp_va, attr->page_size, &palist[i]);
+        if (ret != 0) {
+            devmm_drv_err("Find agent_pa fail. (agent_va=0x%llx; page_size=%u; logical_devid=%u; ret=%d; i=%llu)\n",
+                          tmp_va, attr->page_size, devids->logical_devid, ret, i);
+            devmm_kvfree_ex(palist);
+            return NULL;
+        }
+        devmm_try_cond_resched(&stamp);
+    }
+
+    return palist;
+}
+
+static void devmm_h2d_access_mmap_src_pa_info_destroy(u64 *palist)
+{
+    if (palist != NULL) {
+        devmm_kvfree_ex(palist);
+        palist = NULL;
+    }
+}
+
+static bool devmm_h2d_access_mmap_check_pa_is_cont(u64 *palist, struct devmm_mem_remote_map_para *map_para,
+                                                   struct devmm_memory_attributes *attr, struct devmm_vmma_struct *vmma)
+{
+    u64 page_num = map_para->size / attr->page_size;
+    bool need_check = true;
+    bool is_cont = false;
+
+    need_check = (devmm_svm->device_page_size != devmm_svm->host_page_size) &&
+                 (vmma->info.pg_type == DEVMM_NORMAL_PAGE_TYPE);
+    if (need_check == false) {
+        return true;
+    }
+    is_cont = devmm_palist_is_specify_continuous(palist, devmm_svm->device_page_size, page_num,
+                                                 devmm_device_page_adjust_num());
+    devmm_drv_debug("Is continuous check. (agent_va=0x%llx; size==0x%llx; page_size=%u; page_num=%llu;is_cont=%d)\n",
+                    map_para->src_va, map_para->size, attr->page_size, page_num, is_cont);
+
+    return is_cont;
+}
+
+static int devmm_access_remap_addrs(struct devmm_svm_process *svm_proc, struct devmm_devid *devids, u64 start_va,
+                                    u64 *remap_palist, u64 remap_num, u64 per_remap_size)
+{
+    ka_pgprot_t page_prot = devmm_make_remote_pgprot(0);
+    ka_vm_area_struct_t *vma = NULL;
+    u32 stamp = (u32)ka_jiffies;
+    u64 i, j, tmp_va, tmp_pa;
+    int ret;
+
+    vma = devmm_find_vma(svm_proc, start_va);
+    if (vma == NULL) {
+        devmm_drv_err("Can't find vma. (svm_addr=0x%llx)\n", start_va);
         return -EINVAL;
     }
 
-    if ((msg->op != SVM_VMM_VMMA_REF_OP_GET) && (msg->op != SVM_VMM_VMMA_REF_OP_PUT)) {
-        return -EINVAL;
+    for (i = 0, tmp_va = start_va; i < remap_num; i++, tmp_va += per_remap_size) {
+        ret = devmm_remote_pa_to_bar_pa(devids->devid, &remap_palist[i], 1, &tmp_pa);
+        if (ret != 0) {
+            devmm_drv_err("Remote_pa to bar_pa fail. (va=0x%llx; map_size=%llu; devid=%u; ret=%d)\n", tmp_va,
+                          per_remap_size, devids->devid, ret);
+            goto clear_pfn_range;
+        }
+
+        ret = ka_mm_remap_pfn_range(vma, tmp_va, KA_MM_PFN_DOWN(tmp_pa), per_remap_size, page_prot);
+        if (ret != 0) {
+            devmm_drv_err("Remap_pfn_range fail. (i=%llu; va=0x%llx; per_remap_size=%u; ret=%d)\n", i, tmp_va,
+                          per_remap_size, ret);
+            goto clear_pfn_range;
+        }
+        devmm_try_cond_resched(&stamp);
     }
 
     return 0;
-}
-
-static int svm_vmm_vmma_ref_op_msg_handle(struct devmm_svm_process *svm_proc, struct devmm_svm_heap *heap, void *data,
-                                          u32 *ack_len)
-{
-    struct svm_vmm_vmma_ref_op_msg *msg = (struct svm_vmm_vmma_ref_op_msg *)data;
-    struct devmm_vmma_struct *vmma = NULL;
-    u64 va = msg->va;
-    u64 size = msg->size;
-    u32 op = msg->op;
-    int ret = 0;
-
-    *ack_len = sizeof(msg->head);
-
-    (void)svm_proc;
-    ret = svm_vmm_vmma_ref_op_msg_check(heap, msg);
-    if (ret != 0) {
-        return ret;
+clear_pfn_range:
+    for (j = 0, tmp_va = start_va; j < i; j++, tmp_va += per_remap_size) {
+        devmm_zap_vma_ptes(vma, tmp_va, per_remap_size);
+        devmm_try_cond_resched(&stamp);
     }
-
-    vmma = devmm_vmma_get(&heap->vmma_mng, va);
-    if (vmma == NULL) {
-        return -EINVAL;
-    }
-    if (size > vmma->info.size - (va - vmma->info.va)) {
-        devmm_vmma_put(vmma);
-        return -EINVAL;
-    }
-
-    if (op == SVM_VMM_VMMA_REF_OP_GET) {
-        ret = devmm_vmma_shared_set(&heap->vmma_mng, vmma);
-    } else {
-        devmm_vmma_shared_clear(vmma);
-    }
-
-    devmm_vmma_put(vmma);
     return ret;
 }
 
-static const struct devmm_chan_handlers_st g_svm_vmm_vmma_ref_op_handle = {
-    svm_vmm_vmma_ref_op_msg_handle, sizeof(struct svm_vmm_vmma_ref_op_msg), 0, DEVMM_MSG_GET_HEAP_MASK};
-
-int svm_vmm_vmma_ref_op_msg_register(void)
+static int _devmm_h2d_access_mmap(struct devmm_svm_process *svm_proc, struct devmm_devid *devids,
+                                  struct devmm_mem_remote_map_para *map_para, struct devmm_memory_attributes *attr,
+                                  struct devmm_vmma_struct *vmma)
 {
-    svm_register_d2h_msg_handle(DEVMM_VMMA_REF_OP_ID, &g_svm_vmm_vmma_ref_op_handle);
+    u64 *src_palist = NULL, *dst_palist = NULL;
+    u64 src_page_num, dst_page_num, adjust_num;
+    int ret;
+
+    src_page_num = map_para->size / attr->page_size;
+    map_para->dst_va = map_para->src_va;
+    adjust_num = devmm_device_page_adjust_num();
+
+    src_palist = devmm_h2d_access_mmap_src_pa_list_create(svm_proc, devids, map_para, attr);
+    if (src_palist == NULL) {
+        devmm_drv_err("Src palist create failed.\n");
+        return -ENOMEM;
+    }
+
+    if (attr->page_size != devmm_svm->device_page_size) {
+        ret = devmm_access_remap_addrs(svm_proc, devids, map_para->src_va, src_palist, src_page_num, attr->page_size);
+        devmm_h2d_access_mmap_src_pa_info_destroy(src_palist);
+    } else {
+        dst_page_num = map_para->size / KA_MM_PAGE_SIZE;
+        adjust_num = devmm_device_page_adjust_num();
+
+        if (!devmm_h2d_access_mmap_check_pa_is_cont(src_palist, map_para, attr, vmma)) {
+            devmm_h2d_access_mmap_src_pa_info_destroy(src_palist);
+            devmm_drv_err("Pa need check, but is not continue.\n");
+            return -EFAULT;
+        }
+
+        dst_palist = devmm_mem_map_adjust_pa_create(dst_page_num, KA_MM_PAGE_SIZE, src_palist, src_page_num,
+                                                    adjust_num);
+        devmm_h2d_access_mmap_src_pa_info_destroy(src_palist);
+        if (dst_palist == NULL) {
+            devmm_drv_err("Dst palist create failed.\n");
+            return -ENOMEM;
+        }
+
+        ret = devmm_access_remap_addrs(svm_proc, devids, map_para->src_va, dst_palist, dst_page_num, KA_MM_PAGE_SIZE);
+        devmm_mem_map_adjust_pa_destroy(dst_palist);
+    }
+
+    return ret;
+}
+
+static int devmm_h2d_access_mmap(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma,
+                                 struct devmm_mem_set_access_para *para)
+{
+    struct devmm_mem_remote_map_para map_para = {0};
+    struct devmm_memory_attributes attr = {0};
+    struct devmm_devid devids = {0};
+    int ret;
+
+    if (KA_DRIVER_IS_ALIGNED(para->va, KA_MM_PAGE_SIZE) == false) {
+        devmm_drv_err("Va should be aligned by pg_size. (para->va=0x%llx)\n", para->va);
+        return -EINVAL;
+    }
+
+    if (KA_DRIVER_IS_ALIGNED(para->size, KA_MM_PAGE_SIZE) == false) {
+        devmm_drv_err("Size should be aligned by pg_size. (size=0x%llx)\n", para->size);
+        return -EINVAL;
+    }
+
+    ret = devmm_get_memory_attributes(svm_proc, para->va, &attr);
+    if (ret != 0) {
+        devmm_drv_err("Get attributes fail. (src_va=0x%llx; ret=%d)\n", para->va, ret);
+        return ret;
+    }
+
+    devmm_update_devids(&devids, attr.logical_devid, attr.devid, attr.vfid);
+
+    map_para.src_va = para->va;
+    map_para.dst_va = para->va;
+    map_para.size = para->size;
+    map_para.map_type = DEV_SVM_MAP_HOST;
+    map_para.proc_type = DEVDRV_PROCESS_CP1;
+
+    ret = _devmm_h2d_access_mmap(svm_proc, &devids, &map_para, &attr, vmma);
+    if (ret != 0) {
+        devmm_drv_err("Map fail. (src_va=0x%llx; ret=%d)\n", para->va, ret);
+        return ret;
+    }
+    devmm_drv_debug("Map succ. (src_va=0x%llx)\n", para->va);
     return 0;
 }
-DECLAER_FEATURE_AUTO_INIT(svm_vmm_vmma_ref_op_msg_register, FEATURE_LOADER_STAGE_3);
+
+static int devmm_d2h_access_mmap(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma,
+                                 struct devmm_mem_set_access_para *para, u32 udevid)
+{
+    struct devmm_memory_attributes attr;
+    struct devmm_mem_remote_map_para map_para = {0};
+    struct devmm_devid devids = {0};
+    int ret;
+
+    if (!devmm_is_hccs_connect(udevid)) {
+        devmm_drv_run_info("Only support hccs connect.\n");
+#ifndef EMU_ST
+        return -EOPNOTSUPP;
+#endif
+    }
+
+    ret = devmm_get_memory_attributes(svm_proc, para->va, &attr);
+    if (ret != 0) {
+        devmm_drv_err("Get attributes fail. (src_va=0x%llx; ret=%d)\n", para->va, ret);
+        return ret;
+    }
+
+    devids.devid = udevid;
+    devids.logical_devid = para->logic_devid;
+    devids.vfid = 0;
+
+    map_para.src_va = para->va;
+    map_para.dst_va = para->va;
+    map_para.size = para->size;
+    map_para.map_type = HOST_SVM_MAP_DEV;
+    map_para.proc_type = DEVDRV_PROCESS_CP1;
+
+    ret = devmm_map_svm_mem_to_agent(svm_proc, &devids, &map_para, &attr);
+    if (ret != 0) {
+        devmm_drv_err("Map fail. (src_va=0x%llx; ret=%d)\n", para->va, ret);
+        return ret;
+    }
+
+    return 0;
+}
+
+static int devmm_access_mmap(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma,
+                             struct devmm_mem_set_access_para *para, u32 udevid)
+{
+    if (devmm_is_d2h_access(vmma->info.devid, udevid)) {
+        return devmm_d2h_access_mmap(svm_proc, vmma, para, udevid);
+    } else if (devmm_is_h2d_access(vmma->info.devid, udevid)) {
+        return devmm_h2d_access_mmap(svm_proc, vmma, para);
+    } else {
+        return 0;
+    }
+}
+
+static int devmm_h2d_access_munmap(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma)
+{
+    devmm_unmap_mem(svm_proc, vmma->info.va, vmma->info.size);
+    return 0;
+}
+
+static int devmm_d2h_access_munmap(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma, u32 udevid)
+{
+    struct devmm_devid devids = {0};
+    int ret;
+
+    devids.devid = udevid;
+    devids.vfid = 0;
+    ret = devmm_locked_host_unmap(svm_proc, &devids, vmma->info.va, vmma->info.size, vmma->info.va);
+    if (ret != 0) {
+        devmm_drv_err("Unmap fail. (src_va=0x%llx; ret=%d)\n", vmma->info.va, ret);
+    }
+    return ret;
+}
+
+static int devmm_access_munmap(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma, u32 udevid)
+{
+    if (devmm_vmma_is_owner_no_access(&vmma->info)) {
+        return svm_vmm_unset_access(svm_proc, vmma, udevid);
+    } else if (devmm_is_d2h_access(vmma->info.devid, udevid)) {
+        return devmm_d2h_access_munmap(svm_proc, vmma, udevid);
+    } else if (devmm_is_h2d_access(vmma->info.devid, udevid)) {
+        return devmm_h2d_access_munmap(svm_proc, vmma);
+    }
+    return 0;
+}
 
 int devmm_access_munmap_all(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma)
 {
-    u32 udevid;
+    u32 udevid, devid;
     int result = 0;
 
-    for (udevid = 0; udevid < DEVMM_MAX_ACCESS_DEVICE_NUM; udevid++) {
+    for (devid = 0; devid < DEVMM_MAX_ACCESS_DEVICE_NUM; devid++) {
         int ret;
 
-        if (vmma->device_access_type[udevid] == MEM_ACCESS_TYPE_NONE) {
+        if (vmma->info.device_access_type[devid] == MEM_ACCESS_TYPE_NONE) {
             continue;
         }
 
-        ret = svm_vmm_unset_access(svm_proc, vmma, udevid);
+        if (uda_devid_to_udevid_ex(devid, &udevid) != 0) {
+            devmm_drv_err("Get udevid failed. (loggic_devid=%u)\n", devid);
+            result = -EINVAL;
+            continue;
+        }
+
+        ret = devmm_access_munmap(svm_proc, vmma, udevid);
         if (ret != 0) {
             result = ret;
             continue;
         }
-        vmma->device_access_type[udevid] = MEM_ACCESS_TYPE_NONE;
+        vmma->info.device_access_type[devid] = MEM_ACCESS_TYPE_NONE;
     }
 
     return result;
@@ -137,7 +367,7 @@ static int devmm_mem_map_pg_bitmap_state_set(struct devmm_svm_heap *heap, struct
     for (i = 0; i < pg_cnt; i++) {
         ret = devmm_page_bitmap_check_and_set_flag(page_bitmap + i, flag | DEVMM_PAGE_ADVISE_POPULATE_MASK);
         if (ret != 0) {
-            devmm_drv_err("Already mapped. (already_mapped=%llu; va=0x%llx; page_cnt=%llu)\n", i, para->va, pg_cnt);
+            devmm_drv_err("Already mapped. (already_maped=%llu; va=0x%llx; page_cnt=%llu)\n", i, para->va, pg_cnt);
             ret = -EADDRINUSE;
             goto clear_bitmap;
         }
@@ -215,38 +445,27 @@ static int _devmm_ioctl_mem_unmap(struct devmm_svm_process *svm_proc, struct dev
 
 int devmm_owner_unset_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma)
 {
-    struct devmm_svm_heap *heap = NULL;
-    u32 *page_bitmap = NULL;
-    bool is_da_addr;
     int ret;
 
     if (!vmma->info.owner_mapped) {
         return 0;
     }
 
-    heap = devmm_svm_get_heap(svm_proc, vmma->info.va);
-    if (heap == NULL) {
-        devmm_drv_err("Get heap failed. (va=0x%llx)\n", vmma->info.va);
-        return -EINVAL;
-    }
+    /*
+     * vmm_map_flag keeps the initial map semantics unchanged. A no-access VMMA must remain on the new access
 
-    page_bitmap = devmm_get_page_bitmap_with_heap(heap, vmma->info.va);
-    if (page_bitmap == NULL) {
-        devmm_drv_err("Get page bitmap failed. (va=0x%llx)\n", vmma->info.va);
-        return -EINVAL;
+     * * cleanup path after its owner is mapped, while owner_mapped only records whether an owner mapping exists.
+ */
+    if (devmm_vmma_is_owner_no_access(&vmma->info)) {
+        ret = svm_vmm_unset_access(svm_proc, vmma, vmma->info.devid);
+    } else {
+        ret = _devmm_ioctl_mem_unmap(svm_proc, &vmma->info);
     }
-
-    devmm_svm_free_share_page_msg(svm_proc, heap, vmma->info.va, vmma->info.size, page_bitmap);
-    ret = _devmm_ioctl_mem_unmap(svm_proc, &vmma->info);
-    if (ret != 0) {
-        return ret;
+    if (ret == 0) {
+        vmma->info.owner_mapped = false;
+        vmma->info.type = MEM_ACCESS_TYPE_NONE;
     }
-
-    is_da_addr = svm_is_da_addr(svm_proc, vmma->info.va, vmma->info.size);
-    (void)devmm_mem_map_pg_bitmap_state_clear(heap, vmma->info.va, vmma->info.size, vmma->info.side, is_da_addr);
-    vmma->info.owner_mapped = false;
-    vmma->info.type = MEM_ACCESS_TYPE_NONE;
-    return 0;
+    return ret;
 }
 
 static int devmm_mem_unmap_check_bitmap_state(struct devmm_svm_process *svm_proc, struct devmm_svm_heap *heap, u64 va,
@@ -271,11 +490,20 @@ int devmm_ioctl_mem_unmap(struct devmm_svm_process *svm_proc, struct devmm_ioctl
     struct devmm_mem_unmap_para *para = &arg->data.mem_unmap_para;
     struct devmm_vmma_struct *vmma = NULL;
     struct devmm_svm_heap *heap = NULL;
+    u32 *page_bitmap = NULL;
+    bool owner_mapped;
+    bool is_da_addr;
     int ret;
 
     heap = devmm_svm_get_heap(svm_proc, para->va);
     if (heap == NULL) {
         devmm_drv_err("Is idle addr. (va=0x%llx)\n", para->va);
+        return -EINVAL;
+    }
+
+    page_bitmap = devmm_get_page_bitmap_with_heap(heap, para->va);
+    if (ka_unlikely(page_bitmap == NULL)) {
+        devmm_drv_err("Unexpected, get pg_bitmap failed. (va=0x%llx)\n", para->va);
         return -EINVAL;
     }
 
@@ -303,14 +531,24 @@ int devmm_ioctl_mem_unmap(struct devmm_svm_process *svm_proc, struct devmm_ioctl
         goto exclusive_clear;
     }
 
+    owner_mapped = vmma->info.owner_mapped;
     ret = devmm_access_munmap_all(svm_proc, vmma);
     if (ret != 0) {
         goto exclusive_clear;
     }
 
+    if (owner_mapped) {
+        devmm_svm_free_share_page_msg(svm_proc, heap, vmma->info.va, vmma->info.size, page_bitmap);
+    }
     ret = devmm_owner_unset_access(svm_proc, vmma);
     if (ret != 0) {
         goto exclusive_clear;
+    }
+
+    if (owner_mapped) {
+        is_da_addr = svm_is_da_addr(svm_proc, vmma->info.va, vmma->info.size);
+        /* Don't clear the first bitmap status, that means the map_side is determined after the first success map. */
+        devmm_mem_map_pg_bitmap_state_clear(heap, vmma->info.va, vmma->info.size, vmma->info.side, is_da_addr);
     }
 
     if (devmm_vmma_is_owner_no_access(&vmma->info)) {
@@ -334,22 +572,13 @@ static bool devmm_vmm_map_flag_is_owner_no_access(u64 vmm_map_flag)
     return (vmm_map_flag & DEVMM_VMM_MAP_FLAG_OWNER_NO_ACCESS) != 0;
 }
 
-static int devmm_mem_map_pa_pg_size_check(struct devmm_svm_process *svm_proc, const struct devmm_mem_map_para *para,
-                                          u32 devid)
+static int devmm_mem_map_pa_pg_size_check(struct devmm_svm_process *svm_proc, const struct devmm_mem_map_para *para)
 {
-    struct devmm_share_id_map_node *map_node = NULL;
     struct devmm_phy_addr_blk *blk = NULL;
-    u64 import_pa_pg_size = 0;
-    bool is_import = false;
     int ret = 0;
 
-    map_node = devmm_share_id_map_node_get(svm_proc, devid, para->id);
-    if (map_node != NULL) {
-        if (map_node->blk_type == SVM_PYH_ADDR_BLK_IMPORT_TYPE) {
-            import_pa_pg_size = map_node->shid_map_node_info.pa_pg_size;
-            is_import = true;
-        }
-        devmm_share_id_map_node_put(map_node);
+    if (!devmm_vmm_map_flag_is_owner_no_access(para->vmm_map_flag)) {
+        return 0;
     }
 
     if ((para->pa_pg_size == 0) || (ka_mm_is_power_of_2(para->pa_pg_size) == false) ||
@@ -359,17 +588,6 @@ static int devmm_mem_map_pa_pg_size_check(struct devmm_svm_process *svm_proc, co
                       para->pg_num);
         return -EINVAL;
 #endif
-    }
-
-    if (is_import) {
-        if (para->pa_pg_size != import_pa_pg_size) {
-#ifndef EMU_ST
-            devmm_drv_err("Import pa page size mismatch. (id=%d; input=%llu; actual=%llu)\n", para->id,
-                          para->pa_pg_size, import_pa_pg_size);
-            return -EINVAL;
-#endif
-        }
-        return 0;
     }
 
     if (para->side != MEM_HOST_SIDE) {
@@ -445,7 +663,7 @@ static int devmm_mem_map_attr_check(struct devmm_svm_process *svm_proc, const st
         return -EINVAL;
     }
 
-    ret = devmm_mem_map_pa_pg_size_check(svm_proc, para, devid);
+    ret = devmm_mem_map_pa_pg_size_check(svm_proc, para);
     if (ret != 0) {
         return ret;
     }
@@ -525,6 +743,7 @@ static void devmm_ioctl_vmma_info_pack(struct devmm_svm_process *svm_proc, struc
     u32 type = SVM_PYH_ADDR_BLK_NORMAL_TYPE;
     struct devmm_phy_addr_blk *blk = NULL;
     bool is_same_sys_share = true;
+    int i;
 
     if (para->side == MEM_HOST_SIDE) {
         blk = devmm_phy_addr_blk_get(&svm_proc->phy_addr_blk_mng, para->id);
@@ -555,7 +774,7 @@ static void devmm_ioctl_vmma_info_pack(struct devmm_svm_process *svm_proc, struc
     info->va = para->va;
     info->size = para->size;
     info->pg_num = info->size / info->pg_size;
-    info->pa_pg_size = para->pa_pg_size;
+    info->pa_pg_size = devmm_vmm_map_flag_is_owner_no_access(para->vmm_map_flag) ? para->pa_pg_size : 0;
 
     info->side = para->side;
     info->logic_devid = devids->logical_devid;
@@ -566,6 +785,9 @@ static void devmm_ioctl_vmma_info_pack(struct devmm_svm_process *svm_proc, struc
     info->vmm_map_flag = para->vmm_map_flag;
     info->owner_mapped = true;
     info->type = MEM_ACCESS_TYPE_READWRITE;
+    for (i = 0; i < DEVMM_MAX_ACCESS_DEVICE_NUM; i++) {
+        info->device_access_type[i] = MEM_ACCESS_TYPE_NONE;
+    }
 
     info->module_id = para->module_id;
     info->phy_addr_blk_id = para->id;
@@ -664,6 +886,12 @@ static int devmm_mem_map_owner_no_access(struct devmm_svm_process *svm_proc, str
 #endif
     }
 
+    /*
+     * Temporary compatibility logic for the current owner-side consistency restriction.
+     * It only records the owner side on the first bitmap and does not mean pages are mapped.
+     * Remove it after one reserved allocation is allowed to bind handles from different sides.
+     */
+
     info.type = MEM_ACCESS_TYPE_NONE;
     info.owner_mapped = false;
     ret = devmm_mem_map_occupy_inc(svm_proc, &info);
@@ -748,29 +976,28 @@ void devmm_destroy_all_heap_vmmas_by_devid(struct devmm_svm_process *svm_proc, u
     struct devmm_svm_heap *heap = NULL;
     u32 stamp = (u32)ka_jiffies;
     u64 heap_idx;
-    u32 max_num;
-    u32 is_host_pin;
 
-    for (is_host_pin = 0; is_host_pin <= 1; is_host_pin++) {
-        max_num = (is_host_pin ? svm_proc->max_host_pin_heap_use : svm_proc->max_heap_use);
-        for (heap_idx = 0; heap_idx < max_num; heap_idx++) {
-            devmm_try_cond_resched(&stamp);
-            heap = devmm_get_heap_by_idx(svm_proc, heap_idx, is_host_pin);
-            if (devmm_check_heap_is_entity(heap) == false) {
-                continue;
-            }
-            while ((vmma = devmm_vmma_erase_one_by_devid(&heap->vmma_mng, devid)) != NULL) {
-                devmm_try_cond_resched(&stamp);
-                (void)devmm_access_munmap_all(svm_proc, vmma);
-                (void)devmm_owner_unset_access(svm_proc, vmma);
-                if (devmm_vmma_is_owner_no_access(&vmma->info)) {
-                    devmm_mem_map_occupy_dec(svm_proc, &vmma->info);
-                }
-                devmm_vmma_put(vmma);
-            }
-
-            heap_idx += (heap->heap_size >= DEVMM_HEAP_SIZE) ? (heap->heap_size / DEVMM_HEAP_SIZE - 1) : 0;
+    for (heap_idx = 0; heap_idx < svm_proc->max_heap_use; heap_idx++) {
+        devmm_try_cond_resched(&stamp);
+        heap = devmm_get_heap_by_idx(svm_proc, heap_idx);
+        if (devmm_check_heap_is_entity(heap) == false) {
+            continue;
         }
+        while ((vmma = devmm_vmma_erase_one_by_devid(&heap->vmma_mng, devid)) != NULL) {
+            bool is_da_addr;
+
+            devmm_try_cond_resched(&stamp);
+            is_da_addr = svm_is_da_addr(svm_proc, vmma->info.va, vmma->info.size);
+            devmm_mem_map_pg_bitmap_state_clear(heap, vmma->info.va, vmma->info.size, vmma->info.side, is_da_addr);
+            (void)devmm_access_munmap_all(svm_proc, vmma);
+            (void)devmm_owner_unset_access(svm_proc, vmma);
+            if (devmm_vmma_is_owner_no_access(&vmma->info)) {
+                devmm_mem_map_occupy_dec(svm_proc, &vmma->info);
+            }
+            devmm_vmma_put(vmma);
+        }
+
+        heap_idx += (heap->heap_size >= DEVMM_HEAP_SIZE) ? (heap->heap_size / DEVMM_HEAP_SIZE - 1) : 0;
     }
 }
 
@@ -885,32 +1112,27 @@ static bool devmm_is_mem_access_type_valid(drv_mem_access_type type)
 static int _devmm_vmm_set_non_owner_access(struct devmm_svm_process *svm_proc, struct devmm_vmma_struct *vmma,
                                            struct devmm_mem_set_access_para *para, u32 access_udevid)
 {
-    drv_mem_access_type current_type = vmma->device_access_type[access_udevid];
+    u32 logic_devid = para->logic_devid;
     int ret;
 
-    if (current_type == para->type) {
-        return 0;
-    }
-
-    if (para->type == MEM_ACCESS_TYPE_NONE) {
-        ret = svm_vmm_unset_access(svm_proc, vmma, access_udevid);
-        if (ret == 0) {
-            vmma->device_access_type[access_udevid] = MEM_ACCESS_TYPE_NONE;
-        }
-        return ret;
-    }
-
-    if (current_type != MEM_ACCESS_TYPE_NONE) {
-        devmm_drv_err("Repeat set access. (va=0x%llx; logic_devid=%u)\n", para->va, para->logic_devid);
+    if (vmma->info.device_access_type[logic_devid] != MEM_ACCESS_TYPE_NONE) {
+        devmm_drv_err("Repeat set access. (va=0x%llx; logic_devid=%u)\n", para->va, logic_devid);
         return -EEXIST;
     }
-
-    ret = svm_vmm_set_access(svm_proc, vmma, access_udevid, para->type);
+    if (para->type == MEM_ACCESS_TYPE_NONE) {
+        return 0;
+    }
+    if (devmm_vmma_is_owner_no_access(&vmma->info)) {
+        // TODO: Once stable, could replace devmm_access_mmap.
+        ret = svm_vmm_set_access(svm_proc, vmma, access_udevid, para->type);
+    } else {
+        ret = devmm_access_mmap(svm_proc, vmma, para, access_udevid);
+    }
     if (ret != 0) {
         devmm_drv_err("Set mapped owner access failed. (va=0x%llx; devid=%u; ret=%d)\n", para->va, access_udevid, ret);
         return ret;
     }
-    vmma->device_access_type[access_udevid] = para->type;
+    vmma->info.device_access_type[logic_devid] = para->type;
     return 0;
 }
 
@@ -919,24 +1141,7 @@ static int _devmm_vmm_set_owner_access(struct devmm_svm_process *svm_proc, struc
 {
     int ret;
 
-    if (vmma->info.type == type) {
-        return 0;
-    }
-    if ((vmma->info.type != MEM_ACCESS_TYPE_NONE) && (type != MEM_ACCESS_TYPE_NONE)) {
-        devmm_drv_err("Repeat set owner access. (va=0x%llx; current_type=%u; new_type=%u)\n", vmma->info.va,
-                      vmma->info.type, type);
-        return -EEXIST;
-    }
-
-    if (type == MEM_ACCESS_TYPE_NONE) {
-        if (!vmma->info.owner_mapped) {
-            vmma->info.type = MEM_ACCESS_TYPE_NONE;
-            return 0;
-        }
-        return devmm_owner_unset_access(svm_proc, vmma);
-    }
-
-    if (!vmma->info.owner_mapped) {
+    if ((!vmma->info.owner_mapped) && (type != MEM_ACCESS_TYPE_NONE)) {
         ret = devmm_vmma_owner_mmap(svm_proc, vmma);
         if (ret != 0) {
 #ifndef EMU_ST
@@ -959,13 +1164,14 @@ int devmm_ioctl_mem_set_access(struct devmm_svm_process *svm_proc, struct devmm_
 
     ret = uda_devid_to_udevid_ex(para->logic_devid, &udevid);
     if (ret != 0) {
-        devmm_drv_err("Get udevid failed. (logic_devid=%u)\n", para->logic_devid);
+        devmm_drv_err("Get udevid failed. (loggic_devid=%u)\n", para->logic_devid);
         return ret;
     }
 
-    if ((para->logic_devid >= DEVMM_MAX_LOGIC_DEVICE_NUM) || (udevid >= DEVMM_MAX_ACCESS_DEVICE_NUM) ||
-        (!devmm_is_mem_access_type_valid(para->type))) {
+    if ((para->logic_devid >= DEVMM_MAX_ACCESS_DEVICE_NUM) || (!devmm_is_mem_access_type_valid(para->type))) {
+#ifndef EMU_ST
         devmm_drv_err("Invalid para. (logic_devid=%u; type=%u)\n", para->logic_devid, (u8)para->type);
+#endif
         return -EINVAL;
     }
 
@@ -1007,7 +1213,7 @@ int devmm_ioctl_mem_get_access(struct devmm_svm_process *svm_proc, struct devmm_
         return ret;
     }
 
-    if ((para->logic_devid >= DEVMM_MAX_LOGIC_DEVICE_NUM) || (udevid >= DEVMM_MAX_ACCESS_DEVICE_NUM)) {
+    if (para->logic_devid >= DEVMM_MAX_ACCESS_DEVICE_NUM) {
         devmm_drv_err("Invalid para. (logic_devid=%u)\n", para->logic_devid);
         return -EINVAL;
     }
@@ -1037,7 +1243,7 @@ int devmm_ioctl_mem_get_access(struct devmm_svm_process *svm_proc, struct devmm_
     if (udevid == vmma->info.devid) {
         para->type = vmma->info.type;
     } else {
-        para->type = vmma->device_access_type[udevid];
+        para->type = vmma->info.device_access_type[para->logic_devid];
     }
 
     ka_task_mutex_unlock(&vmma->mutex);

@@ -41,10 +41,4 @@
 #ifdef CONFIG_PLATFORM_350
 #include "ascend_platform_350.h"
 #endif
-#ifdef CONFIG_PLATFORM_310N
-#include "ascend_platform_310N.h"
-#endif
-#ifdef CONFIG_PLATFORM_970
-#include "ascend_platform_970.h"
-#endif
 #endif

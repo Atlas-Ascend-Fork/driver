@@ -37,13 +37,9 @@ int mem_ctrl_mem_repair(void *param_value, size_t param_value_size, void *out_va
 }
 
 #if !defined(CFG_SOC_PLATFORM_CLOUD_V5_ESL) && !defined(CFG_SOC_PLATFORM_CLOUD_V4_ESL)
-static bool mem_ctrl_is_host_access_dev_mem_support(u32 devid) /* todo: p2p support query. */
+static bool mem_ctrl_is_pcie_bar_mem_support(u32 devid) /* todo: p2p support query. */
 {
-    if (svm_dbi_is_cc_vm()) {
-        return false;
-    }
-
-    if (svm_dbi_is_support_host_access_dev(devid)) {
+    if (svm_dbi_is_support_pci_bar(devid)) {
         u64 page_size, host_page_size;
         int ret = svm_dbi_query_npage_size(devid, &page_size);
         if (ret != 0) {
@@ -61,9 +57,9 @@ static bool mem_ctrl_is_host_access_dev_mem_support(u32 devid) /* todo: p2p supp
     return false;
 }
 
-static bool mem_ctrl_is_host_access_dev_huge_mem_support(u32 devid)
+static bool mem_ctrl_is_pcie_bar_huge_mem_support(u32 devid)
 {
-    return !svm_dbi_is_cc_vm() && svm_dbi_is_support_host_access_dev(devid);
+    return svm_dbi_is_support_pci_bar(devid);
 }
 
 static bool mem_ctrl_is_giant_page_support(u32 devid)
@@ -79,8 +75,8 @@ int mem_ctrl_support_feature(void *param_value, size_t param_value_size, void *o
 {
 #if !defined(CFG_SOC_PLATFORM_CLOUD_V5_ESL) && !defined(CFG_SOC_PLATFORM_CLOUD_V4_ESL)
     static bool (*const mem_ctl_feature_is_support[SUPPORT_FEATURE_MAX_NUM])(u32 devid) = {
-        [CTRL_SUPPORT_PCIE_BAR_MEM_BIT] = mem_ctrl_is_host_access_dev_mem_support,
-        [CTRL_SUPPORT_PCIE_BAR_HUGE_MEM_BIT] = mem_ctrl_is_host_access_dev_huge_mem_support,
+        [CTRL_SUPPORT_PCIE_BAR_MEM_BIT] = mem_ctrl_is_pcie_bar_mem_support,
+        [CTRL_SUPPORT_PCIE_BAR_HUGE_MEM_BIT] = mem_ctrl_is_pcie_bar_huge_mem_support,
         [CTRL_SUPPORT_GIANT_PAGE_BIT] = mem_ctrl_is_giant_page_support,
     };
     struct supportFeaturePara *in_para = (struct supportFeaturePara *)param_value;

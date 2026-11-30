@@ -32,9 +32,9 @@
  * 3. 次版本号：驱动 <= 库
  */
 #define IBV_EXTEND_VERSION_MAJOR 4
-#define IBV_EXTEND_VERSION_MINOR 3
+#define IBV_EXTEND_VERSION_MINOR 2
 #define IBV_EXTEND_VERSION_PATCH 0
-#define IBV_EXTEND_VERSION_STRING "4.3.0"
+#define IBV_EXTEND_VERSION_STRING "4.2.0"
 
 /*
  * 驱动操作接口版本号定义
@@ -133,9 +133,8 @@ enum ibv_qp_init_cap {
 
 /* 扩展设备属性 */
 enum ibv_extend_device_cap {
-    IBV_EXTEND_DEV_NDR = 1 << 0,           // 网卡设备支持NDR
-    IBV_EXTEND_DEV_NDA = 1 << 1,           // 网卡设备支持NDA
-    IBV_EXTEND_DEV_INLINE_REDUCE = 1 << 2, // 网卡设备支持INLINE REDUCE
+    IBV_EXTEND_DEV_NDR = 1 << 0, // 网卡设备支持NDR
+    IBV_EXTEND_DEV_NDA = 1 << 1, // 网卡设备支持NDA
 };
 
 /* 用于映射doorbell资源到设备侧 */
@@ -231,14 +230,7 @@ struct ibv_qp_init_attr_extend {
     enum queue_buf_dma_mode type; /* DMA mode */
     struct ibv_extend_ops *ops;   /* 通过入参传递 */
 
-    uint64_t resv[7]; /* 扩展专用 */
-    union {
-        struct {
-            uint8_t pi_on_chip; /* pi_on_chip的开关 */
-            uint8_t resv[7];
-        } vendor1;
-        uint64_t value;
-    } verdor_priv_info; /* 厂商私有信息 */
+    uint64_t resv[8]; /* 扩展专用 */
 };
 
 /* CQ输入参数 */

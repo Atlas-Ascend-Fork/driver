@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -29,7 +29,7 @@
 
 #define FILE_MAX_LENGTH (3 * 1024 * 1024)
 #define MAX_FILE_PATH_LEN 24
-#define PACKAGE_FILE_NUM  20
+#define PACKAGE_FILE_NUM 20
 #define MAX_FIRMWARE_DES 21
 #define MAX_BANK_NUMBER 8
 #define RESERVE_SPACE 256

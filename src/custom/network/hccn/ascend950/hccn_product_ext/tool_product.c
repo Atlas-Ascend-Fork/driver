@@ -10,6 +10,11 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <arpa/inet.h>
+#include "dsmi_optical.h"
+#include "tool_udp.h"
+#include "tool_urma_perftest.h"
+#include "tool_dev_info.h"
 #include "file_opt.h"
 #include "ds_data.h"
 #include "tool_cmd_parse.h"
@@ -17,10 +22,11 @@
 #include "tool_serdes.h"
 #include "ascend_hal.h"
 #include "securec.h"
-#include "tool_errcode.h"
+
 #include "ds_net_interface.h"
 #include "comm_channel.h"
 #include "comm_channel_ext.h"
+#include "comm_diagnostic.h"
 #include "tool_cmd_err.h"
 #include "dsmi_inner_interface.h"
 #include "dsmi_common_interface.h"
@@ -33,13 +39,13 @@
 #include "tool_port_dfx.h"
 #include "tool_su_ber.h"
 #include "tool_cfg_ops.h"
+#include "tool_diagnostic_ext.h"
 #include "tool_product.h"
-#include "dsmi_optical.h"
-#include "tool_udp.h"
-#include "tool_dev_info.h"
 
-
-#define PRINT(fmt, ...) do { fprintf(stdout, fmt, ##__VA_ARGS__); } while (0)
+#define PRINT(fmt, ...)                      \
+    do {                                     \
+        fprintf(stdout, fmt, ##__VA_ARGS__); \
+    } while (0)
 
 #ifdef DEBUG_MODE
 void get_i2c_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
@@ -62,8 +68,8 @@ void *alloc_i2c_args(void)
 }
 
 #define RWFLAG_INVALID 0
-#define RWFLAG_READ    1
-#define RWFLAG_WRITE   2
+#define RWFLAG_READ 1
+#define RWFLAG_WRITE 2
 int i2c_assign(void *args, struct sub_option_entry *opt, value_union *type_val)
 {
     struct i2c_test_t *data = (struct i2c_test_t *)args;
@@ -76,16 +82,18 @@ int i2c_assign(void *args, struct sub_option_entry *opt, value_union *type_val)
         data->val = type_val->int_val;
     } else if (strcmp(opt->name, "-read") == 0) {
         if (data->rw != RWFLAG_INVALID) {
-            return TOOL_CONFLICT_INPUT;
+            hccn_err("Invalid input: Option %s does not require a value.", self->name);
+            return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
         }
         data->rw = RWFLAG_READ;
     } else if (strcmp(opt->name, "-write") == 0) {
         if (data->rw != RWFLAG_INVALID) {
-            return TOOL_CONFLICT_INPUT;
+            hccn_err("Invalid input: Please check the input cmd.");
+            return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
         }
         data->rw = RWFLAG_WRITE;
     } else {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
     return 0;
 }
@@ -139,7 +147,6 @@ int tool_i2c_exec(struct command_context *ctx)
 }
 #endif
 
-
 void get_ip_rule_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
 {
     static struct sub_option_entry param_list[] = {
@@ -164,7 +171,6 @@ void *alloc_ip_rule_args(void)
     return data;
 }
 
-
 static int ip_rule_assign(void *args, struct sub_option_entry *opt, value_union *type_val)
 {
     struct ip_rule_t *data = (struct ip_rule_t *)args;
@@ -172,33 +178,33 @@ static int ip_rule_assign(void *args, struct sub_option_entry *opt, value_union 
     if (strcmp(opt->name, "-dir") == 0) {
         if (strcmp(type_val->str_val, "from") != 0 && strcmp(type_val->str_val, "to") != 0) {
             hccn_err("ip rule dir wrong");
-            return TOOL_ASSIGN_UNKNOWN;
+            return TOOL_INNER_ERR;
         }
         if (memcpy_s(data->dir, IP_DIR_SIZE, type_val->str_val, strlen(type_val->str_val) + 1) != 0) {
             hccn_err("memcpy_s failed for dir");
-            return TOOL_ASSIGN_UNKNOWN;
+            return TOOL_INNER_ERR;
         }
     } else if (strcmp(opt->name, "-ip") == 0) {
         if (memcpy_s(data->ip, sizeof(data->ip), type_val->ip.str_ip, sizeof(type_val->ip.str_ip)) != 0) {
             hccn_err("memcpy_s failed for ip");
-            return TOOL_ASSIGN_UNKNOWN;
+            return TOOL_INNER_ERR;
         }
     } else if (strcmp(opt->name, "-table") == 0) {
-        data->table = type_val->int_val;
+        data->table = (unsigned int)type_val->int_val;
     } else if (strcmp(opt->name, "-add") == 0) {
         if (data->addel != (unsigned char)PARAM_INVALID) {
-            TOOL_PRINT_ERR("Option -add and -delete conflict with each other.");
+            hccn_err("Invalid input: Option -add and -delete conflict with each other.");
             return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
         }
         data->addel = ADD_MODE_FLAG;
     } else if (strcmp(opt->name, "-delete") == 0) {
         if (data->addel != (unsigned char)PARAM_INVALID) {
-            TOOL_PRINT_ERR("Option -add and -delete conflict with each other.");
+            hccn_err("Invalid input: Option -add and -delete conflict with each other.");
             return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
         }
         data->addel = DEL_MODE_FLAG;
     } else {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
     return 0;
 }
@@ -208,12 +214,8 @@ static int ip_rule_cmd_ret(struct command_context *ctx, struct ip_rule_ret_t *re
     int ret = 0, i;
     struct ip_rule_ret_t *rule = {0};
 
-    ret = malloc_table_advance("I", rule_count, TOOL_TABLE_COL_5,
-                               "net_dev",  TYPE_STR,
-                               "priority", TYPE_UINT,
-                               "selector", TYPE_STR,
-                               "action",   TYPE_STR,
-                               "table",    TYPE_STR);
+    ret = malloc_table_advance("I", rule_count, TOOL_TABLE_COL_5, "net_dev", TYPE_STR, "priority", TYPE_UINT,
+                               "selector", TYPE_STR, "action", TYPE_STR, "table", TYPE_STR);
     if (ret != 0) {
         hccn_err("get ip rule table failed. (ret=%d)", ret);
         return TOOL_TABLE_ERROR;
@@ -221,7 +223,8 @@ static int ip_rule_cmd_ret(struct command_context *ctx, struct ip_rule_ret_t *re
 
     for (i = 0; i < rule_count; i++) {
         rule = &result[i];
-        ret += SET_ENTIRE_ROW(i, ctx->dev_id, ctx->dev_name, rule->priority, rule->selector, rule->action, rule->table);
+        ret += SET_ENTIRE_ROW(i, ctx->npu_info.logic_id, ctx->dev_name, rule->priority, rule->selector, rule->action,
+                              rule->table);
     }
     if (ret != 0) {
         clean_table();
@@ -282,7 +285,7 @@ static int parse_ip_rule_line(const char *line, struct ip_rule_ret_t *rule)
     // 解析选择器部分
     char selector_part1[IP_RET_DATA_SIZE] = {0};
     char selector_part2[IP_RET_DATA_SIZE] = {0};
-    
+
     if (parse_ip_rule_string_part(&ptr, line_end, selector_part1, sizeof(selector_part1)) != 0 ||
         parse_ip_rule_string_part(&ptr, line_end, selector_part2, sizeof(selector_part2)) != 0) {
         free(line_copy);
@@ -314,7 +317,7 @@ int parse_ip_rules(const char *ret_data, struct ip_rule_ret_t *rules, int rule_s
     while (ptr && *ptr) {
         if (*rule_count >= rule_size) {
             hccn_err("parse_ip_rule_line rule_count exceed max size. (rule_count=%d)", *rule_count);
-            return TOOL_INVALID_INNER_LOGIC;
+            return TOOL_INNER_ERR;
         }
         // 找到行结束位置
         const char *line_end = strchr(ptr, '\n');
@@ -347,7 +350,7 @@ int parse_ip_rules(const char *ret_data, struct ip_rule_ret_t *rules, int rule_s
         // 移动到下一行
         ptr = line_end + 1;
     }
-    
+
     return 0;
 }
 
@@ -357,8 +360,8 @@ static int tool_update_ip_rule_cfg(struct command_context *ctx)
     struct ip_rule_t *data = (struct ip_rule_t *)ctx->cmd_args;
     char match_list[MATCH_LIST_CNT][CONFLINE_LENGTH] = {0};
 
-    ret = snprintf_s(match_list[0], CONFLINE_LENGTH, CONFLINE_LENGTH - 1, "ip_rule_%d=%s %s table %d\n",
-                     ctx->slot_id, data->dir, data->ip, (int)data->table); // 输出负数
+    ret = snprintf_s(match_list[0], CONFLINE_LENGTH, CONFLINE_LENGTH - 1, "ip_rule_%d=%s %s table %d\n", ctx->slot_id,
+                     data->dir, data->ip, (int)data->table); // 输出负数
     if (ret <= 0) {
         hccn_err("handle ip rule conf snprintf failed. (ret=%d)", ret);
         return -EIO;
@@ -393,7 +396,7 @@ int tool_set_ip_rule(struct command_context *ctx)
     struct ip_rule_t *data = (struct ip_rule_t *)ctx->cmd_args;
 
     if (data->addel == (unsigned char)PARAM_INVALID) {
-        TOOL_PRINT_ERR("Option -add or -delete is required but missing.");
+        hccn_err("Invalid input: Option -add or -delete is required but missing.");
         return TOOL_PRIVATE_ARGS_VALUE_ERR;
     }
 
@@ -412,29 +415,46 @@ static int tool_get_ip_rule(struct command_context *ctx)
     int ret = 0;
     struct product_channel_msg msg = {0};
     int rule_count = 0;
-    char ret_data[IP_MAX_SIZE] = {0};
-    struct ip_rule_ret_t rules[IP_MAX_RULE_NUM] = {0};
-
+    char *ret_data = NULL;
+    struct ip_rule_ret_t *rules = NULL;
+    ret_data = (char *)malloc(IP_MAX_SIZE);
+    if (ret_data == NULL) {
+        hccn_err("Failed to malloc ret_data.");
+        return -ENOMEM;
+    }
+    rules = (struct ip_rule_ret_t *)malloc(IP_MAX_RULE_NUM * sizeof(struct ip_rule_ret_t));
+    if (rules == NULL) {
+        hccn_err("Failed to malloc rules.");
+        free(ret_data);
+        return -ENOMEM;
+    }
+    (void)memset_s(ret_data, IP_MAX_SIZE, 0, IP_MAX_SIZE);
+    (void)memset_s(rules, IP_MAX_RULE_NUM * sizeof(struct ip_rule_ret_t), 0,
+                   IP_MAX_RULE_NUM * sizeof(struct ip_rule_ret_t));
     SET_PRODUCT_MSG(msg, NULL, 0, ret_data, IP_MAX_SIZE);
     ret = product_host_device_channel(ctx, CMD_IP_RULE_GET, &msg);
     if (ret != 0) {
         hccn_err("get ip rule failed. (ret=%d)", ret);
-        return ret;
+        goto cleanup;
     }
 
     ret = parse_ip_rules(ret_data, rules, IP_MAX_RULE_NUM, &rule_count);
     if (ret != 0) {
         hccn_err("ip rule cmd parse failed. (ret=%d)", ret);
-        return ret;
+        ret = TOOL_INVALID_RESULT;
+        goto cleanup;
     }
 
     ret = ip_rule_cmd_ret(ctx, rules, rule_count);
     if (ret) {
         hccn_err("ip rule cmd ret failed. (ret=%d)", ret);
-        return ret;
+        goto cleanup;
     }
+cleanup:
+    free(ret_data);
+    free(rules);
 
-    return 0;
+    return ret;
 }
 
 int tool_ip_rule_exec(struct command_context *ctx)
@@ -449,6 +469,15 @@ int tool_ip_rule_exec(struct command_context *ctx)
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
     if (ctx->mode == MODE_SET) {
+        struct ip_rule_t *data = (struct ip_rule_t *)ctx->cmd_args;
+        struct in_addr addr;
+
+        ret = inet_pton(AF_INET, data->ip, &addr);
+        if (ret <= 0) {
+            TOOL_PRINT_ERR("Invalid IP address format: %s", data->ip);
+            return TOOL_PARAM_IP_INVALID_ERR;
+        }
+
         ret = tool_set_ip_rule(ctx);
         if (ret != 0) {
             return ret;
@@ -537,23 +566,23 @@ int ip_route_assign(void *args, struct sub_option_entry *opt, value_union *type_
             return ret;
         }
     } else if (strcmp(opt->name, "-table") == 0) {
-        data->table_id = type_val->int_val;
+        data->table_id = (unsigned int)type_val->int_val;
     } else if (strcmp(opt->name, "-ip_mask") == 0) {
-        data->ip_mask = type_val->int_val;
+        data->ip_mask = (unsigned int)type_val->int_val;
     } else if (strcmp(opt->name, "-add") == 0) {
         if (data->addel != PARAM_INVALID) {
-            TOOL_PRINT_ERR("Option -add and -delete conflict with each other.");
+            hccn_err("Invalid input: Option -add and -delete conflict with each other.");
             return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
         }
         data->addel = ADD_MODE_FLAG;
     } else if (strcmp(opt->name, "-delete") == 0) {
         if (data->addel != PARAM_INVALID) {
-            TOOL_PRINT_ERR("Option -add and -delete conflict with each other.");
+            hccn_err("Invalid input: Option -add and -delete conflict with each other.");
             return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
         }
         data->addel = DEL_MODE_FLAG;
     } else {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
     return 0;
 }
@@ -610,7 +639,7 @@ static int tool_update_ip_route_cfg(struct command_context *ctx)
     char match_list[MATCH_LIST_CNT][CONFLINE_LENGTH] = {0};
 
     ret = snprintf_s(match_list[0], CONFLINE_LENGTH, CONFLINE_LENGTH - 1, "ip_route_%d=%s %u via %s table %d\n",
-        ctx->slot_id, data->ip_address, data->ip_mask, data->via_address, (int)data->table_id);
+                     ctx->slot_id, data->ip_address, data->ip_mask, data->via_address, (int)data->table_id);
     if (ret <= 0) {
         hccn_err("handle ip route conf snprintf failed. (ret=%d)", ret);
         return -EIO;
@@ -645,7 +674,7 @@ int tool_set_ip_route(struct command_context *ctx)
     struct ip_route_t *data = (struct ip_route_t *)ctx->cmd_args;
 
     if (data->addel == PARAM_INVALID) {
-        TOOL_PRINT_ERR("Option -add or -delete is required but missing.");
+        hccn_err("Invalid input: Option -add or -delete is required but missing.");
         return TOOL_PRIVATE_ARGS_VALUE_ERR;
     }
 
@@ -661,27 +690,62 @@ int tool_set_ip_route(struct command_context *ctx)
     return 0;
 }
 
+// 从device查询已配置的ip并校验是否已配置，未配置返回TOOL_NO_IP_PRESET_ERR
+static int check_device_ip_configured(struct command_context *ctx)
+{
+    struct ip_netmask_val ip_netmask = {0};
+    struct dsmi_info info = {0};
+    unsigned int size;
+    int ret;
+
+    size = sizeof(struct ip_netmask_val);
+    DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), NULL, 0, (char *)&ip_netmask, &size);
+    ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_IP, &info);
+    if (ret != 0) {
+        if (ret == DEV_EXE_IP_ADDRESS_NOT_PRESET_ERR) {
+            return TOOL_NO_IP_PRESET_ERR; // 未查询到ip，内部会返回 DEV_EXE_IP_ADDRESS_NOT_PRESET_ERR
+        }
+        hccn_err("get ip info failed. (ret=%d)", ret);
+        return ret;
+    }
+
+    return 0;
+}
+
 int tool_ip_route_exec(struct command_context *ctx)
 {
     int ret;
 
     if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
-        hccn_info("only server UBoE board support ip route cmd. (mainboard_id=0x%x)",
-            ctx->npu_info.mainboard_id);
+        hccn_info("only server UBoE board support ip route cmd. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
         return TOOL_UNSUPPORT_BOARD;
     }
 
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
     if (ctx->mode == MODE_SET) {
+        struct ip_route_t *data = (struct ip_route_t *)ctx->cmd_args;
+        struct in_addr addr;
+
+        // 校验device上已配置ip，未配置则不允许配置链路
+        ret = check_device_ip_configured(ctx);
+        if (ret != 0) {
+            return ret;
+        }
+
+        ret = inet_pton(AF_INET, data->ip_address, &addr);
+        if (ret <= 0) {
+            return TOOL_PARAM_IP_INVALID_ERR;
+        }
+
         ret = tool_set_ip_route(ctx);
         if (ret != 0) {
             if (ret == EEXIST) {
-                TOOL_PRINT_ERR("IP route table already exists.");
-                return DSMI_EXE_ERR;
+                return TOOL_CONF_ALREADY_EXIST;
             } else if (ret == EADDRNOTAVAIL) {
-                TOOL_PRINT_ERR("Nexthop has invalid gateway.");
-                return DSMI_EXE_ERR;
+                return TOOL_ROUTE_NEXT_HOP_ERR;
+            } else if (ret == ENOENT) {
+                return TOOL_CONF_NOT_EXIST; // ← 添加删除不存在的处理
             }
             return ret;
         }
@@ -694,8 +758,7 @@ int tool_ip_route_exec(struct command_context *ctx)
         ret = tool_get_ip_route(ctx);
         if (ret != 0) {
             if (ret == ENOENT) {
-                TOOL_PRINT_ERR("FIB table does not exist!");
-                return DSMI_EXE_ERR;
+                return TOOL_ROUTE_TABLE_NOT_EXIST_ERR;
             }
             return ret;
         }
@@ -760,13 +823,13 @@ int tool_ub_connect_exec(struct command_context *ctx)
     port_list = tool_get_pcie_card_port_list(ctx);
     if (port_list == NULL) {
         hccn_err("get valid port failed. (dev=%d)", ctx->dev_id);
-        return TOOL_DSMI_ERROR;
+        return TOOL_INNER_ERR;
     }
 
     for (port_id = *port_list; port_id >= 0 && port_id < DSMI_UB_PORT_NUM; port_list++, port_id = *port_list) {
         if (data.ub_port_status[port_id] >= ARRAY_SIZE_COMPUTE(sub_status)) {
-            hccn_err("dsmi get ub connect invalid result. (dev=%d; port=%d; status=%d)",
-                     ctx->dev_id, port_id, data.ub_port_status[port_id]);
+            hccn_err("dsmi get ub connect invalid result. (dev=%d; port=%d; status=%d)", ctx->dev_id, port_id,
+                     data.ub_port_status[port_id]);
             ret = TOOL_INVALID_RESULT; // 当前Port数据异常时不显示，但会继续完成其他Port打印，最终才报错退出
             continue;
         }
@@ -797,10 +860,10 @@ static int tool_speed_exec(struct command_context *ctx)
     struct hccn_speed_t data = {0};
     struct product_channel_msg msg = {0};
     struct table_header_t header[] = {
-        {"Speed",   TYPE_CHARS, 8},   // speed可能为100G/200G/400G/unknown，需要8位存储
-        {"Cap",     TYPE_CHARS, 3},   // cap可能为x1/x2/x4/x8，需要3位存储
-        {"Width",   TYPE_CHARS, 3},   // 同上，3位存储
-        {"Status",  TYPE_STR},
+        {"Speed", TYPE_CHARS, 8}, // speed可能为100G/200G/400G/unknown，需要8位存储
+        {"Cap", TYPE_CHARS, 3},   // cap可能为x1/x2/x4/x8，需要3位存储
+        {"Width", TYPE_CHARS, 3}, // 同上，3位存储
+        {"Status", TYPE_STR},
     };
     char *status[] = {"normal", "downgraded", "abnormal"};
 
@@ -817,19 +880,20 @@ static int tool_speed_exec(struct command_context *ctx)
     }
 
     ret += SET_ENTIRE_ROW(0, ctx->npu_info.logic_id, ctx->udie_id, ctx->port_id, NULL, NULL, NULL, NULL);
-    ret += SET_TABLE(0, "Cap",   "X%u",  data.cap);
+    ret += SET_TABLE(0, "Cap", "X%u", data.cap);
     if (data.speed) {
         ret += SET_TABLE(0, "Speed", "%u G", data.speed);
     } else {
         ret += SET_TABLE(0, "Speed", "unknown");
     }
     if (data.width) {
-        ret += SET_TABLE(0, "Width", "X%u",  data.width);
+        ret += SET_TABLE(0, "Width", "X%u", data.width);
     } else {
         ret += SET_TABLE(0, "Width", "NA");
     }
     if (data.status >= ARRAY_SIZE_COMPUTE(status)) {
         hccn_err("invalid status value. (status=%d)", data.status);
+        clean_table();
         return TOOL_INVALID_RESULT;
     }
     ret += SET_TABLE(0, "Status", status[data.status]);
@@ -865,8 +929,9 @@ static int tool_dump_exec(struct command_context *ctx)
     struct product_channel_msg msg = {0};
 
     ret = hccn_check_usr_identify();
-    CHK_PRT_RETURN(ret != 0, hccn_err("permission denied: only root user is allowed, ret:%d dev_id:%d",
-        ret, ctx->dev_id), TOOL_PUBLIC_ROOT_UNSUPPORT);
+    CHK_PRT_RETURN(ret != 0,
+                   hccn_err("permission denied: only root user is allowed, ret:%d dev_id:%d", ret, ctx->dev_id),
+                   TOOL_PUBLIC_ROOT_UNSUPPORT);
 
     SET_PRODUCT_MSG(msg, &ctx->port_id, sizeof(int), NULL, 0);
     ret = product_host_device_channel(ctx, CMD_DUMP_REGS, &msg);
@@ -893,12 +958,11 @@ static void tool_dump_help(struct command_context *ctx, unsigned int mode)
 }
 
 static int tool_down_data_print_row(struct command_context *ctx, int row_idx,
-    down_data_log_port_item_t item[DOWN_DATA_LOG_MAX])
+                                    down_data_log_port_item_t item[DOWN_DATA_LOG_MAX])
 {
     down_data_table_row_t table_data[LANE_NUMBER] = {0};
     int lane_idx, ret;
-    TOOL_PRINT_INFO("down data of udie %d port %d - log row %d:\n",
-                    ctx->udie_id, ctx->port_id, row_idx);
+    TOOL_PRINT_INFO("down data of udie %d port %d - log row %d:\n", ctx->udie_id, ctx->port_id, row_idx);
 
     if (row_idx >= DOWN_DATA_LOG_MAX) {
         return EINVAL;
@@ -928,20 +992,15 @@ static int tool_down_data_exec(struct command_context *ctx)
         hccn_err("tool_down_data_exec: ctx pointer is NULL");
         return EINVAL;
     }
-    int row_idx, log_idx = 0, ret, max_valid_rows = 0;
+    unsigned int row_idx;
+    int log_idx = 0, ret;
+    unsigned int max_valid_rows = 0;
     down_data_log_port_item_t data[DOWN_DATA_LOG_MAX] = {0};
     struct product_channel_msg msg = {0};
     bool has_valid_data = false;
     struct table_header_t down_data_header[] = {
-        {"lane", TYPE_INT},
-        {"snr_metric", TYPE_INT},
-        {"metric_his_min", TYPE_INT},
-        {"err_avg", TYPE_INT},
-        {"cycles_avg", TYPE_INT},
-        {"heh_avg", TYPE_INT},
-        {"c3_ud_2csr", TYPE_UINT},
-        {"c5_ud_2csr", TYPE_UINT}
-    };
+        {"lane", TYPE_INT},       {"snr_metric", TYPE_INT}, {"metric_his_min", TYPE_INT}, {"err_avg", TYPE_INT},
+        {"cycles_avg", TYPE_INT}, {"heh_avg", TYPE_INT},    {"c3_ud_2csr", TYPE_UINT},    {"c5_ud_2csr", TYPE_UINT}};
 
     SET_PRODUCT_MSG(msg, NULL, 0, &data, sizeof(data));
     ret = product_host_device_channel(ctx, CMD_GET_DOWN_DATA, &msg);
@@ -991,22 +1050,7 @@ static void tool_down_data_help(struct command_context *ctx, unsigned int mode)
     }
 }
 
-static int cmp_timestamp_desc(const void *a, const void *b)
-{
-    const time_stamp_entry *ta = (const time_stamp_entry *)a;
-    const time_stamp_entry *tb = (const time_stamp_entry *)b;
-    if (ta->time_stamp > tb->time_stamp) {
-        return -1;
-    }
-
-    if (ta->time_stamp < tb->time_stamp) {
-        return 1;
-    }
-
-    return 0;
-}
-
-int timestamp_to_str(unsigned int timestamp, char *time_str, size_t buf_size)
+int timestamp_to_str(unsigned long long timestamp, char *time_str, size_t buf_size)
 {
     if (time_str == NULL || buf_size == 0) {
         return -EINVAL;
@@ -1028,41 +1072,105 @@ int timestamp_to_str(unsigned int timestamp, char *time_str, size_t buf_size)
     return 0;
 }
 
+static int init_recombine_link_stat(recombine_link_stat_t *link_stat_ctx, const link_info_data *src, int *count)
+{
+    if (link_stat_ctx == NULL || src == NULL || count == NULL) {
+        return -EINVAL;
+    }
+
+    int up_len = src->link_up_cnt > LINK_STAT_STATUS_CNT_MAX ? LINK_STAT_STATUS_CNT_MAX : src->link_up_cnt;
+    int down_len = src->link_down_cnt > LINK_STAT_STATUS_CNT_MAX ? LINK_STAT_STATUS_CNT_MAX : src->link_down_cnt;
+    if (up_len <= 0 && down_len <= 0) {
+        *count = 0;
+        return 0;
+    }
+    *count = up_len + down_len;
+
+    if (src->final_state == LINK_UP_STATE) {
+        link_stat_ctx->pri_arr = src->up_timestamp;
+        link_stat_ctx->sec_arr = src->down_timestamp;
+        link_stat_ctx->pri_len = up_len;
+        link_stat_ctx->sec_len = down_len;
+        link_stat_ctx->pri_str = LINK_UP_STR;
+        link_stat_ctx->sec_str = LINK_DOWN_STR;
+    } else {
+        link_stat_ctx->pri_arr = src->down_timestamp;
+        link_stat_ctx->sec_arr = src->up_timestamp;
+        link_stat_ctx->pri_len = down_len;
+        link_stat_ctx->sec_len = up_len;
+        link_stat_ctx->pri_str = LINK_DOWN_STR;
+        link_stat_ctx->sec_str = LINK_UP_STR;
+    }
+    return 0;
+}
+
+static int merge_link_stat_core(recombine_link_stat_t *link_stat_ctx, time_stamp_entry *dst)
+{
+    int idx = 0;
+    int pri_idx = link_stat_ctx->pri_len - 1;
+    int sec_idx = link_stat_ctx->sec_len - 1;
+    int ret;
+
+    while (pri_idx >= 0 && sec_idx >= 0) {
+        // 填充主数组
+        dst[idx].time_stamp = link_stat_ctx->pri_arr[pri_idx];
+        ret = strcpy_s(dst[idx].link_status, LINK_STATUS_MAX_LEN, link_stat_ctx->pri_str);
+        if (ret) {
+            hccn_err("Copy status failed (ret=%d)", ret);
+            return -EINVAL;
+        }
+        dst[idx].link_status[LINK_STATUS_MAX_LEN - 1] = '\0';
+        idx++;
+        pri_idx--;
+
+        // 填充次数组
+        dst[idx].time_stamp = link_stat_ctx->sec_arr[sec_idx];
+        ret = strcpy_s(dst[idx].link_status, LINK_STATUS_MAX_LEN, link_stat_ctx->sec_str);
+        if (ret) {
+            hccn_err("Copy status failed (ret=%d)", ret);
+            return -EINVAL;
+        }
+        dst[idx].link_status[LINK_STATUS_MAX_LEN - 1] = '\0';
+        idx++;
+        sec_idx--;
+    }
+
+    // 处理剩余, 业务上link的状态只会多一个
+    if (pri_idx >= 0) {
+        dst[idx].time_stamp = link_stat_ctx->pri_arr[pri_idx];
+        ret = strcpy_s(dst[idx].link_status, LINK_STATUS_MAX_LEN, link_stat_ctx->pri_str);
+        if (ret) {
+            hccn_err("Copy status failed (ret=%d)", ret);
+            return -EINVAL;
+        }
+        dst[idx].link_status[LINK_STATUS_MAX_LEN - 1] = '\0';
+        idx++;
+    }
+
+    return 0;
+}
+
 int parse_link_records(link_info_data *trans_data, struct link_stat_data *records, struct command_context *ctx)
 {
-    /* 1. 收集所有有效时间戳 */
-    time_stamp_entry entries[LINK_STAT_MAX_IDX * 2];
+    time_stamp_entry entries[LINK_STAT_MAX_IDX * 2] = {0};
     int count = 0, ret = 0;
+    recombine_link_stat_t recombine_link_stat = {0};
 
-    for (int i = 0; i < LINK_STAT_MAX_IDX; i++) {
-        if (trans_data->up_timestamp[i] != 0) {
-            entries[count].time_stamp = trans_data->up_timestamp[i];
-            ret = strcpy_s(entries[count].link_status, sizeof(entries[count].link_status), LINK_UP_STR);
-            if (ret != 0) {
-                hccn_err("Copy link up str failed.(ret=%d)", ret);
-                return -EINVAL;
-            }
-            count++;
-        }
-        if (trans_data->down_timestamp[i] != 0) {
-            entries[count].time_stamp = trans_data->down_timestamp[i];
-            ret = strcpy_s(entries[count].link_status, sizeof(entries[count].link_status), LINK_DOWN_STR);
-            if (ret != 0) {
-                hccn_err("Copy link down str failed.(ret=%d)", ret);
-                return -EINVAL;
-            }
-            count++;
-        }
+    /* 1. 根据最后一次的状态标志，依次交替选取down和up */
+    ret = init_recombine_link_stat(&recombine_link_stat, trans_data, &count);
+    if (ret != 0) {
+        return -EINVAL;
     }
-
     if (count == 0) {
-        return 0;   /* 没有记录 */
+        return 0; /* 没有记录 */
     }
 
-    /* 2. 按时间戳降序排序 */
-    qsort(entries, count, sizeof(time_stamp_entry), cmp_timestamp_desc);
+    ret = merge_link_stat_core(&recombine_link_stat, entries);
+    if (ret != 0) {
+        return ret;
+    }
 
-    /* 3. 填充输出数组 */
+    /* 2. 填充输出数组 */
     int out_count = (count < LINK_STAT_MAX_IDX) ? count : LINK_STAT_MAX_IDX;
     for (int i = 0; i < out_count; i++) {
         ret = strcpy_s(records[i].link_status, sizeof(records[i].link_status), entries[i].link_status);
@@ -1111,8 +1219,8 @@ int tool_link_stat_exec(struct command_context *ctx)
     }
 
     // print table info
-    init_table(LINK_PRINT_COL, "NPU", TYPE_UINT, "UDie", TYPE_UINT, "Port", TYPE_UINT,
-               "Link_Status", TYPE_CHARS, "Time_Stamp", TYPE_CHARS);
+    init_table(TOOL_TABLE_COL_5, "NPU", TYPE_UINT, "UDie", TYPE_UINT, "Port", TYPE_UINT, "Link_Status", TYPE_CHARS,
+               "Time_Stamp", TYPE_CHARS);
     prepare_table_pack(sizeof(struct link_stat_data), &data[0].logic_id, &data[0].udie_id, &data[0].port_id,
                        &data[0].link_status, &data[0].time);
     print_table_by_input(data, cnt, sizeof(struct link_stat_data));
@@ -1144,7 +1252,7 @@ static const char *get_fec_rs_mode_str(int rs_mode)
         case FEC_MODE_128_T4:
             return "128 T4";
         default:
-            return "NA";  // 兼容未定义的数值
+            return "NA"; // 兼容未定义的数值
     }
 }
 
@@ -1212,7 +1320,7 @@ static int tool_fec_exec(struct command_context *ctx)
     int table_ret = 0;
     struct product_channel_msg msg = {0};
     struct fec_query_cmdq_req_t fec_req = {0};
-    fec_req.port_id = ctx->port_id;
+    fec_req.port_id = (unsigned int)ctx->port_id;
     struct table_header_t header[] = {
         {"rs_mode", TYPE_CHARS, 16},
         {"auto_change_mode", TYPE_CHARS, 16},
@@ -1267,7 +1375,6 @@ void tool_fec_help(struct command_context *ctx, unsigned int mode)
             break;
     }
 }
-
 
 STATIC struct sub_option_entry ub_ping_opts_param[] = {
     {"-pkt", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {0, 4046}},
@@ -1350,22 +1457,23 @@ STATIC int tool_ub_ping_exec(struct command_context *ctx)
     // 指定inbuf inlen outbuf outlen
 
     TOOL_PRINT_INFO("device %d EID %s to %s", ctx->npu_info.logic_id, ping_args->ub_pair_info.src_addr,
-        ping_args->ub_pair_info.dst_addr);
+                    ping_args->ub_pair_info.dst_addr);
     ret = dsmi_get_ub_ping_info(ctx, ping_args, &ping_result, true);
     if (ret != 0) {
         return DRV_ERROR_SEND_MESG;
     }
     TOOL_PRINT_INFO("%d packets transmitted, %u received, %.2f%% packet loss", ping_args->pkt_send_num,
-        ping_result.suc_pkt_num, (float)ping_result.fail_pkt_num / ping_args->pkt_send_num * CHANGE_TO_PERCENT);
+                    ping_result.suc_pkt_num,
+                    (float)ping_result.fail_pkt_num / ping_args->pkt_send_num * CHANGE_TO_PERCENT);
     if (ping_result.suc_pkt_num != 0) {
         TOOL_PRINT_INFO("max time %ld.%06ldms", ping_result.max_time / NS_CHANGE_TO_US,
-            (ping_result.max_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
+                        (ping_result.max_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
         TOOL_PRINT_INFO("min time %ld.%06ldms", ping_result.min_time / NS_CHANGE_TO_US,
-            (ping_result.min_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
+                        (ping_result.min_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
         TOOL_PRINT_INFO("average time %ld.%06ldms", ping_result.avg_time / NS_CHANGE_TO_US,
-            (ping_result.avg_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
+                        (ping_result.avg_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
         TOOL_PRINT_INFO("TP95 time %ld.%06ldms", ping_result.tp95_time / NS_CHANGE_TO_US,
-            (ping_result.tp95_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
+                        (ping_result.tp95_time % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
     }
     return 0;
 }
@@ -1402,21 +1510,18 @@ static int tool_get_send_arp(struct command_context *ctx)
     ret = product_host_device_channel(ctx, CMD_GET_SEND_ARP, &msg);
     if (ret != 0) {
         hccn_err("get send arp failed. (ret=%d)", ret);
-        return ret;
+        return TOOL_INVALID_RESULT;
     }
 
-    struct table_header_t header[] = {
-        {"Status", TYPE_STR,  8},
-        {"Period", TYPE_UINT, 6}
-    };
+    struct table_header_t header[] = {{"Status", TYPE_STR, 8}, {"Period", TYPE_UINT, 6}};
 
     if (malloc_table_prefix_t(DEV_DEV_ATTR, 1, ARRAY_SIZE_COMPUTE(header), header) != 0) {
         hccn_err("alloc table show send arp failed.");
         return TOOL_TABLE_ERROR;
     }
 
-    ret = SET_ENTIRE_ROW(0, ctx->npu_info.logic_id, ctx->dev_name,
-        (result.enable == 0 ? "disable" : "enable"), result.period);
+    ret = SET_ENTIRE_ROW(0, ctx->npu_info.logic_id, ctx->dev_name, (result.enable == 0 ? "disable" : "enable"),
+                         result.period);
     if (ret != 0) {
         hccn_err("write table show send arp failed. (ret=%d)", ret);
         clean_table();
@@ -1449,7 +1554,11 @@ int tool_set_send_arp(struct command_context *ctx)
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_IP, &info);
     if (ret != 0) {
         hccn_err("get ip info failed. (ret=%d)", ret);
-        return ret; // 未查询到ip，内部会返回 DEV_EXE_IP_ADDRESS_NOT_PRESET_ERR
+        if (ret == DEV_EXE_IP_ADDRESS_NOT_PRESET_ERR) {
+            return TOOL_NO_IP_PRESET_ERR; // 未查询到ip，内部会返回 DEV_EXE_IP_ADDRESS_NOT_PRESET_ERR
+        } else {
+            return ret;
+        }
     }
 
     ret = tool_ipv4_int_to_str(ip_netmask.ip, param->ip_addr, MAX_IP_VAL_LEN);
@@ -1476,7 +1585,6 @@ static int tool_send_arp_exec(struct command_context *ctx)
     // 检查是否为UBoE mainboard，此命令仅支持UBoE设备
     if (!tool_is_uboe_mainboard(ctx->npu_info.mainboard_id)) {
         hccn_err("send arp command only supports UBoE devices. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
-        TOOL_PRINT_ERR("The command is not supported on this product.");
         return TOOL_UNSUPPORT_BOARD;
     }
 
@@ -1528,7 +1636,7 @@ int send_arp_assign(void *args, struct sub_option_entry *opt, value_union *type_
     } else if (strcmp(opt->name, "-period") == 0) {
         param->period = (unsigned int)type_val->int_val;
     } else {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
     return 0;
 }
@@ -1551,7 +1659,7 @@ static void tool_send_arp_help(struct command_context *ctx, unsigned int mode)
             tool_print_dev_info(DEV_BOND_DEV);
             TOOL_PRINT_OPT("[-enable <0/1>]", "set the ability of the gratuitous arp, 0: disable, 1: enable.");
             TOOL_PRINT_OPT("[-period <period>]", "set the period of the gratuitous arp, default 60 s,"
-                           " range [1, 3600] (s).");
+                                                 " range [1, 3600] (s).");
             break;
         default:
             break;
@@ -1566,7 +1674,7 @@ void get_pfc_stat_sub_opts(struct sub_option_entry **sub_opts, unsigned int *cou
     *sub_opts = pfc_param_list;
     *count = ARRAY_SIZE_COMPUTE(pfc_param_list);
 }
- 
+
 void *alloc_pfc_stat_args(void)
 {
     struct pfc_time_t *data = calloc(1, sizeof(struct pfc_time_t));
@@ -1576,15 +1684,15 @@ void *alloc_pfc_stat_args(void)
     }
     return data;
 }
- 
+
 int pfc_stat_assign(void *args, struct sub_option_entry *opt, value_union *type_val)
 {
     if (strcmp(opt->name, "-clear") != 0) {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
     return 0;
 }
- 
+
 static void tool_pfc_stat_help(struct command_context *ctx, unsigned int mode)
 {
     switch (mode) {
@@ -1617,7 +1725,7 @@ static int fill_pfc_stat_table(struct command_context *ctx, struct pfc_stat_info
     unsigned int *err_cnt1 = NULL;
     unsigned long long *times0 = NULL;
     unsigned long long *times1 = NULL;
-    
+
     if (type == PFC_RX) {
         times0 = pfc_info[SLAVE_NAME_IDX0].pfc_time.pfc_rx;
         times1 = pfc_info[SLAVE_NAME_IDX1].pfc_time.pfc_rx;
@@ -1635,13 +1743,13 @@ static int fill_pfc_stat_table(struct command_context *ctx, struct pfc_stat_info
     }
 
     for (i = 0; i < MAX_PRI_NUM; i++) {
-        ret += SET_ENTIRE_ROW(table_row, ctx->dev_id, pfc_info[SLAVE_NAME_IDX0].slave_name,
-                              i, times0[i], warn_cnt0[i], err_cnt0[i]);
+        ret += SET_ENTIRE_ROW(table_row, ctx->npu_info.logic_id, pfc_info[SLAVE_NAME_IDX0].slave_name, i, times0[i],
+                              warn_cnt0[i], err_cnt0[i]);
         table_row++;
     }
     for (i = 0; i < MAX_PRI_NUM; i++) {
-        ret += SET_ENTIRE_ROW(table_row, ctx->dev_id, pfc_info[SLAVE_NAME_IDX1].slave_name,
-                              i, times1[i], warn_cnt1[i], err_cnt1[i]);
+        ret += SET_ENTIRE_ROW(table_row, ctx->npu_info.logic_id, pfc_info[SLAVE_NAME_IDX1].slave_name, i, times1[i],
+                              warn_cnt1[i], err_cnt1[i]);
         table_row++;
     }
     return ret;
@@ -1652,16 +1760,16 @@ static int print_pfc_stat_table(struct command_context *ctx, struct pfc_stat_inf
     int ret = 0, col_num = MAX_PRI_NUM * BOND_SLAVE_NUM;
 
     struct table_header_t rx_header[] = {
-        {"Pfc_index",               TYPE_INT},
-        {"Rx_duration_time(ms)",    TYPE_INT},
-        {"Rx_duration_warn_cnt",    TYPE_INT},
-        {"Rx_duration_err_cnt",     TYPE_INT},
+        {"Pfc_index", TYPE_INT},
+        {"Rx_duration_time(ms)", TYPE_INT},
+        {"Rx_duration_warn_cnt", TYPE_INT},
+        {"Rx_duration_err_cnt", TYPE_INT},
     };
     struct table_header_t tx_header[] = {
-        {"Pfc_index",               TYPE_INT},
-        {"Tx_duration_time(ms)",    TYPE_INT},
-        {"Tx_duration_warn_cnt",    TYPE_INT},
-        {"Tx_duration_err_cnt",     TYPE_INT},
+        {"Pfc_index", TYPE_INT},
+        {"Tx_duration_time(ms)", TYPE_INT},
+        {"Tx_duration_warn_cnt", TYPE_INT},
+        {"Tx_duration_err_cnt", TYPE_INT},
     };
 
     if (type == PFC_RX) {
@@ -1694,7 +1802,6 @@ static int tool_pfc_stat_exec(struct command_context *ctx)
     // 检查是否为UBoE mainboard，此命令仅支持UBoE设备
     if (!tool_is_uboe_mainboard(ctx->npu_info.mainboard_id)) {
         hccn_err("pfc stat command only supports UBoE devices. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
-        TOOL_PRINT_ERR("The command is not supported on this product.");
         return TOOL_UNSUPPORT_BOARD;
     }
 
@@ -1731,7 +1838,7 @@ void get_pfc_storm_sub_opts(struct sub_option_entry **sub_opts, unsigned int *co
 {
     static struct sub_option_entry param_list[] = {
         {"-mode", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {0, 1}},
-        {"-close_time", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {0, 100}},
+        {"-close_time", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {1, 100}},
         {"-detect_period", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {10, 100}},
         {"-warn_thrd", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {40, 80}},
         {"-err_thrd", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {60, 100}},
@@ -1739,7 +1846,7 @@ void get_pfc_storm_sub_opts(struct sub_option_entry **sub_opts, unsigned int *co
     *sub_opts = param_list;
     *count = ARRAY_SIZE_COMPUTE(param_list);
 }
- 
+
 void *alloc_pfc_storm_args(void)
 {
     struct pfc_storm_t *data = calloc(1, sizeof(struct pfc_storm_t));
@@ -1759,17 +1866,17 @@ int pfc_storm_assign(void *args, struct sub_option_entry *opt, value_union *type
 {
     struct pfc_storm_t *data = (struct pfc_storm_t *)args;
     if (strcmp(opt->name, "-mode") == 0) {
-        data->mode = (unsigned char)(type_val->int_val & 0xFF);
+        data->mode = (unsigned char)((unsigned int)type_val->int_val & 0xFF);
     } else if (strcmp(opt->name, "-close_time") == 0) {
-        data->close_time = type_val->int_val;
+        data->close_time = (unsigned int)type_val->int_val;
     } else if (strcmp(opt->name, "-detect_period") == 0) {
-        data->detect_period = type_val->int_val;
+        data->detect_period = (unsigned int)type_val->int_val;
     } else if (strcmp(opt->name, "-warn_thrd") == 0) {
-        data->warn_thrd = type_val->int_val;
+        data->warn_thrd = (unsigned int)type_val->int_val;
     } else if (strcmp(opt->name, "-err_thrd") == 0) {
-        data->err_thrd = type_val->int_val;
+        data->err_thrd = (unsigned int)type_val->int_val;
     } else {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
     return 0;
 }
@@ -1821,18 +1928,14 @@ static int print_pfc_storm_table(struct command_context *ctx, struct pfc_storm_t
 {
     int ret = 0;
     struct table_header_t rx_header[] = {
-        {"Rx_mode",                 TYPE_STR,  8}, // 8位存储
-        {"Rx_close_time(ms)",       TYPE_INT},
-        {"Rx_detect_period(ms)",    TYPE_INT},
-        {"Rx_warn_threshold(%)",    TYPE_INT},
-        {"Rx_err_threshold(%)",     TYPE_INT},
+        {"Rx_mode", TYPE_STR, 8}, // 8位存储
+        {"Rx_close_time(ms)", TYPE_INT},    {"Rx_detect_period(ms)", TYPE_INT},
+        {"Rx_warn_threshold(%)", TYPE_INT}, {"Rx_err_threshold(%)", TYPE_INT},
     };
     struct table_header_t tx_header[] = {
-        {"Tx_mode",                 TYPE_STR,  8}, // 8位存储
-        {"Tx_close_time(ms)",       TYPE_INT},
-        {"Tx_detect_period(ms)",    TYPE_INT},
-        {"Tx_warn_threshold(%)",    TYPE_INT},
-        {"Tx_err_threshold(%)",     TYPE_INT},
+        {"Tx_mode", TYPE_STR, 8}, // 8位存储
+        {"Tx_close_time(ms)", TYPE_INT},    {"Tx_detect_period(ms)", TYPE_INT},
+        {"Tx_warn_threshold(%)", TYPE_INT}, {"Tx_err_threshold(%)", TYPE_INT},
     };
 
     if (type == PFC_RX) {
@@ -1847,10 +1950,11 @@ static int print_pfc_storm_table(struct command_context *ctx, struct pfc_storm_t
 
     // 填充数据，门限数据从IMP读的是实际的时间，此处输出需要转化为百分比
     ret = SET_ENTIRE_ROW(0, ctx->npu_info.logic_id, ctx->dev_name, (result->mode == 0 ? "disable" : "enable"),
-        result->close_time, result->detect_period, result->warn_thrd * ONE_HUNDRED_PERCENT / result->detect_period,
-        result->err_thrd * ONE_HUNDRED_PERCENT / result->detect_period);
+                         result->close_time, result->detect_period,
+                         result->warn_thrd * ONE_HUNDRED_PERCENT / result->detect_period,
+                         result->err_thrd * ONE_HUNDRED_PERCENT / result->detect_period);
     if (ret != 0) {
-        hccn_err("Failed to write to the pfc_storm(%s) table.",  (type == PFC_RX) ? "rx" : "tx");
+        hccn_err("Failed to write to the pfc_storm(%s) table.", (type == PFC_RX) ? "rx" : "tx");
         clean_table();
         return TOOL_TABLE_ERROR;
     }
@@ -1960,7 +2064,6 @@ int tool_pfc_storm_exec(struct command_context *ctx)
     // 检查是否为UBoE mainboard，此命令仅支持UBoE设备
     if (!tool_is_uboe_mainboard(ctx->npu_info.mainboard_id)) {
         hccn_err("pfc storm command only supports UBoE devices. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
-        TOOL_PRINT_ERR("The command is not supported on this product.");
         return TOOL_UNSUPPORT_BOARD;
     }
 
@@ -1981,10 +2084,10 @@ int tool_pfc_storm_exec(struct command_context *ctx)
         ret = tool_set_pfc_storm(ctx, &info);
         if (ret != 0) {
             if (ret == PFC_THRD_ERR) {
-                TOOL_PRINT_ERR("Option -warn_thrd value must be less than -err_thrd value.");
+                hccn_err("Invalid input: Option -warn_thrd value must be less than -err_thrd value.");
                 return TOOL_PRIVATE_ARGS_VALUE_ERR;
             } else if (ret == PFC_TIME_ERR) {
-                TOOL_PRINT_ERR("Option -close_time value must be less than or equal to -detect_period value.");
+                hccn_err("Invalid input: Option -close_time value must be less than or equal to -detect_period value.");
                 return TOOL_PRIVATE_ARGS_VALUE_ERR;
             }
             return ret;
@@ -2018,15 +2121,15 @@ static void tool_pfc_storm_help(struct command_context *ctx, unsigned int mode)
             tool_print_npu_info(DEV_DEV_ATTR);
             tool_print_dev_info(DEV_BOND_DEV);
             TOOL_PRINT_OPT("[-mode <mode>]", "the mode of the pfc storm watchdog, "
-                           "default disable, 0: disable, 1: enable.");
+                                             "default disable, 0: disable, 1: enable.");
             TOOL_PRINT_OPT("[-close_time <time>]", "duration of pfc storm watchdog automatic shutdown PFC, "
-                           "default 5 * 100ms, range [0, 100] (100ms).");
+                                                   "default 5 * 100ms, range [1, 100] (100ms).");
             TOOL_PRINT_OPT("[-detect_period <time>]", "pfc storm watchdog detection period, "
-                           "default 20 * 100ms, range [10, 100] (100ms).");
+                                                      "default 20 * 100ms, range [10, 100] (100ms).");
             TOOL_PRINT_OPT("[-warn_thrd <warn_thrd>]", "threshold value for PFC storm watchdog alarm, "
-                           "default 25 %, range [40, 80] (%).");
+                                                       "default 25 %, range [40, 80] (%).");
             TOOL_PRINT_OPT("[-err_thrd <err_thrd>]", "threshold value of PFC storm watchdog reporting error, "
-                           "default 50 %, range [60, 100] (%).");
+                                                     "default 50 %, range [60, 100] (%).");
             TOOL_PRINT_OPT(" ", "close_time <= detect_period, warn_thrd < err_thrd.");
             break;
         default:
@@ -2035,98 +2138,218 @@ static void tool_pfc_storm_help(struct command_context *ctx, unsigned int mode)
 }
 
 // cleancode: 只在一处函数中使用的全局变量应该放进函数内部。但这么做会导致函数超大
-struct cmd_entry product_main_cmds[] = {
+static struct cmd_entry product_main_cmds[] = {
 #ifdef DEBUG_MODE // 当前i2c功能仅内部使用，在release版本中不编译
     {
-        "-i2c", get_i2c_sub_opts, MODE_TEST,
-        alloc_i2c_args, i2c_assign, tool_i2c_exec,
-        {DEV_DEV_ATTR}, tool_i2c_print_help,
+        "-i2c",
+        get_i2c_sub_opts,
+        MODE_TEST,
+        alloc_i2c_args,
+        i2c_assign,
+        tool_i2c_exec,
+        {DEV_DEV_ATTR},
+        tool_i2c_print_help,
     },
 #endif
     {
-        "-fec", NULL, MODE_GET,
-        NULL, NULL, tool_fec_exec,
-        {DEV_PORT_TYPE}, tool_fec_help,
+        "-fec",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_fec_exec,
+        {DEV_PORT_TYPE},
+        tool_fec_help,
     },
     {
-        "-ub_connect", NULL, MODE_GET,
-        NULL, NULL, tool_ub_connect_exec,
-        {DEV_NPU_ATTR}, tool_ub_connect_help,
+        "-ub_connect",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_ub_connect_exec,
+        {DEV_NPU_ATTR},
+        tool_ub_connect_help,
     },
     {
-        "-ip_rule", get_ip_rule_sub_opts, MODE_BOTH,
-        alloc_ip_rule_args, ip_rule_assign, tool_ip_rule_exec,
-        {DEV_DEV_ATTR}, tool_ip_rule_print_help,
+        "-ip_rule",
+        get_ip_rule_sub_opts,
+        MODE_BOTH,
+        alloc_ip_rule_args,
+        ip_rule_assign,
+        tool_ip_rule_exec,
+        {DEV_DEV_ATTR},
+        tool_ip_rule_print_help,
     },
     {
-        "-ip_route", get_ip_route_sub_opts, MODE_BOTH,
-        alloc_ip_route_args, ip_route_assign, tool_ip_route_exec,
-        {DEV_DEV_ATTR}, tool_ip_route_print_help,
+        "-ip_route",
+        get_ip_route_sub_opts,
+        MODE_BOTH,
+        alloc_ip_route_args,
+        ip_route_assign,
+        tool_ip_route_exec,
+        {DEV_DEV_ATTR},
+        tool_ip_route_print_help,
     },
     {
-        "-adapt_status", NULL, MODE_GET,
-        NULL, NULL, tool_adapt_status_exec,
-        {DEV_PORT_TYPE}, tool_adapt_status_help,
+        "-adapt_status",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_adapt_status_exec,
+        {DEV_PORT_TYPE},
+        tool_adapt_status_help,
     },
     {
-        "-speed", NULL, MODE_GET,
-        NULL, NULL, tool_speed_exec,
-        {DEV_PORT_TYPE}, tool_speed_help,
+        "-speed",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_speed_exec,
+        {DEV_PORT_TYPE},
+        tool_speed_help,
     },
     {
-        "-optical", get_optical_sub_opts, MODE_ALL,
-        alloc_optical_args_init, optical_assign, tool_optical_exec,
-        {DEV_NPU_ATTR, DEV_OPTICAL_ATTR, DEV_PORT_TYPE}, tool_optical_help,
+        "-optical",
+        get_optical_sub_opts,
+        MODE_ALL,
+        alloc_optical_args_init,
+        optical_assign,
+        tool_optical_exec,
+        {DEV_NPU_ATTR, DEV_OPTICAL_ATTR, DEV_PORT_TYPE},
+        tool_optical_help,
     },
     {
-        "-down_data", NULL, MODE_GET,
-        NULL, NULL, tool_down_data_exec,
-        {DEV_PORT_TYPE}, tool_down_data_help,
+        DIAG_CMD_STR,
+        get_diag_sub_opts,
+        MODE_BOTH,
+        alloc_diag_args_init,
+        diagnostic_arg_assign,
+        diagnostic_op_exec,
+        {DEV_NPU_ATTR},
+        diagnostic_help,
     },
     {
-        "-serdes", NULL, MODE_GET,
-        NULL, NULL, tool_serdes_exec,
-        {DEV_PORT_TYPE}, tool_serdes_help,
+        "-down_data",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_down_data_exec,
+        {DEV_PORT_TYPE},
+        tool_down_data_help,
     },
     {
-        "-dump", NULL, MODE_TEST,
-        NULL, NULL, tool_dump_exec,
-        {DEV_PORT_TYPE}, tool_dump_help,
+        "-serdes",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_serdes_exec,
+        {DEV_PORT_TYPE},
+        tool_serdes_help,
     },
     {
-        "-link_stat", NULL, MODE_GET,
-        NULL, NULL, tool_link_stat_exec,
-        {DEV_PORT_TYPE}, tool_link_stat_help,
+        "-dump",
+        NULL,
+        MODE_TEST,
+        NULL,
+        NULL,
+        tool_dump_exec,
+        {DEV_PORT_TYPE},
+        tool_dump_help,
     },
     {
-        "-su_ber", get_su_ber_sub_opts, MODE_ALL,
-        alloc_su_ber_args, su_ber_assign, tool_su_ber_exec,
-        {DEV_PORT_TYPE}, tool_su_ber_help,
+        "-link_stat",
+        NULL,
+        MODE_GET,
+        NULL,
+        NULL,
+        tool_link_stat_exec,
+        {DEV_PORT_TYPE},
+        tool_link_stat_help,
     },
     {
-        "-ub_ping", get_ub_ping_sub_opts, MODE_TEST,
-        alloc_ub_ping_args_init, ub_ping_assign, tool_ub_ping_exec,
-        {DEV_NPU_ATTR}, tool_ub_ping_print_help,
+        "-su_ber",
+        get_su_ber_sub_opts,
+        MODE_ALL,
+        alloc_su_ber_args,
+        su_ber_assign,
+        tool_su_ber_exec,
+        {DEV_PORT_TYPE},
+        tool_su_ber_help,
     },
     {
-        "-udp", get_udp_sport_sub_opts, MODE_BOTH,
-        alloc_udp_sport_args, udp_sport_assign, tool_udp_sport_exec,
-        {DEV_DEV_ATTR}, tool_udp_sport_help,
+        "-ub_ping",
+        get_ub_ping_sub_opts,
+        MODE_TEST,
+        alloc_ub_ping_args_init,
+        ub_ping_assign,
+        tool_ub_ping_exec,
+        {DEV_NPU_ATTR},
+        tool_ub_ping_print_help,
     },
     {
-        "-send_arp", get_send_arp_sub_opts, MODE_BOTH,
-        alloc_send_arp_args_init, send_arp_assign, tool_send_arp_exec,
-        {DEV_DEV_ATTR}, tool_send_arp_help,
+        "-udp",
+        get_udp_sport_sub_opts,
+        MODE_BOTH,
+        alloc_udp_sport_args,
+        udp_sport_assign,
+        tool_udp_sport_exec,
+        {DEV_DEV_ATTR},
+        tool_udp_sport_help,
     },
     {
-        "-pfc_stat", get_pfc_stat_sub_opts, MODE_BOTH,
-        alloc_pfc_stat_args, pfc_stat_assign, tool_pfc_stat_exec,
-        {DEV_DEV_ATTR}, tool_pfc_stat_help,
+        "-send_arp",
+        get_send_arp_sub_opts,
+        MODE_BOTH,
+        alloc_send_arp_args_init,
+        send_arp_assign,
+        tool_send_arp_exec,
+        {DEV_DEV_ATTR},
+        tool_send_arp_help,
     },
     {
-        "-pfc_storm", get_pfc_storm_sub_opts, MODE_BOTH,
-        alloc_pfc_storm_args, pfc_storm_assign, tool_pfc_storm_exec,
-        {DEV_DEV_ATTR}, tool_pfc_storm_help,
+        "-pfc_stat",
+        get_pfc_stat_sub_opts,
+        MODE_BOTH,
+        alloc_pfc_stat_args,
+        pfc_stat_assign,
+        tool_pfc_stat_exec,
+        {DEV_DEV_ATTR},
+        tool_pfc_stat_help,
+    },
+    {
+        "-pfc_storm",
+        get_pfc_storm_sub_opts,
+        MODE_BOTH,
+        alloc_pfc_storm_args,
+        pfc_storm_assign,
+        tool_pfc_storm_exec,
+        {DEV_DEV_ATTR},
+        tool_pfc_storm_help,
+    },
+    {
+        "-urma_perftest",
+        get_urma_perftest_sub_opts,
+        MODE_GET | MODE_TEST,
+        alloc_urma_perftest_args_init,
+        urma_perftest_assign,
+        tool_urma_perftest_exec,
+        {DEV_NPU_ATTR, DEV_DEV_ATTR},
+        tool_urma_perftest_help,
+    },
+    {
+        "-link_delay",
+        get_link_delay_sub_opts,
+        MODE_BOTH,
+        alloc_link_delay_args_init,
+        link_delay_assign,
+        tool_link_delay_exec,
+        {DEV_NPU_ATTR},
+        tool_link_delay_help,
     },
 };
 
@@ -2144,6 +2367,21 @@ int tool_get_product_other_info(struct command_context *ctx)
     if (ret != 0) {
         hccn_err("get mainboard id failed. (ret=%d)\n", ret);
         return ret;
+    }
+
+    return 0;
+}
+
+static __attribute__((unused)) int cmp_timestamp_desc(const void *a, const void *b)
+{
+    const time_stamp_entry *ta = (const time_stamp_entry *)a;
+    const time_stamp_entry *tb = (const time_stamp_entry *)b;
+    if (ta->time_stamp > tb->time_stamp) {
+        return -1;
+    }
+
+    if (ta->time_stamp < tb->time_stamp) {
+        return 1;
     }
 
     return 0;

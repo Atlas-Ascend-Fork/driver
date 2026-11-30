@@ -189,32 +189,6 @@ STATIC uba_ubcore_tjetty *uba_ubdrv_import_jetty(uba_ubcore_device *dev, uba_ubc
     return ubcore_import_jetty(dev, cfg, udata);
 }
 
-/* ubcore_put_device is available since openEuler-24.03-LTS-SP4, and currently only device-side trs module uses it.
- * Exclude on host to avoid driver dkms install failure on old OS that lacks this symbol.
- */
-#ifndef DRV_HOST
-STATIC void uba_ubdrv_put_device(uba_ubcore_device *dev)
-{
-    ubcore_put_device(dev);
-}
-#endif
-
-STATIC int uba_ubdrv_get_jfc_opt_by_id(uba_ubcore_device *dev, uint32_t jfc_id, uint64_t opt, void *buf, uint32_t len)
-{
-    return ubcore_get_jfc_opt_by_id(dev, jfc_id, opt, buf, len);
-}
-
-STATIC int uba_ubdrv_get_jetty_opt_by_id(uba_ubcore_device *dev, uint32_t jetty_id, uint64_t opt, void *buf,
-                                         uint32_t len)
-{
-    return ubcore_get_jetty_opt_by_id(dev, jetty_id, opt, buf, len);
-}
-
-STATIC uba_ubcore_device *uba_ubdrv_get_device_by_eid(uba_ubcore_eid *eid, uba_ubcore_transport_type type)
-{
-    return ubcore_get_device_by_eid(eid, type);
-}
-
 STATIC struct uba_ubcore_adapt_ops g_ubcore_ops = {
     .create_jfc = uba_ubdrv_create_jfc,
     .delete_jfc = uba_ubdrv_delete_jfc,
@@ -248,15 +222,6 @@ STATIC struct uba_ubcore_adapt_ops g_ubcore_ops = {
     .user_control = uba_ubdrv_user_control,
     .unimport_jfr = uba_ubdrv_unimport_jfr,
     .unimport_jetty = uba_ubdrv_unimport_jetty,
-/* ubcore_put_device is available since openEuler-24.03-LTS-SP4, and currently only device-side trs module uses it.
- * Exclude on host to avoid driver dkms install failure on old OS that lacks this symbol.
- */
-#ifndef DRV_HOST
-    .put_device = uba_ubdrv_put_device,
-#endif
-    .get_jfc_opt_by_id = uba_ubdrv_get_jfc_opt_by_id,
-    .get_jetty_opt_by_id = uba_ubdrv_get_jetty_opt_by_id,
-    .get_device_by_eid = uba_ubdrv_get_device_by_eid,
 };
 
 STATIC struct uba_dev_ops g_ubcore_dev_ops = {

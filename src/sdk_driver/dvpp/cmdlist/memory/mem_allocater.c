@@ -41,7 +41,7 @@ int32_t init_mem_allocater(init func, struct mem_pool_info *mem_pool, uint32_t n
                            ka_mutex_t *mtx)
 {
     int32_t ret = 0;
-    if (ka_smp_load_acquire(&mem_pool->is_inited) == 1) {
+    if (mem_pool->is_inited == 1) {
         return ret;
     }
     ka_task_mutex_lock(mtx); // mtx为全局锁，避免pool重复初始化

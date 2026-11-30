@@ -44,7 +44,6 @@
 #include "hw_vdavinci.h"
 #include "virtmnghost_proc_fs.h"
 #include "vmng_mem_alloc_interface.h"
-#include "virtmnghost_feature.h"
 #include "virtmnghost_pci.h"
 
 static const ka_pci_device_id_t g_vmngh_tbl[] = {
@@ -1356,6 +1355,7 @@ free_vdev:
 
 STATIC int vmngh_check_device_is_amp(bool *is_amp)
 {
+#ifdef CFG_FEATURE_NOT_SUPPROT_SMP
     struct vmngh_pci_dev *vm_pdev = NULL;
     u32 master_id;
     u32 dev_id;
@@ -1376,18 +1376,15 @@ STATIC int vmngh_check_device_is_amp(bool *is_amp)
             return 0;
         }
     }
+#endif
     *is_amp = true;
     return 0;
 }
 
-STATIC bool vmngh_check_is_support_vdev(u32 dev_id)
+STATIC bool vmngh_check_is_support_vdev(void)
 {
     bool is_amp = true;
     int ret;
-
-    if (vmngh_feature_not_support(dev_id, VMNG_FEATURE_SMP)) {
-        return true;
-    }
 
     ret = vmngh_check_device_is_amp(&is_amp);
     if (ret != 0) {
@@ -1414,15 +1411,15 @@ STATIC int vmngh_vdev_create(struct vdavinci_dev *vdev, void *vdavinci, struct v
         return -EINVAL;
     }
 
+    if (!vmngh_check_is_support_vdev()) {
+        vmng_err("Not support to create vdevice in smp mode.\n");
+        return -EOPNOTSUPP;
+    }
+
     dev_id = (u32)devdrv_get_dev_id_by_pdev_with_dev_index(ka_pci_to_pci_dev(vdev->dev), (int)vdev->dev_index);
     if (dev_id >= ASCEND_PDEV_MAX_NUM) {
         vmng_err("dev_id is invalid. (dev_id=%d)\n", dev_id);
         return -EINVAL;
-    }
-
-    if (!vmngh_check_is_support_vdev(dev_id)) {
-        vmng_err("Not support to create vdevice in smp mode. (dev_id=%u)\n", dev_id);
-        return -EOPNOTSUPP;
     }
 
     fid = vmngh_get_fid_for_host(vdev);
@@ -1993,7 +1990,6 @@ static void vmngh_init_pci_pdev(struct vmngh_pci_dev *vmngh_pcidev, u32 dev_id, 
         ka_task_mutex_init(&vmngh_pcidev->vddev_mutex[i]);
     }
     vmngh_pcidev->vdev_ref = 0;
-    vmngh_pcidev->features = vmngh_feature_init(dev_id);
 }
 
 static void vmngh_uninit_pci_pdev(struct vmngh_pci_dev *vmngh_pcidev)
@@ -2005,7 +2001,6 @@ static void vmngh_uninit_pci_pdev(struct vmngh_pci_dev *vmngh_pcidev)
     vmngh_pcidev->vdev_num = 0; /* vdev_num begin as 1. */
     vmngh_pcidev->ep_devic_id = 0;
     vmngh_pcidev->vdev_ref = 0;
-    vmngh_pcidev->features = 0;
 }
 
 STATIC bool vmngh_all_devices_are_valid(struct vmngh_pci_dev *vmngh_dev)
@@ -2366,6 +2361,7 @@ static int vmngh_notifier_func(u32 udevid, enum uda_notified_action action)
 }
 
 /* version 0: obp, 1: others */
+#ifndef CFG_SOC_PLATFORM_CLOUD_V4
 static int vmngh_set_mia_dev_res(u32 udevid, u32 version)
 {
     struct vmngh_vdev_ctrl *ctrl = NULL;
@@ -2379,12 +2375,8 @@ static int vmngh_set_mia_dev_res(u32 udevid, u32 version)
         vmng_err("Invalid para. (udevid=%u)\n", udevid);
         return (int)ret;
     }
-
-    if (vmngh_feature_not_support(mia_para.phy_devid, VMNG_FEATURE_MIA_RES)) {
-        return VMNG_OK;
-    }
-
     fid = mia_para.sub_devid + 1;
+
     ctrl = vmngh_get_ctrl(mia_para.phy_devid, fid);
     vdev_ctrl = &ctrl->vdev_ctrl;
 
@@ -2411,14 +2403,17 @@ static int vmngh_set_mia_dev_res(u32 udevid, u32 version)
 
     return (int)ret;
 }
+#endif
 
 static int vmngh_mia_dev_notifier_func(u32 udevid, enum uda_notified_action action)
 {
     int ret = 0;
 
+#ifndef CFG_SOC_PLATFORM_CLOUD_V4
     if (action == UDA_INIT) {
         ret = vmngh_set_mia_dev_res(udevid, 0);
     }
+#endif
 
     vmng_info("notifier action. (udevid=%u; action=%d; ret=%d)\n", udevid, action, ret);
 
@@ -2434,7 +2429,9 @@ STATIC int vmngh_sec_eh_notifier_func(u32 udevid, enum uda_notified_action actio
         if (ret != VMNG_OK) {
             return ret;
         }
+#ifndef CFG_SOC_PLATFORM_CLOUD_V4
         ret = vmngh_set_mia_dev_res(udevid, 1);
+#endif
     }
 
     vmng_info("notifier action. (udevid=%u; action=%d; ret=%d)\n", udevid, action, ret);

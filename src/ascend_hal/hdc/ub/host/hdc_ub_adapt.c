@@ -20,6 +20,7 @@ struct hdc_token_id_node {
     urma_context_t *urma_ctx;
     urma_token_id_t *token_id;
     int count;
+    int status; // token_id whether can be used
     struct list_head node;
 };
 
@@ -175,6 +176,9 @@ STATIC int hdc_register_seg_with_reuse_tid(hdc_ub_context_t *ctx, urma_seg_cfg_t
 
     if (g_token_id_list[ctx->devid].prev != &g_token_id_list[ctx->devid]) {
         node = list_entry(g_token_id_list[ctx->devid].prev, struct hdc_token_id_node, node);
+        if (node->status == HDC_UB_INVALID) {
+            return HDC_UB_TOKEN_ID_INVALID;
+        }
         seg_cfg->token_id = node->token_id;
         hdc_get_time_record(&record->urma_record.own_reg_re_start, &record->fail_times);
         ctx->tseg = urma_register_seg(ctx->urma_ctx, seg_cfg);
@@ -186,9 +190,13 @@ STATIC int hdc_register_seg_with_reuse_tid(hdc_ub_context_t *ctx, urma_seg_cfg_t
             ctx->token_id_node = node;
             return 0;
         }
-        if (saved_errno != ERANGE) {
-            HDC_LOG_ERR("Failed to register segment.(errno=%d)\n", saved_errno);
-            return HDCDRV_ERR;
+
+        HDC_RUN_LOG_INFO("Register segment has problem, need to use new token_id.(os_ret=%d)\n", saved_errno);
+        node->status = HDC_UB_INVALID;
+        if (node->count <= 0) {
+            drv_user_list_del(&node->node);
+            (void)hdc_free_token_id(node->token_id);
+            free(node);
         }
     }
     return HDC_UB_TOKEN_ID_INVALID;
@@ -219,6 +227,7 @@ STATIC int hdc_register_seg_with_new_tid(hdc_ub_context_t *ctx, urma_seg_cfg_t *
     new_node->urma_ctx = ctx->urma_ctx;
     new_node->token_id = new_token;
     new_node->count = 1;
+    new_node->status = HDC_UB_VALID;
     drv_user_list_add_tail(&new_node->node, &g_token_id_list[ctx->devid]);
     ctx->token_id = new_token;
     ctx->token_id_node = new_node;
@@ -237,7 +246,7 @@ reg_seg_failed:
 STATIC void hdc_token_id_release(struct hdc_token_id_node *node)
 {
     node->count--;
-    if (node->count <= 0) {
+    if ((node->count <= 0) && (node->status == HDC_UB_INVALID)) {
         drv_user_list_del(&node->node);
         (void)hdc_free_token_id(node->token_id);
         free(node);
@@ -291,4 +300,19 @@ void hdc_unregister_dmp_urma_seg(urma_target_seg_t *tseg, int service_type)
     (void)tseg;
     (void)service_type;
     return;
+}
+
+void hdc_token_id_list_clear(void)
+{
+    int i;
+    struct hdc_token_id_node *node = NULL;
+
+    for (i = 0; i < HDC_MAX_UB_DEV_CNT; i++) {
+        while (g_token_id_list[i].prev != &g_token_id_list[i]) {
+            node = list_entry(g_token_id_list[i].prev, struct hdc_token_id_node, node);
+            drv_user_list_del(&node->node);
+            (void)hdc_free_token_id(node->token_id);
+            free(node);
+        }
+    }
 }

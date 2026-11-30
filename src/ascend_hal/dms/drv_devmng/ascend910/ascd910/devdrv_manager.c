@@ -54,8 +54,7 @@ drvError_t halGetChipCapability(uint32_t devId, struct halCapabilityInfo *info)
         info->sdma_reduce_support |= CAP_SDMA_REDUCE_FP32;
         info->sdma_reduce_support |= CAP_SDMA_REDUCE_BFP16;
     } else if ((PLAT_GET_CHIP((uint64_t)hardwareVersion) == CHIP_CLOUD_V4) ||
-               (PLAT_GET_CHIP((uint64_t)hardwareVersion) == CHIP_CLOUD_V5) ||
-               (PLAT_GET_CHIP((uint64_t)hardwareVersion) == CHIP_MINI_V4)) {
+               (PLAT_GET_CHIP((uint64_t)hardwareVersion) == CHIP_CLOUD_V5)) {
         info->sdma_reduce_kind |= CAP_SDMA_REDUCE_KIND_MAX;
         info->sdma_reduce_kind |= CAP_SDMA_REDUCE_KIND_MIN;
         info->sdma_reduce_kind |= CAP_SDMA_REDUCE_KIND_EQUAL;

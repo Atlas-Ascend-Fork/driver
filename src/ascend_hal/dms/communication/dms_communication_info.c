@@ -39,7 +39,7 @@ drvError_t DmsGetAllDeviceList(int device_ids[], int count)
     ioarg.output = (void *)&probe_devinfo;
     ioarg.output_len = sizeof(struct urd_probe_dev_info);
 
-    ret = errno_to_user_errno(DmsIoctl(DMS_GET_ALL_DEVICE_LIST, &ioarg));
+    ret = errno_to_user_errno(DmsIoctl(DMS_IOCTL_CMD, &ioarg));
     if (ret == DRV_ERROR_NO_DEVICE) {
         DMS_WARN("IOCTL no dev, please retry. (ret=%d)\n", ret);
         return DRV_ERROR_NO_DEVICE;

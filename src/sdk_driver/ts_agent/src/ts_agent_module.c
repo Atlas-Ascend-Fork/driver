@@ -70,7 +70,7 @@ static int ts_agent_notifier_func(u32 udevid, enum uda_notified_action action)
         ret = tsagent_device_uninit(udevid, TS_AGENT_DEFAULT_TSID);
     }
 
-    ts_agent_info("UDA action, udevid=%u, action=%d, ret=%d.", udevid, action, ret);
+    ts_agent_info("UDA action, udevid=%u, action=%d, ret=%d.\n", udevid, action, ret);
     return ret;
 }
 

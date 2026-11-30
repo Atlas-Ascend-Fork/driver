@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -49,11 +49,11 @@ extern "C" {
 
 #define FILE_PATH_FOR_RESETTING_MUTEX "/run"
 #define FILE_NAME_FOR_RESETTING_MUTEX "reset"
-#define MAX_WAIT_TIME_FOR_RESETTING_A_MUTEX 40000       // 最长等待40s 40000 = 40 * 1000
+#define MAX_WAIT_TIME_FOR_RESETTING_A_MUTEX 40000 // 最长等待40s 40000 = 40 * 1000
 
-#define CARD_NUM_IN_ONE_OS_910_SMP  4
+#define CARD_NUM_IN_ONE_OS_910_SMP 4
 
-#define CHANNEL_STATUS_SUCCESS 1        // 带外状态 1 为正常
+#define CHANNEL_STATUS_SUCCESS 1 // 带外状态 1 为正常
 
 typedef enum set_type_e {
     CARD_SET = 0,
@@ -61,7 +61,6 @@ typedef enum set_type_e {
     SERVER_SET,
     VNPU_SET
 } SET_TYPE_E;
-
 
 /* NPU命令定义 */
 struct set_help_cmd {

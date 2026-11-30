@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h>
@@ -25,6 +25,7 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_environment_judge.h"
 
 struct dcmi_run_env g_run_env = {0};
@@ -32,11 +33,45 @@ struct dcmi_run_env g_run_env = {0};
 int devdrv_get_host_phy_mach_flag(unsigned int dev_id, unsigned int *host_flag);
 int dmanage_get_container_flag(unsigned int *container_flag);
 
+int dcmi_get_host_flag(int *card_id_list, int card_count, unsigned int *host_flag)
+{
+    int i, ret = 0;
+    int device_logic_id = 0;
+
+    if (card_id_list == NULL || host_flag == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (i = 0; i < card_count; i++) {
+        if (dcmi_board_chip_type_is_ascend_950()) {
+            device_logic_id = card_id_list[i];
+        } else {
+            if (card_id_list[i] < 0) {
+                ret = DCMI_ERR_CODE_INNER_ERR;
+                continue;
+            }
+            ret = dcmi_get_device_logic_id(&device_logic_id, card_id_list[i], 0);
+            if (ret != DCMI_OK) {
+                gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
+                continue;
+            }
+        }
+
+        ret = devdrv_get_host_phy_mach_flag(device_logic_id, host_flag);
+        if (ret == DCMI_OK) {
+            return ret;
+        }
+        gplog(LOG_INFO, "get host phy mach flag fail. (ret=%d)", ret);
+    }
+
+    return ret;
+}
+
 int dcmi_get_environment_flag(unsigned int *env_flag)
 {
     unsigned int host_flag;
     unsigned int plain_container_flag;
-    int i, ret, device_logic_id = 0;
+    int ret;
     int card_count = 0;
     int card_id_list[NPU_MAX_COUNT] = {0};
 
@@ -45,7 +80,7 @@ int dcmi_get_environment_flag(unsigned int *env_flag)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = dcmiv2_get_device_list(card_id_list, &card_count, NPU_MAX_COUNT);
     } else {
         ret = dcmi_get_card_num_list(&card_count, card_id_list, NPU_MAX_COUNT);
@@ -55,23 +90,7 @@ int dcmi_get_environment_flag(unsigned int *env_flag)
         return ret;
     }
 
-    for (i = 0; i < card_count; i++) {
-        if (dcmi_board_chip_type_is_ascend_950()) {
-            device_logic_id = card_id_list[i];
-        } else {
-            ret = dcmi_get_device_logic_id(&device_logic_id, card_id_list[i], 0);
-            if (ret != DCMI_OK) {
-                gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
-                continue;
-            }
-        }
-
-        ret = devdrv_get_host_phy_mach_flag(device_logic_id, &host_flag);
-        if (ret == DCMI_OK) {
-            break;
-        }
-        gplog(LOG_INFO, "get host phy mach flag fail. (ret=%d)", ret);
-    }
+    ret = dcmi_get_host_flag(card_id_list, card_count, &host_flag);
     if (ret != DCMI_OK) {
         return DCMI_ERR_CODE_INNER_ERR;
     }
@@ -92,7 +111,7 @@ int dcmi_get_environment_flag(unsigned int *env_flag)
 }
 
 int dcmi_determine_environment_flag(unsigned int host_flag, unsigned int plain_container_flag,
-    unsigned int container_flag, unsigned int *env_flag)
+                                    unsigned int container_flag, unsigned int *env_flag)
 {
     if (env_flag == NULL) {
         gplog(LOG_ERR, "env_flag is NULL.\n");
@@ -101,31 +120,36 @@ int dcmi_determine_environment_flag(unsigned int host_flag, unsigned int plain_c
 
     if (host_flag == DCMI_HOST_PHY_MACH_FLAG) {
         if (plain_container_flag == IS_PLAIN_CONTAINER) {
-            *env_flag = ENV_PHYSICAL_PLAIN_CONTAINER;       // 物理机普通容器
+            *env_flag = ENV_PHYSICAL_PLAIN_CONTAINER; // 物理机普通容器
         } else if (container_flag == FALSE) {
-            *env_flag = ENV_PHYSICAL;                       // 物理机
+            *env_flag = ENV_PHYSICAL; // 物理机
         } else {
-            *env_flag = ENV_PHYSICAL_PRIVILEGED_CONTAINER;  // 物理机特权容器
+            *env_flag = ENV_PHYSICAL_PRIVILEGED_CONTAINER; // 物理机特权容器
         }
     } else {
         if (plain_container_flag == IS_PLAIN_CONTAINER) {
-            *env_flag = ENV_VIRTUAL_PLAIN_CONTAINER;        // 虚拟机普通容器
+            *env_flag = ENV_VIRTUAL_PLAIN_CONTAINER; // 虚拟机普通容器
         } else if (container_flag == FALSE) {
-            *env_flag = ENV_VIRTUAL;                        // 虚拟机
+            *env_flag = ENV_VIRTUAL; // 虚拟机
         } else {
-            *env_flag = ENV_VIRTUAL_PRIVILEGED_CONTAINER;   // 虚拟机特权容器
+            *env_flag = ENV_VIRTUAL_PRIVILEGED_CONTAINER; // 虚拟机特权容器
         }
     }
 
     return DCMI_OK;
 }
 
+STATIC bool dcmi_support_vnpu_in_docker_or_virtual()
+{
+    return (dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93());
+}
+
 int dcmi_check_vnpu_in_docker_or_virtual(int card_id)
 {
     int ret;
     unsigned int env_flag;
-    struct dcmi_chip_info_v2 chip_info = { { 0 } };
-    if (dcmi_board_chip_type_is_ascend_910b()) {
+    struct dcmi_chip_info_v2 chip_info = {{0}};
+    if (dcmi_support_vnpu_in_docker_or_virtual()) {
         ret = dcmi_get_npu_chip_info(card_id, 0, &chip_info);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "call dcmi_get_npu_chip_info failed. ret is %d.", ret);
@@ -138,9 +162,9 @@ int dcmi_check_vnpu_in_docker_or_virtual(int card_id)
         }
         // 算力切分虚拟机和容器下，获取不到mcu信息，返回DCMI_OK
 
-        bool vnpu_container_orvirtual_env = (env_flag == ENV_VIRTUAL ||
-            env_flag == ENV_PHYSICAL_PLAIN_CONTAINER || env_flag == ENV_VIRTUAL_PLAIN_CONTAINER);
-        if (strstr((char*)chip_info.chip_name, "vir") && vnpu_container_orvirtual_env) {
+        bool vnpu_container_orvirtual_env = (env_flag == ENV_VIRTUAL || env_flag == ENV_PHYSICAL_PLAIN_CONTAINER ||
+                                             env_flag == ENV_VIRTUAL_PLAIN_CONTAINER);
+        if (strstr((char *)chip_info.chip_name, "vir") && vnpu_container_orvirtual_env) {
             return TRUE;
         }
     }

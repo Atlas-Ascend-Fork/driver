@@ -13,7 +13,7 @@ enum svm_dev_cap {
     SVM_DEV_CAP_BIT_SVA = 0,
     SVM_DEV_CAP_BIT_UBMEM,
     SVM_DEV_CAP_BIT_ASSIGN_GAP,
-    SVM_DEV_CAP_BIT_HOST_ACCESS_DEV,
+    SVM_DEV_CAP_BIT_PCI_BAR,
     SVM_DEV_CAP_BIT_MAX,
 };
 
@@ -38,13 +38,6 @@ static inline bool svm_dev_cap_is_support(svm_dev_cap_t cap, u32 cap_bit)
 
 typedef struct devdrv_pair_info_eid dbi_bus_inst_eid_t;
 
-enum svm_smmu_mode {
-    SVM_SMMU_MODE_SVA = 0U,
-    SVM_SMMU_MODE_IOVA,
-    SVM_SMMU_MODE_RAW_PA,
-    SVM_SMMU_MODE_INVALID,
-};
-
 #define DBI_EID_FMT "%2.2x%2.2x:%2.2x%2.2x:%2.2x%2.2x:%2.2x%2.2x:%2.2x%2.2x:%2.2x%2.2x:%2.2x%2.2x:%2.2x%2.2x"
 #define DBI_EID_RAW_ARGS(eid)                                                                                  \
     eid[0], eid[1], eid[2], eid[3], eid[4], eid[5], eid[6], eid[7], eid[8], eid[9], eid[10], eid[11], eid[12], \
@@ -59,8 +52,7 @@ struct svm_device_basic_info {
     u32 bus_inst_eid_flag;
     dbi_bus_inst_eid_t bus_inst_eid;
     u64 d2h_acc_mask;
-    enum svm_smmu_mode smmu_mode;
-    u32 cc_vm; /* only valid for host */
+    u64 rsv; /* reserve */
 };
 
 #endif

@@ -55,12 +55,6 @@ enum devdrv_chip_type {
     CHIP_RSVD_6 = 17,       /* Reserved */
     CHIP_RSVD_7 = 18,       /* Reserved */
     CHIP_MINI_V4 = 19,      /* Ascend350 */
-    CHIP_XPU = 20,          /* Keep value aligned, not use in driver */
-    CHIP_5162A = 21,        /* Keep value aligned, not use in driver */
-    CHIP_CLOUD_V6 = 22,     /* Ascend960PR(David V122) */
-    CHIP_CLOUD_V7 = 23,     /* Ascend970 */
-    CHIP_MINI_V5_RC = 24,   /* Ascend310N_RC */
-    CHIP_MINI_V5 = 25,      /* Ascend310N */
     CHIP_END
 };
 

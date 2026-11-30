@@ -130,7 +130,7 @@ STATIC ssize_t sched_sysfs_node_list(ka_device_t *dev, ka_device_attribute_t *at
     for (i = 0; i < SCHED_MAX_CHIP_NUM; i++) {
         node = esched_dev_get(i);
         if (node != NULL) {
-            ret = snprintf_s(buf + offset, KA_MM_PAGE_SIZE - offset, KA_MM_PAGE_SIZE - offset - 1, "%u,%d,%u,%u,%u\n",
+            ret = snprintf_s(buf + offset, KA_MM_PAGE_SIZE - offset, KA_MM_PAGE_SIZE - offset - 1, "%u,%u,%u,%u,%u\n",
                              i, node->curr_msg.msg_type, node->curr_msg.dst_pid, node->curr_msg.dst_event_id,
                              node->curr_msg.dst_subevent_id);
             if (ret >= 0) {
@@ -1795,7 +1795,7 @@ STATIC ssize_t sched_sysfs_node_cpu_event_resource(ka_device_t *dev, ka_device_a
     }
 
     ret = snprintf_s(buf + offset, KA_MM_PAGE_SIZE - offset, KA_MM_PAGE_SIZE - offset - 1,
-                     "cpuid,resource total:use:que head:que tail,max use, enque_full cnt, deque empty cnt\n");
+                     "cpuid,resouce total:use:que head:que tail,max use, enque_full cnt, deque empty cnt\n");
     if (ret >= 0) {
         offset += ret;
     }

@@ -531,6 +531,33 @@ drvError_t DmsGetBistInfo(unsigned int dev_id, unsigned int cmd, unsigned char *
     return DRV_ERROR_NONE;
 }
 
+#ifdef CFG_FEATURE_BIST
+drvError_t DmsSetBistInfoMultiCmd(unsigned int dev_id, unsigned int cmd, unsigned char *in_buf, unsigned int buf_len)
+{
+    int ret;
+    struct urd_cmd urd_cmd_data = {0};
+    struct urd_cmd_para urd_cmd_para_data = {0};
+    struct dms_set_bist_info_multi_cmd_in bist_info;
+
+    bist_info.sub_cmd = cmd;
+    bist_info.dev_id = dev_id;
+    bist_info.buff = in_buf;
+    bist_info.buff_size = buf_len;
+
+    urd_usr_cmd_fill(&urd_cmd_data, DMS_SET_BIST_INFO_CMD, ZERO_CMD, NULL, 0);
+    urd_usr_cmd_para_fill(&urd_cmd_para_data, (void *)&bist_info, sizeof(struct dms_set_bist_info_multi_cmd_in), NULL,
+                          0);
+    ret = urd_dev_usr_cmd(dev_id, &urd_cmd_data, &urd_cmd_para_data);
+    if (ret != 0) {
+        DMS_EX_NOTSUPPORT_ERR(ret, "Ioctl failed. (ret=%d; dev_id=%u)\n", ret, dev_id);
+        return ret;
+    }
+
+    DMS_INFO("Set bist info success. (dev_id=0x%x, cmd=0x%x)\n", dev_id, cmd);
+    return DRV_ERROR_NONE;
+}
+#endif
+
 drvError_t DmsCtrlDeviceNode(unsigned int dev_id, struct dsmi_dtm_node_s dtm_node, DSMI_DTM_OPCODE opcode,
                              IN_OUT_BUF buf)
 {

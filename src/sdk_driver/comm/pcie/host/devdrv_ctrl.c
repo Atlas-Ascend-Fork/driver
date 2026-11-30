@@ -38,10 +38,10 @@
 #include "devdrv_adapt.h"
 #include "pbl/pbl_uda.h"
 
-struct devdrv_ctrl g_ctrls[MAX_DEV_CNT];
-struct devdrv_dev_state_ctrl g_state_ctrl;
-struct devdrv_pci_state_ctrl g_pci_state_ctrl;
-STATIC u32 g_startup_udevids[MAX_DEV_CNT];
+struct devdrv_ctrl g_ctrls[MAX_DEV_CNT] = {0};
+struct devdrv_dev_state_ctrl g_state_ctrl = {0};
+struct devdrv_pci_state_ctrl g_pci_state_ctrl = {0};
+STATIC u32 g_startup_udevids[MAX_DEV_CNT] = {0};
 STATIC struct devdrv_client *g_clients[DEVDRV_CLIENT_TYPE_MAX] = {
     NULL,
 };
@@ -60,7 +60,7 @@ ka_mutex_t g_devdrv_p2p_mutex;
 STATIC u32 g_devdrv_ctrl_hot_reset_status[MAX_DEV_CNT] = {0};
 STATIC u32 g_env_boot_mode[MAX_PF_DEV_CNT] = {0};
 
-struct devdrv_pci_ctrl_mng g_pci_ctrl_mng;
+struct devdrv_pci_ctrl_mng g_pci_ctrl_mng = {0};
 
 struct devdrv_ctrl *get_devdrv_ctrl(void)
 {
@@ -416,28 +416,6 @@ int devdrv_pci_get_pfvf_type_by_devid(u32 index_id)
     return pfvf_type;
 }
 
-int devdrv_pci_get_pm_devid_by_vm_devid(u32 index_id, u32 *pm_index_id)
-{
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
-
-    if (pm_index_id == NULL) {
-        devdrv_err("Input parameter pm_index_id is null. (index_id=%u)\n", index_id);
-        return -EINVAL;
-    }
-
-    pci_ctrl = devdrv_get_top_half_pci_ctrl_by_id(index_id);
-    if ((pci_ctrl == NULL) || (pci_ctrl->shr_para == NULL)) {
-        return -EINVAL;
-    }
-
-    if (pci_ctrl->virtfn_flag == DEVDRV_SRIOV_TYPE_VF) {
-        *pm_index_id = pci_ctrl->shr_para->host_dev_id;
-    } else {
-        *pm_index_id = index_id;
-    }
-    return 0;
-}
-
 int devdrv_sriov_init_instance(u32 dev_id)
 {
     int ret, type;
@@ -497,7 +475,7 @@ bool devdrv_pci_is_sriov_support(u32 index_id)
 
 STATIC int devdrv_sriov_event_notify(struct devdrv_msg_dev *msg_dev, u32 devid, u32 status)
 {
-    struct devdrv_sriov_event_notify_cmd cmd_data;
+    struct devdrv_sriov_event_notify_cmd cmd_data = {0};
     int ret;
 
     cmd_data.devid = devid;
@@ -722,8 +700,8 @@ int devdrv_get_sriov_and_mdev_mode(u32 dev_id, u32 *boot_mode)
 int devdrv_mdev_pm_init_msi_interrupt(u32 dev_id)
 {
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    int ret;
     u32 index_id;
+    int ret;
 
     (void)uda_udevid_to_add_id(dev_id, &index_id);
     pci_ctrl = devdrv_get_top_half_pci_ctrl_by_id(index_id);
@@ -866,8 +844,8 @@ bool devdrv_is_mdev_vm_full_spec(u32 udevid)
     }
     pci_ctrl = (struct devdrv_pci_ctrl *)ctrl->priv;
 
-    if (pci_ctrl->ops.is_mdev_vm_full_spec != NULL) {
-        return pci_ctrl->ops.is_mdev_vm_full_spec(pci_ctrl);
+    if ((pci_ctrl->ops.is_mdev_vm_full_spec != NULL) && (pci_ctrl->ops.is_mdev_vm_full_spec(pci_ctrl) == true)) {
+        return true;
     }
 
     return false;
@@ -1367,7 +1345,6 @@ int devdrv_pci_get_device_boot_status(u32 index_id, u32 *boot_status)
 {
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
-
     if (index_id >= MAX_DEV_CNT) {
         devdrv_err("Input parameter is invalid. (index_id=%u)\n", index_id);
         return -EINVAL;
@@ -1613,8 +1590,8 @@ void devdrv_peer_fault_notifier(u32 status)
 
 void devdrv_hb_broken_stop_msg_send_inner(u32 index_id)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
 
     if (index_id >= MAX_DEV_CNT) {
         devdrv_info("Input parameter is invalid. (index_id=%u)\n", index_id);
@@ -1667,8 +1644,7 @@ int devdrv_pcie_reinit_inner(u32 index_id)
         return -EINVAL;
     }
     chip_type = devdrv_get_dev_chip_type_inner(index_id);
-    if ((chip_type == HISI_CLOUD_V4) || (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4) ||
-        (chip_type == HISI_MINI_V5) || (chip_type == HISI_CLOUD_V6)) {
+    if ((chip_type == HISI_CLOUD_V4) || (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4)) {
         return 0;
     }
 
@@ -1700,10 +1676,9 @@ KA_EXPORT_SYMBOL(devdrv_pcie_reinit);
 
 struct devdrv_dma_dev *devdrv_get_dma_dev(u32 dev_id)
 {
+    struct devdrv_ctrl *ctrl = devdrv_get_bottom_half_devctrl_by_id(dev_id);
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    struct devdrv_ctrl *ctrl = NULL;
 
-    ctrl = devdrv_get_bottom_half_devctrl_by_id(dev_id);
     if ((ctrl == NULL) || (ctrl->priv == NULL)) {
         devdrv_err_spinlock("Get devdrv_ctrl failed. (dev_id=%u)\n", dev_id);
         return NULL;
@@ -1722,7 +1697,6 @@ u32 devdrv_get_devid_by_dev(const struct devdrv_msg_dev *msg_dev)
         devdrv_err("Input parameter is invalid. (msg_dev_is_null=%d;)\n", (msg_dev == NULL));
         return MAX_DEV_CNT;
     }
-
     for (i = 0; i < MAX_DEV_CNT; i++) {
         pci_ctrl = (struct devdrv_pci_ctrl *)g_ctrls[i].priv;
         if (pci_ctrl == NULL) {
@@ -1828,12 +1802,10 @@ void *devdrv_pci_pcimsg_alloc_trans_queue(u32 udevid, struct devdrv_trans_msg_ch
 int devdrv_pci_pcimsg_realease_trans_queue(void *msg_chan)
 {
     struct devdrv_msg_chan *chan = NULL;
-
     if (msg_chan == NULL) {
         devdrv_err("msg_chan is invalid.\n");
         return -EINVAL;
     }
-
     chan = devdrv_find_msg_chan(msg_chan);
     if (chan == NULL) {
         if (devdrv_is_dev_hot_reset() == true) {
@@ -1887,12 +1859,10 @@ int devdrv_pcimsg_free_non_trans_queue_inner(void *msg_chan)
 int devdrv_pci_msg_free_non_trans_queue(void *msg_chan)
 {
     struct devdrv_msg_chan *chan = NULL;
-
     if (msg_chan == NULL) {
         devdrv_err("msg chan is invalid.\n");
         return -EINVAL;
     }
-
     chan = devdrv_find_msg_chan(msg_chan);
     if (chan == NULL) {
         if (devdrv_is_dev_hot_reset() == true) {
@@ -1945,9 +1915,9 @@ KA_EXPORT_SYMBOL(devdrv_unregister_black_callback);
 
 int devdrv_register_client(struct devdrv_client *client)
 {
-    struct devdrv_client_instance *instance = NULL;
-    u32 dev_id;
     int ret;
+    u32 dev_id;
+    struct devdrv_client_instance *instance = NULL;
 
     if (client == NULL) {
         devdrv_err("Input parameter is invalid. (client_is_null=%d;)\n", (client == NULL));
@@ -2240,9 +2210,9 @@ STATIC int devdrv_get_mdev_addr_info(struct devdrv_pci_ctrl *pci_ctrl, enum devd
 
 int devdrv_get_addr_info_inner(u32 index_id, enum devdrv_addr_type type, u32 index, u64 *addr, size_t *size)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    struct devdrv_ctrl *ctrl = NULL;
     int ret;
+    struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
 
     ret = devdrv_get_addr_info_para_check(index, addr, size);
     if (ret != 0) {
@@ -2284,11 +2254,11 @@ KA_EXPORT_SYMBOL(devdrv_get_addr_info);
 
 int devdrv_pcie_read_proc(u32 dev_id, enum devdrv_addr_type type, u32 offset, unsigned char *value, u32 len)
 {
-    void __ka_mm_iomem *mem_base = NULL;
-    u32 i, index_id;
-    u64 phy_addr;
-    size_t size;
     int ret;
+    size_t size;
+    u64 phy_addr;
+    u32 i, index_id;
+    void __ka_mm_iomem *mem_base = NULL;
 
     if ((value == NULL) || (len == 0) || (len > DEVDRV_VALUE_SIZE)) {
         devdrv_err("Input parameter is invalid. (len=%d; offset=%d; dev_id=%u)\n", len, offset, dev_id);
@@ -2394,8 +2364,8 @@ KA_EXPORT_SYMBOL(devdrv_pcie_write_proc);
 
 int devdrv_get_ts_drv_irq_vector_id(u32 udevid, u32 index, unsigned int *entry)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 id, index_id;
     int i;
 
@@ -2431,8 +2401,8 @@ KA_EXPORT_SYMBOL(devdrv_get_ts_drv_irq_vector_id);
 
 int devdrv_get_topic_sched_irq_vector_id(u32 udevid, u32 index, unsigned int *entry)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 index_id;
 
     if (entry == NULL) {
@@ -2461,8 +2431,8 @@ KA_EXPORT_SYMBOL(devdrv_get_topic_sched_irq_vector_id);
 
 int devdrv_get_cdqm_irq_vector_id(u32 udevid, u32 index, unsigned int *entry)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 index_id;
 
     if (entry == NULL) {
@@ -2490,8 +2460,8 @@ KA_EXPORT_SYMBOL(devdrv_get_cdqm_irq_vector_id);
 
 int devdrv_get_irq_vector(u32 udevid, u32 entry, unsigned int *irq)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 main_entry, index_id;
 
     if (irq == NULL) {
@@ -2626,8 +2596,8 @@ KA_EXPORT_SYMBOL(devdrv_register_irq_func_expand);
 
 int devdrv_unregister_irq_func_expand(u32 dev_id, int vector, void *para)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 index_id;
 
     (void)uda_udevid_to_add_id(dev_id, &index_id);
@@ -2652,8 +2622,8 @@ KA_EXPORT_SYMBOL(devdrv_unregister_irq_func_expand);
 
 int devdrv_get_pci_dev_info(u32 devid, struct devdrv_pci_dev_info *dev_info)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 index_id;
 
     if (dev_info == NULL) {
@@ -2678,8 +2648,8 @@ KA_EXPORT_SYMBOL(devdrv_get_pci_dev_info);
 
 int devdrv_get_pcie_id_info_inner(u32 index_id, struct devdrv_base_device_info *dev_info)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
 
     if (dev_info == NULL) {
         devdrv_info("Input parameter is invalid. (index_id=%u)\n", index_id);
@@ -2716,8 +2686,8 @@ KA_EXPORT_SYMBOL(devdrv_get_pcie_id_info);
 STATIC struct devdrv_dma_desc_rbtree_node *devdrv_dma_desc_node_search(ka_task_spinlock_t *lock, ka_rb_root_t *root,
                                                                        u64 hash_va)
 {
-    struct devdrv_dma_desc_rbtree_node *dma_desc_node = NULL;
     ka_rb_node_t *node = NULL;
+    struct devdrv_dma_desc_rbtree_node *dma_desc_node = NULL;
 
     if (lock != NULL) {
         ka_task_spin_lock_bh(lock);
@@ -2749,8 +2719,8 @@ STATIC int devdrv_dma_desc_node_insert(ka_task_spinlock_t *lock, ka_rb_root_t *r
                                        struct devdrv_dma_desc_rbtree_node *dma_desc_node)
 {
     struct devdrv_dma_desc_rbtree_node *this = NULL;
-    ka_rb_node_t **new_node = NULL;
     ka_rb_node_t *parent = NULL;
+    ka_rb_node_t **new_node = NULL;
 
     ka_task_spin_lock_bh(lock);
     new_node = ka_base_get_rb_root_node_addr(root);
@@ -2807,8 +2777,8 @@ STATIC int devdrv_dma_link_prepare_para_check(u32 devid, const struct devdrv_dma
 
 STATIC int devdrv_dma_link_alloc_sq_cq_addr(struct devdrv_dma_prepare *dma_prepare, ka_device_t *dev, u32 node_cnt)
 {
-    ka_gfp_t gfp = KA_GFP_KERNEL | __KA_GFP_ACCOUNT | __KA_GFP_NOWARN | __KA_GFP_RETRY_MAYFAIL;
     u64 size;
+    ka_gfp_t gfp = KA_GFP_KERNEL | __KA_GFP_ACCOUNT | __KA_GFP_NOWARN | __KA_GFP_RETRY_MAYFAIL;
 
     size = ((u64)node_cnt + DEVDRV_RESERVE_NUM) * sizeof(struct devdrv_dma_sq_node);
     dma_prepare->sq_size = size;
@@ -3156,8 +3126,8 @@ int devdrv_dma_fill_desc_of_sq_inner(u32 index_id, struct devdrv_dma_prepare *dm
         devdrv_err("Search dma desc node failed. (index_id=%u)\n", dma_prepare->devid);
         return -EINVAL;
     }
-    ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
     dma_prepare_tmp = dma_desc_node->dma_prepare;
+    ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
 
     sq_base = dma_prepare_tmp->sq_base;
     ret = devdrv_dma_fill_desc_of_sq_ext_inner(index_id, sq_base, dma_node, node_cnt, fill_status);
@@ -3489,6 +3459,7 @@ int devdrv_dma_link_free_inner(struct devdrv_dma_prepare *dma_prepare)
 
     devdrv_dma_link_prepare_free(ka_pci_get_dev(pci_ctrl->pdev), dma_desc_node->dma_prepare);
     devdrv_dma_desc_node_free(dma_desc_node);
+    dma_desc_node = NULL;
 
     return 0;
 }
@@ -3523,12 +3494,12 @@ void devdrv_dma_desc_node_uninit(struct devdrv_pci_ctrl *pci_ctrl)
 
 int devdrv_pci_dma_sqcq_desc_check(u32 devid, struct devdrv_dma_desc_info *dma_desc_info)
 {
-    struct devdrv_dma_desc_rbtree_node *dma_desc_node = NULL;
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     u32 index_id;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
+    struct devdrv_dma_desc_rbtree_node *dma_desc_node = NULL;
 
     if (dma_desc_info == NULL) {
-        devdrv_err("dma_desc_info is invalid.\n");
+        devdrv_err("dma_desc_info is invalid. (dev_id=%u)\n", devid);
         return -EINVAL;
     }
 
@@ -3539,18 +3510,21 @@ int devdrv_pci_dma_sqcq_desc_check(u32 devid, struct devdrv_dma_desc_info *dma_d
         return -EINVAL;
     }
 
-    dma_desc_node = devdrv_dma_desc_node_search(&pci_ctrl->dma_desc_rblock, &pci_ctrl->dma_desc_rbtree,
-                                                dma_desc_info->sq_dma_addr);
+    ka_task_spin_lock_bh(&pci_ctrl->dma_desc_rblock);
+    dma_desc_node = devdrv_dma_desc_node_search(NULL, &pci_ctrl->dma_desc_rbtree, dma_desc_info->sq_dma_addr);
     if (dma_desc_node == NULL) {
+        ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
         devdrv_err("Search dma desc node failed. (dev_id=%u)\n", devid);
         return -EINVAL;
     }
 
     if (dma_desc_info->sq_size > dma_desc_node->dma_prepare->sq_size) {
+        ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
         devdrv_err("Sq size is invalid. (dev_id=%u, sq_size=%llu, max=%llu)\n", devid, dma_desc_info->sq_size,
                    dma_desc_node->dma_prepare->sq_size);
         return -EINVAL;
     }
+    ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
 
     return 0;
 }
@@ -4366,8 +4340,8 @@ STATIC int devdrv_uninit_p2p_io_mem(struct devdrv_pci_ctrl *pci_ctrl_src, u32 ds
 
 STATIC int devdrv_p2p_cfg_enable(u32 dev_id, u32 peer_dev_id, u32 type)
 {
-    struct devdrv_pci_ctrl *pci_ctrl_peer = g_ctrls[peer_dev_id].priv;
     struct devdrv_pci_ctrl *pci_ctrl = g_ctrls[dev_id].priv;
+    struct devdrv_pci_ctrl *pci_ctrl_peer = g_ctrls[peer_dev_id].priv;
     int ret;
 
     ret = devdrv_add_p2p_msg_chan(pci_ctrl, pci_ctrl_peer);
@@ -4401,9 +4375,9 @@ STATIC int devdrv_p2p_cfg_enable(u32 dev_id, u32 peer_dev_id, u32 type)
 
 STATIC int devdrv_p2p_cfg_disable(u32 dev_id, u32 peer_dev_id, u32 type)
 {
-    struct devdrv_pci_ctrl *pci_ctrl_peer = NULL;
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl_peer = NULL;
     int ret = 0;
 
     /* Should support p2p cfg disable after a device hangs */
@@ -4474,10 +4448,10 @@ STATIC int devdrv_is_two_dev_on_same_chip(u32 dev_id, u32 peer_dev_id)
 
 int devdrv_p2p_para_check(int pid, u32 dev_id, u32 peer_dev_id)
 {
-    struct devdrv_pci_ctrl *pci_ctrl_peer = NULL;
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    struct devdrv_ctrl *dev_ctrl_peer = NULL;
     struct devdrv_ctrl *dev_ctrl = NULL;
+    struct devdrv_ctrl *dev_ctrl_peer = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl_peer = NULL;
     u32 devdrv_p2p_support_max_devnum;
 
     dev_ctrl = devdrv_get_bottom_half_devctrl_by_id(dev_id);
@@ -4571,8 +4545,8 @@ STATIC int devdrv_get_idle_p2p_attr_proc_id(const struct devdrv_p2p_attr_info *p
 
 int devdrv_enable_p2p_inner(int pid, u32 index_id, u32 peer_index_id, u32 p2p_type)
 {
-    struct devdrv_p2p_attr_info *p2p_peer_attr = NULL;
     struct devdrv_p2p_attr_info *p2p_attr = NULL;
+    struct devdrv_p2p_attr_info *p2p_peer_attr = NULL;
     int ret, idx;
 
     ret = devdrv_p2p_para_check(pid, index_id, peer_index_id);
@@ -4643,7 +4617,8 @@ STATIC int devdrv_enable_p2p_all(int pid, u32 index_id, u32 peer_index_id)
 
 int devdrv_enable_p2p(int pid, u32 udevid, u32 peer_udevid, u32 type)
 {
-    u32 index_id, peer_index_id, chip_type;
+    u32 index_id, peer_index_id;
+    u32 chip_type;
     int ret;
 
     (void)uda_udevid_to_add_id(udevid, &index_id);
@@ -4706,9 +4681,10 @@ STATIC int devdrv_device_p2p_del_ref(struct devdrv_p2p_attr_info *p2p_attr, int 
 
 int devdrv_disable_p2p_inner(int pid, u32 index_id, u32 peer_index_id, u32 p2p_type)
 {
-    struct devdrv_p2p_attr_info *p2p_peer_attr = NULL;
     struct devdrv_p2p_attr_info *p2p_attr = NULL;
-    int pid_temp = 0, ret, idx;
+    struct devdrv_p2p_attr_info *p2p_peer_attr = NULL;
+    int ret, idx;
+    int pid_temp = 0;
 
     ret = devdrv_p2p_para_check(pid, index_id, peer_index_id);
     if (ret != 0) {
@@ -4778,7 +4754,8 @@ STATIC int devdrv_disable_p2p_all(int pid, u32 index_id, u32 peer_index_id)
 
 int devdrv_disable_p2p(int pid, u32 udevid, u32 peer_udevid, u32 type)
 {
-    u32 index_id, peer_index_id, chip_type;
+    u32 index_id, peer_index_id;
+    u32 chip_type;
     int ret;
 
     (void)uda_udevid_to_add_id(udevid, &index_id);
@@ -4818,8 +4795,8 @@ KA_EXPORT_SYMBOL(devdrv_disable_p2p);
 
 bool devdrv_is_p2p_enabled_inner(u32 index_id, u32 peer_index_id)
 {
-    struct devdrv_p2p_attr_info *p2p_peer_attr = NULL;
     struct devdrv_p2p_attr_info *p2p_attr = NULL;
+    struct devdrv_p2p_attr_info *p2p_peer_attr = NULL;
     int ret;
 
     ret = devdrv_p2p_para_check(0, index_id, peer_index_id);
@@ -4898,10 +4875,11 @@ KA_EXPORT_SYMBOL(devdrv_flush_p2p);
 
 int devdrv_get_p2p_capability_inner(u32 index_id, u64 *capability)
 {
-    u32 val[DEVDRV_MAX_CAPABILITY_VALUE_NUM] = {0};
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *dev_ctrl = NULL;
-    int vndr, ret, i;
+    int vndr;
+    u32 val[DEVDRV_MAX_CAPABILITY_VALUE_NUM] = {0};
+    int ret, i;
 
     if ((index_id >= MAX_DEV_CNT) || (capability == NULL)) {
         devdrv_err("Input parameter is invalid. (index_id=%u)\n", index_id);
@@ -4991,7 +4969,7 @@ STATIC int devdrv_get_p2p_access_status_physical(u32 devid, u32 peer_devid, int 
         devdrv_info("Topo support p2p. (dev_id=%u;peer_devid=%u)\n", devid, peer_devid);
     } else {
         *status = DEVDRV_P2P_ACCESS_DISABLE;
-        devdrv_info("Topo does not support p2p. (dev_id=%u; peer_devid=%u)\n", devid, peer_devid);
+        devdrv_info("Topo does not support p2p. (dev_id=%u;peer_devid=%u)\n", devid, peer_devid);
     }
 
     return 0;
@@ -5004,7 +4982,8 @@ STATIC int devdrv_get_p2p_access_status_virtual(u32 devid, u32 peer_devid, int *
     u64 capability, peer_capability;
     u64 group, peer_group;
     u64 sign, peer_sign;
-    int p2p_status, ret;
+    int p2p_status;
+    int ret;
 
     pci_ctrl = devdrv_get_bottom_half_pci_ctrl_by_id(devid);
     if (pci_ctrl == NULL) {
@@ -5063,7 +5042,7 @@ STATIC int devdrv_get_p2p_access_status_virtual(u32 devid, u32 peer_devid, int *
 
 int devdrv_get_p2p_access_status_inner(u32 index_id, u32 peer_index_id, int *status)
 {
-    u32 host_flag;
+    unsigned int host_flag;
     int ret;
 
     if ((index_id >= MAX_DEV_CNT) || (peer_index_id >= MAX_DEV_CNT) || (status == NULL) ||
@@ -5139,10 +5118,10 @@ void devdrv_clear_p2p_resource(u32 devid)
 
 int devdrv_devmem_addr_bar_to_dma(u32 devid, u32 dst_devid, phys_addr_t host_bar_addr, ka_dma_addr_t *dma_addr)
 {
-    struct devdrv_pci_ctrl *pci_ctrl_dst = NULL;
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    u32 index_id, peer_index_id;
     int ret;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl_dst = NULL;
+    u32 index_id, peer_index_id;
 
     if (dma_addr == NULL) {
         devdrv_err("Input parameter dma_addr is null. (dev_id=%d; peer_dev_id=%d)\n", devid, dst_devid);
@@ -5209,8 +5188,7 @@ int devdrv_pcie_prereset(u32 index_id)
     }
 
     chip_type = devdrv_get_dev_chip_type_inner(index_id);
-    if ((chip_type == HISI_CLOUD_V4) || (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4) ||
-        (chip_type == HISI_MINI_V5) || (chip_type == HISI_CLOUD_V6)) {
+    if ((chip_type == HISI_CLOUD_V4) || (chip_type == HISI_CLOUD_V5) || (chip_type == HISI_MINI_V4)) {
         return 0;
     }
 
@@ -5538,12 +5516,12 @@ STATIC int devdrv_device_txatu_del_msg_proc(struct devdrv_msg_dev *msg_dev, ka_d
 
 int devdrv_device_txatu_del(int pid, u32 udevid, ka_dma_addr_t host_dma_addr)
 {
+    struct devdrv_ctrl *ctrl;
     struct devdrv_h2d_attr_info *h2d_attr = NULL;
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    struct devdrv_ctrl *ctrl;
-    u32 index_id;
-    int index;
     int ret = 0;
+    int index;
+    u32 index_id;
 
     (void)uda_udevid_to_add_id(udevid, &index_id);
     ctrl = devdrv_get_bottom_half_devctrl_by_id(index_id);
@@ -5726,9 +5704,9 @@ void devdrv_set_startup_status(struct devdrv_pci_ctrl *pci_ctrl, int status)
 
 int devdrv_set_module_init_finish(int udevid, int module)
 {
-    struct devdrv_startup_status *startup_status = NULL;
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *ctrl = NULL;
+    struct devdrv_startup_status *startup_status = NULL;
     u32 index_id;
 
     (void)uda_udevid_to_add_id((u32)udevid, &index_id);
@@ -5799,9 +5777,9 @@ STATIC bool devdrv_can_hotreset(struct devdrv_pci_ctrl *pci_ctrl)
 
 ka_pci_dev_t *devdrv_get_device_pf(ka_pci_dev_t *pdev, unsigned int pf_num)
 {
-    ka_pci_dev_t *dev = NULL;
     unsigned int devfn;
     int domain_nr;
+    ka_pci_dev_t *dev = NULL;
 
     devfn = KA_PCI_DEVFN(KA_PCI_SLOT(ka_pci_get_devfn(pdev)), pf_num);
     domain_nr = ka_pci_domain_nr(ka_pci_get_bus(pdev));
@@ -5946,8 +5924,8 @@ check:
 
 STATIC bool devdrv_pre_hotreset_check(int dev_num)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     struct devdrv_ctrl *dev_ctrl = NULL;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
     int i, ready_dev_num;
     bool ret = false;
 
@@ -6171,8 +6149,8 @@ STATIC void devdrv_after_hot_reset(int num)
 {
     struct devdrv_ctrl *dev_ctrl = NULL;
     int delay_count = 0;
-    int num_after;
     int i;
+    int num_after;
 
     for (i = 0; i < MAX_DEV_CNT; i++) {
         dev_ctrl = &g_ctrls[i];
@@ -6252,8 +6230,8 @@ STATIC int devdrv_get_hccs_link_status(u32 dev_id, u32 *val)
 
 STATIC bool devdrv_is_amp_system(u32 dev_id, int node_id, int chip_id)
 {
-    struct devdrv_shr_para __ka_mm_iomem *shr_para = NULL;
     struct devdrv_pci_ctrl *pci_ctrl = NULL;
+    struct devdrv_shr_para __ka_mm_iomem *shr_para = NULL;
     u32 hccs_status;
     int ret;
     u32 i;
@@ -6579,12 +6557,13 @@ STATIC int devdrv_hot_reset_all_device(void)
 
 int devdrv_pcie_hotreset_assemble(u32 index_id)
 {
-    struct devdrv_pci_ctrl *pci_ctrl = NULL;
-    u32 i, main_dev_id, slave_dev_id;
-    u32 dev_id_tmp = index_id;
     int ret = 0;
+    u32 dev_id_tmp = index_id;
+    u32 i, main_dev_id, slave_dev_id;
+    struct devdrv_pci_ctrl *pci_ctrl = NULL;
 
     ka_task_mutex_lock(&g_devdrv_ctrl_mutex);
+
     if (index_id == 0xffff) {
         for (i = 0; i < MAX_DEV_CNT; i++) {
             if (g_devdrv_ctrl_hot_reset_status[i] == 1) {
@@ -6653,8 +6632,8 @@ int devdrv_pcie_hotreset_assemble(u32 index_id)
 
 int devdrv_get_master_devid_in_the_same_os_inner(u32 index_id, u32 *master_index_id)
 {
-    struct devdrv_pci_ctrl *pci_ctrl, *peer_pci_ctrl;
     struct devdrv_ctrl *ctrl, *peer_ctrl;
+    struct devdrv_pci_ctrl *pci_ctrl, *peer_pci_ctrl;
     u32 i;
 
     if ((index_id >= MAX_DEV_CNT) || master_index_id == NULL) {

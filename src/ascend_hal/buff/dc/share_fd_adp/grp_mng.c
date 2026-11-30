@@ -764,15 +764,10 @@ static drvError_t create_shr_mem_fd(const char *name, unsigned long long max_mem
     }
 
     ret = ftruncate(fd, (long)max_mem_size);
-    if (ret != 0) {
-        buff_err("file name %s ftruncate failed errno %d\n", name, errno);
-        (void)close(fd);
-        return DRV_ERROR_INNER_ERR;
-    }
 
     set_grp_shr_mem_fd(fd);
 
-    buff_info("file memfd create success. (name=%s; fd=%d)\n", name, fd);
+    buff_info("file memfd create success. (name=%s; fd=%d; ret=%d)\n", name, fd, ret);
 
     return DRV_ERROR_NONE;
 }

@@ -59,15 +59,14 @@
 #include "devdrv_manager_dev_share.h"
 #endif
 
-#ifdef CFG_FEATURE_CHIP_DIE
-#include "devdrv_chip_dev_map.h"
-#endif
-
 #ifdef CFG_FEATURE_TIMESYNC
 #include "dms_time.h"
 #endif
 #include "adapter_api.h"
 
+#ifdef CFG_FEATURE_REFACTOR
+#include "ascend_platform.h"
+#endif
 #include "pbl/pbl_feature_loader.h"
 #include "ka_task_pub.h"
 #include "ka_base_pub.h"
@@ -115,7 +114,11 @@ static KA_TASK_DEFINE_SPINLOCK(devdrv_spinlock);
 
 #define U32_MAX_BIT_NUM 32
 
+#ifdef CFG_FEATURE_ASCEND960_STUB
 #define AICORE_NUM_MAX 70
+#else
+#define AICORE_NUM_MAX 64
+#endif
 
 #define SET_BIT_64(x, y) ((x) |= ((u64)0x01 << (y)))
 #define CLR_BIT_64(x, y) ((x) &= (~((u64)0x01 << (y))))
@@ -1799,46 +1802,6 @@ STATIC int devdrv_manager_init_cpu_info(u32 udevid, struct devdrv_info *dev_info
     return 0;
 }
 
-STATIC int devdrv_manager_init_l2_res_info(struct devdrv_info *dev_info, u64 die_num)
-{
-    u64 die_id;
-    int ret = -EINVAL;
-    u32 dev_id = dev_info->dev_id;
-    struct soc_mia_res_info_ex info = {0};
-
-    dev_info->l2_num = 0;
-    for (die_id = 0; die_id < die_num; die_id++) {
-        ret = soc_resmng_dev_die_get_res(dev_id, (u32)die_id, MIA_SYS_l2, &info);
-        if (ret != 0) {
-            devdrv_drv_err("Get l2 info failed. (devid=%u; die_id=0x%llx; ret=%d)\n", dev_id, die_id, ret);
-            return ret;
-        }
-        dev_info->l2_num += info.total_num;
-    }
-
-    return 0;
-}
-
-STATIC int devdrv_manager_init_hbm_res_info(struct devdrv_info *dev_info, u64 die_num)
-{
-    u64 die_id;
-    int ret = -EINVAL;
-    u32 dev_id = dev_info->dev_id;
-    struct soc_mia_res_info_ex info = {0};
-
-    dev_info->hbm_num = 0;
-    for (die_id = 0; die_id < die_num; die_id++) {
-        ret = soc_resmng_dev_die_get_res(dev_id, (u32)die_id, MIA_MEM_HBM, &info);
-        if (ret != 0) {
-            devdrv_drv_err("Get hbm info failed. (devid=%u; die_id=0x%llx; ret=%d)\n", dev_id, die_id, ret);
-            return ret;
-        }
-        dev_info->hbm_num += info.total_num;
-    }
-
-    return 0;
-}
-
 STATIC u64 devdrv_manager_repeat_bits(u64 bitmap, u32 unit)
 {
     int i;
@@ -1855,97 +1818,24 @@ STATIC u64 devdrv_manager_repeat_bits(u64 bitmap, u32 unit)
     return result;
 }
 
-STATIC int devdrv_manager_init_aiv_res_info(struct devdrv_info *dev_info, u64 die_num)
+STATIC void devdrv_manager_init_aiv_res_info(struct devdrv_info *dev_info, struct soc_mia_res_info_ex *info, u64 die_id)
 {
-    u64 die_id;
-    u32 die1_offset;
-    int ret = -EINVAL;
-    u64 max_aiv_num_per_die = 0;
-    u32 dev_id = dev_info->dev_id;
-    struct soc_mia_res_info_ex info = {0};
-
-    ret = soc_resmng_dev_get_key_value(dev_id, "soc_max_aiv_num_per_die", &max_aiv_num_per_die);
-    if (ret != 0) {
-        devdrv_drv_err("Get max aiv num per die failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
+    dev_info->vector_core_num += info->total_num;
+    dev_info->vector_core_freq = info->freq;
+    dev_info->vector_core_bitmap |= devdrv_manager_repeat_bits(info->bitmap, info->unit_per_bit)
+                                    << (die_id * SOC_MAX_AIVECTOR_NUM_PER_DIE);
+    if (die_id != 0) {
+        dev_info->vector_core_bitmap_h |= devdrv_manager_repeat_bits(info->bitmap, info->unit_per_bit) >>
+                                          (die_id * SOC_MAX_AIVECTOR_NUM_DIE1_OFFSET);
     }
-
-    if (max_aiv_num_per_die > 64U) {
-        devdrv_drv_err("Get max aiv num per die over 64. (devid=%u; max_aiv_num_per_die=0x%llx)\n", dev_id,
-                       max_aiv_num_per_die);
-        return -EINVAL;
-    }
-
-    die1_offset = 64U - max_aiv_num_per_die;
-    dev_info->vector_core_num = 0;
-    dev_info->vector_core_bitmap = 0;
-    dev_info->vector_core_bitmap_h = 0;
-
-    for (die_id = 0; die_id < die_num; die_id++) {
-        ret = soc_resmng_dev_die_get_res(dev_id, (u32)die_id, MIA_AC_AIV, &info);
-        if (ret != 0) {
-            devdrv_drv_err("Get aiv info failed. (devid=%u; die_id=0x%llx; ret=%d)\n", dev_id, die_id, ret);
-            return ret;
-        }
-
-        dev_info->vector_core_num += info.total_num;
-        dev_info->vector_core_freq = info.freq;
-        dev_info->vector_core_bitmap |= devdrv_manager_repeat_bits(info.bitmap, info.unit_per_bit)
-                                        << (die_id * max_aiv_num_per_die);
-        if (die_id != 0) {
-            dev_info->vector_core_bitmap_h |= devdrv_manager_repeat_bits(info.bitmap, info.unit_per_bit) >>
-                                              (die_id * die1_offset);
-        }
-    }
-
-    return 0;
-}
-
-STATIC int devdrv_manager_init_aic_res_info(struct devdrv_info *dev_info, u64 die_num, u32 pf_flag)
-{
-    u64 die_id;
-    int ret = -EINVAL;
-    u64 max_aic_num_per_die = 0;
-    u32 dev_id = dev_info->dev_id;
-    struct soc_mia_res_info_ex info = {0};
-
-    ret = soc_resmng_dev_get_key_value(dev_id, "soc_max_aic_num_per_die", &max_aic_num_per_die);
-    if (ret != 0) {
-        devdrv_drv_err("Get max aic num per die failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
-    }
-
-    dev_info->ai_core_num = 0;
-    dev_info->aicore_bitmap = 0;
-    for (die_id = 0; die_id < die_num; die_id++) {
-        ret = soc_resmng_dev_die_get_res(dev_id, (u32)die_id, MIA_AC_AIC, &info);
-        if (ret != 0) {
-            devdrv_drv_err("Get aic info failed. (devid=%u; die_id=0x%llx; ret=%d)\n", dev_id, die_id, ret);
-            return ret;
-        }
-
-        if ((die_id * max_aic_num_per_die) >= 64U) {
-            devdrv_drv_err("Max aic num per die invalid. (devid=%u; die_id=0x%llx; max_aic_num_per_die=0x%llx)\n",
-                           dev_id, die_id, max_aic_num_per_die);
-            return -EINVAL;
-        }
-
-        dev_info->ai_core_num += info.total_num;
-        dev_info->aicore_bitmap |= info.bitmap << (die_id * max_aic_num_per_die);
-        if (pf_flag == DEVMNG_PF_DEV) {
-            dev_info->ai_core_id = 0;
-            dev_info->aicore_freq = info.freq;
-        }
-    }
-
-    return 0;
 }
 
 STATIC int devdrv_manager_init_res_info(struct devdrv_info *dev_info)
 {
     int ret;
-    u64 die_num;
+    u64 die_id, die_num;
     u32 dev_id = dev_info->dev_id;
+    struct soc_mia_res_info_ex info = {0};
 
     ret = soc_resmng_dev_get_key_value(dev_id, "soc_die_num", &die_num);
     if (ret != 0) {
@@ -1953,28 +1843,29 @@ STATIC int devdrv_manager_init_res_info(struct devdrv_info *dev_info)
         return ret;
     }
 
-    ret = devdrv_manager_init_aic_res_info(dev_info, die_num, DEVMNG_PF_DEV);
-    if (ret != 0) {
-        devdrv_drv_err("Init pf aic info failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
-    }
+    dev_info->ai_core_num = 0;
+    dev_info->aicore_bitmap = 0;
+    dev_info->vector_core_num = 0;
+    dev_info->vector_core_bitmap = 0;
+    dev_info->vector_core_bitmap_h = 0;
+    for (die_id = 0; die_id < die_num; die_id++) {
+        ret = soc_resmng_dev_die_get_res(dev_id, (u32)die_id, MIA_AC_AIC, &info);
+        if (ret != 0) {
+            devdrv_drv_err("Get aic info failed. (devid=%u; die_id=0x%llx; ret=%d)\n", dev_id, die_id, ret);
+            return ret;
+        }
+        dev_info->ai_core_num += info.total_num;
+        dev_info->ai_core_id = 0;
+        dev_info->aicore_bitmap |= info.bitmap << (die_id * SOC_MAX_AICORE_NUM_PER_DIE);
+        dev_info->aicore_freq = info.freq;
 
-    ret = devdrv_manager_init_aiv_res_info(dev_info, die_num);
-    if (ret != 0) {
-        devdrv_drv_err("Init pf aiv info failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
-    }
+        ret = soc_resmng_dev_die_get_res(dev_id, (u32)die_id, MIA_AC_AIV, &info);
+        if (ret != 0) {
+            devdrv_drv_err("Get aiv info failed. (devid=%u; die_id=0x%llx; ret=%d)\n", dev_id, die_id, ret);
+            return ret;
+        }
 
-    ret = devdrv_manager_init_l2_res_info(dev_info, die_num);
-    if (ret != 0) {
-        devdrv_drv_err("Init pf l2 info failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
-    }
-
-    ret = devdrv_manager_init_hbm_res_info(dev_info, die_num);
-    if (ret != 0) {
-        devdrv_drv_err("Init pf hbm info failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
+        devdrv_manager_init_aiv_res_info(dev_info, &info, die_id);
     }
 
     ret = soc_resmng_subsys_get_num(dev_id, TS_SUBSYS, &dev_info->ts_num);
@@ -2061,28 +1952,43 @@ STATIC int devdrv_manager_init_devinfo(struct devdrv_info *dev_info)
 
 STATIC int devdrv_manager_init_vf_splited_res(struct devdrv_info *dev_info_vf)
 {
+    struct soc_mia_res_info_ex info = {0};
+    u64 die_num = 0;
     u64 bitmap;
     u32 unit_per_bit;
-    u64 die_num;
     u32 dev_id = dev_info_vf->dev_id;
     int ret;
+    int i;
 
     ret = soc_resmng_dev_get_key_value(dev_id, "soc_die_num", &die_num);
     if (ret != 0) {
-        devdrv_drv_err("Get soc_die_num failed. (devid=%u; ret=%d)\n", dev_id, ret);
+        devdrv_drv_err("Get soc die num failed. (dev_id=%u; ret=%d)\n", dev_id, ret);
         return ret;
     }
 
-    ret = devdrv_manager_init_aic_res_info(dev_info_vf, die_num, DEVMNG_VF_DEV);
-    if (ret != 0) {
-        devdrv_drv_err("Init vf aic info failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
-    }
+    dev_info_vf->ai_core_num = 0;
+    dev_info_vf->aicore_bitmap = 0;
+    dev_info_vf->vector_core_num = 0;
+    dev_info_vf->vector_core_bitmap = 0;
+    dev_info_vf->vector_core_bitmap_h = 0;
+    for (i = 0; i < die_num; i++) {
+        ret = soc_resmng_dev_die_get_res(dev_id, i, MIA_AC_AIC, &info);
+        if (ret != 0) {
+            devdrv_drv_err("Get vf aic info failed. (dev_id=%u; die_id=%d; type=%u; ret=%d)\n", dev_id, i, MIA_AC_AIC,
+                           ret);
+            return ret;
+        }
 
-    ret = devdrv_manager_init_aiv_res_info(dev_info_vf, die_num);
-    if (ret != 0) {
-        devdrv_drv_err("Init vf aiv info failed. (devid=%u; ret=%d)\n", dev_id, ret);
-        return ret;
+        dev_info_vf->ai_core_num += info.total_num;
+        dev_info_vf->aicore_bitmap |= info.bitmap << (i * SOC_MAX_AICORE_NUM_PER_DIE);
+        ret = soc_resmng_dev_die_get_res(dev_id, i, MIA_AC_AIV, &info);
+        if (ret != 0) {
+            devdrv_drv_err("Get vf aiv info failed. (dev_id=%u; die_id=%d; type=%u; ret=%d)\n", dev_id, i, MIA_AC_AIV,
+                           ret);
+            return ret;
+        }
+
+        devdrv_manager_init_aiv_res_info(dev_info_vf, &info, i);
     }
 
     ret = soc_resmng_dev_get_mia_res(dev_id, MIA_CPU_DEV_ACPU, &bitmap, &unit_per_bit);

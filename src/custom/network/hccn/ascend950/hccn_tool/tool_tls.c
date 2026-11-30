@@ -31,6 +31,9 @@
 #include "tool_cfg_ops.h"
 #include "tool_tls.h"
 
+/*抑制 certs[0] 导致告警问题*/
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-length-bounds"
 #define ALARM_RANGE                                             \
     {                                                           \
         .int_range = { TLS_ALARM_MIN_DAYS, TLS_ALARM_MAX_DAYS } \
@@ -84,15 +87,11 @@ void *tls_alloc_args(void)
 
     tls_args->set_mode_mask = TLS_SET_ALL;
     tls_args->option_count = tls_args->options_end - tls_args->options;
-
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wzero-length-bounds"
     for (i = 0; i < tls_args->option_count; ++i) {
         opt = &tls_args->options[i];
         opt->is_set = false;
         (void)memset_s(&opt->val, sizeof(opt->val), 0, sizeof(opt->val));
     }
-#pragma GCC diagnostic pop
 
     return tls_args;
 }
@@ -103,14 +102,11 @@ void tls_free_args(struct cmd_entry *self, void *args)
     struct sub_option_entry *opt;
     unsigned int i;
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wzero-length-bounds"
     for (i = 0; i < tls_args->option_count; ++i) {
         opt = &tls_args->options[i];
         opt->val.as_str = NULL;
         FREE_BUF(opt->val.mem);
     }
-#pragma GCC diagnostic pop
     (void)self;
 }
 
@@ -121,7 +117,7 @@ int tls_assign(void *args, struct sub_option_entry *opt, value_union *arg_val)
     // 选择了一个模式后，其余模式位将被置零，从而判断选项是否冲突
     tls_args->set_mode_mask &= (unsigned int)opt->ext_data;
     if (tls_args->set_mode_mask == 0) {
-        TOOL_PRINT_ERR("Option %s conflicts with previous options.", opt->name);
+        hccn_err("Invalid input: Option %s conflict with previous options.", opt->name);
         return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
     }
 
@@ -236,7 +232,7 @@ STATIC int tool_check_cert_expired(int logic_id, struct tls_cert_show_info *show
     int ret = 0;
 
     ret = tool_get_cert_type(index, type, TLS_TYPE_LEN);
-    CHK_PRT_RETURN(ret != 0, hccn_err("tool_get_cert_type failed, ret:%d, index:%d", ret, index), ret);
+    CHK_PRT_RETURN(ret != 0, hccn_err("tool_get_cert_type failed, ret:%d, index:%u", ret, index), ret);
     TOOL_PRINT_INFO("device %d, [%s] info:\n\t subject[%s]\n\t issuer[%s]\n\t start_time[%s GMT]\n\t end_time[%s GMT]",
                     logic_id, type, show_info[index].subject, show_info[index].issuer, show_info[index].start_time,
                     show_info[index].end_time);
@@ -247,7 +243,7 @@ STATIC int tool_check_cert_expired(int logic_id, struct tls_cert_show_info *show
         return -EINVAL;
     }
     cert_end_time = mktime(&tm);
-    time(&now);
+    (void)time(&now);
     tmp = gmtime_r(&now, &tm_now);
     if (tmp == NULL) {
         hccn_err("gmtime_r failed, now:%ld", now);
@@ -263,7 +259,7 @@ STATIC int tool_check_cert_expired(int logic_id, struct tls_cert_show_info *show
         TOOL_PRINT_ERR("\t tls expiration status[2](0:normal, 1:near expiration, 2:has expired)");
         return TLS_CERT_EXPIRED_ERR;
     }
-    hccn_info("logic_id[%d] show_info[%d].tls_alarm:%u", logic_id, index, show_info[index].tls_alarm);
+    hccn_info("logic_id[%d] show_info[%u].tls_alarm:%u", logic_id, index, show_info[index].tls_alarm);
     if ((unsigned int)(cert_end_time - now) <= (show_info[index].tls_alarm * TLS_DAY_TO_S)) {
         TOOL_PRINT_INFO("\t tls expiration status[1](0:normal, 1:near expiration, 2:has expired)");
     } else {
@@ -290,7 +286,7 @@ STATIC int tool_show_tls_cert_info(int logic_id, struct tls_cert_show_info show_
         if (strlen(show_info[i].issuer) > 0) {
             ret = tool_check_cert_expired(logic_id, show_info, i);
             CHK_PRT_RETURN(ret != 0 && ret != TLS_CERT_EXPIRED_ERR,
-                           hccn_err("tool_check_cert_expired failed, ret:%d, i:%d, logic_id:%d", ret, i, logic_id),
+                           hccn_err("tool_check_cert_expired failed, ret:%d, i:%u, logic_id:%d", ret, i, logic_id),
                            ret);
         }
     }
@@ -320,7 +316,7 @@ STATIC int tool_check_tls_cfg_intergrity(struct tls_cmd_args *tls_args)
         &tls_args->ca[0],
     };
     bool set_any = false, set_all = true;
-    int i;
+    unsigned int i;
 
     for (i = 0; i < ARRAY_SIZE_COMPUTE(opt_group); ++i) {
         set_any = set_any || opt_group[i]->is_set;
@@ -337,12 +333,10 @@ STATIC int tool_check_tls_cfg_intergrity(struct tls_cmd_args *tls_args)
         return TLS_INPUT_CERT_COUNT_ERR;
     }
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wzero-length-bounds"
     if (!tls_args->pub.is_set) {
         for (i = TLS_CA1_CERT; i <= TLS_CA14_CERT; i++) {
             CHK_PRT_RETURN(tls_args->certs[i].is_set,
-                           hccn_err("CA certificate must be updated after updating pub certificate!"),
+                           hccn_err("Update CA certificate must after updating pub certificate!"),
                            TLS_CA_WITHOUT_PRI_ERR);
         }
         CHK_PRT_RETURN(!tls_args->crl.is_set, hccn_err("No certificate given!"), TLS_INPUT_CERT_COUNT_ERR);
@@ -357,7 +351,6 @@ STATIC int tool_check_tls_cfg_intergrity(struct tls_cmd_args *tls_args)
         CHK_PRT_RETURN(tls_args->certs[i].is_set, hccn_err("certificate chain is not continuous."),
                        TLS_CERT_DISCONTINOUS_ERR);
     }
-#pragma GCC diagnostic pop
 
     return 0;
 }
@@ -372,7 +365,7 @@ STATIC int tool_read_file_check_size(int type, const int len, bool is_host)
     }
 
     if ((type == TLS_PRI_KY) && (len >= KY_MAX_SIZE)) {
-        hccn_err("key size[%d] is bigger than [%d], invalid", len, KY_MAX_SIZE);
+        hccn_err("ky size[%d] is bigger than [%d], invalid", len, KY_MAX_SIZE);
         return -EFBIG;
     }
 
@@ -434,9 +427,10 @@ STATIC int tool_read_file(const char *path, const char *name, char *content, int
         goto out;
     }
 
+    size_t read_num;
     rewind(file);
-    ret = fread((void *)content, *len, 1, file); /* read a buf which size is *len */
-    if (ret != 1) {
+    read_num = fread((void *)content, *len, 1, file); /* read a buf which size is *len */
+    if (read_num != 1) {
         hccn_err("fread failed ret:%d, error:%d, ferror(fp):%d", ret, errno, ferror(file));
         ret = errno;
         goto out;
@@ -536,7 +530,7 @@ STATIC int tool_check_pwd_complexity(const char *pwd, unsigned int len)
         } else if (is_special_char(pwd[i])) {
             type[PWD_SYMBOL_INDEX] = 1;
         } else {
-            hccn_err("pwd contains invalid char at position %u", i + 1);
+            hccn_err("invalid char[%c]", pwd[i]);
             return -EINVAL;
         }
     }
@@ -553,33 +547,13 @@ STATIC int tool_check_pwd_complexity(const char *pwd, unsigned int len)
     return 0;
 }
 
-STATIC void weak_pwd_check_ret_print(int ret)
-{
-    switch (ret) {
-        case TLS_NO_WEAK_PWD_DICT:
-            TOOL_PRINT_INFO("You have not configured a weak password dictionary, please config to ensure safer");
-            break;
-        case TLS_WEAK_PWD_DICT_TOO_MANY:
-            TOOL_PRINT_ERR("You config the weak passwords exceed 10000 entries, invalid!");
-            break;
-        case TLS_WEAK_PWD_DICT_NULL:
-            TOOL_PRINT_INFO("There is nothing in weak password dictionary, please config to ensure safer");
-            break;
-        case TLS_PWD_TOO_WEAK_ERR:
-            TOOL_PRINT_ERR("The password you input is too weak, please choose another one!");
-            break;
-        default:
-            break;
-    }
-}
-
 STATIC int tool_check_pwd(char *pwd, unsigned int *len)
 {
     int ret;
 
     tool_filter_str(pwd, len, '\n');
     if (*len < PWD_MIN_LEN || *len > PWD_MAX_LEN) {
-        hccn_err("len[%u] is invalid, must be between [%d] and [%d]", *len, PWD_MIN_LEN, PWD_MAX_LEN);
+        hccn_err("len[%u] is invalid, must between [%d] and [%d]", *len, PWD_MIN_LEN, PWD_MAX_LEN);
         return TLS_PWD_LEN_INVALID_ERR;
     }
 
@@ -587,7 +561,6 @@ STATIC int tool_check_pwd(char *pwd, unsigned int *len)
     CHK_PRT_RETURN(ret != 0, hccn_err("tool_check_pwd_complexity failed, ret:0x%x", ret), ret);
 
     ret = crypto_check_weak_pwd(pwd, *len);
-    weak_pwd_check_ret_print(ret);
     if (ret != 0 && ret != TLS_NO_WEAK_PWD_DICT && ret != TLS_WEAK_PWD_DICT_NULL) {
         hccn_err("crypto_check_weak_pwd failed, ret:0x%x", ret);
         return TLS_WEAK_PWD_DICT_CHECK_FAIL;
@@ -609,7 +582,7 @@ STATIC int tool_digital_envelope_enc_data_with_symm_ky(unsigned char *in_buf, un
     info.key = symm_ky;
     info.iv = enc_info->iv;
     info.in = in_buf;
-    info.in_len = in_len;
+    info.in_len = (int)in_len;
     info.tag = enc_info->tag;
     info.tag_len = TAG_LEN;
     info.en_dec = TLS_ENC_MODE;
@@ -770,10 +743,12 @@ clear_pwd:
 
 STATIC void tool_print_read_error(const char *path, const char *filename, int ret)
 {
-    TOOL_PRINT_ERR("File %s/%s does not exist or read failed!", path, filename);
+    TOOL_PRINT_ERR("File %s/%s is not exist or read failed!", path, filename);
     hccn_err("tool_read_file for %s/%s failed, ret:%d", path, filename, ret);
 }
-
+/*抑制 certs[0] 导致告警问题*/
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-length-bounds"
 STATIC int tool_get_tls_cfg_from_file(int logic_id, struct tls_cmd_args *tls_args, struct tls_cert_ky_crl_info *tls_cfg)
 {
     const bool is_host = tls_args->host.is_set;
@@ -786,45 +761,42 @@ STATIC int tool_get_tls_cfg_from_file(int logic_id, struct tls_cmd_args *tls_arg
     if (tls_args->pri.is_set) {
         ret = tool_read_file(path, tls_args->pri.val.as_str, (char *)&(tls_cfg->ky.ky_info), &len, TLS_PRI_KY, is_host);
         CHK_PRT_RETURN(ret != 0, tool_print_read_error(path, tls_args->pri.val.as_str, ret), ret);
-        tls_cfg->mng.ky_len = len;
+        tls_cfg->mng.ky_len = (unsigned int)len;
         ret = tool_get_and_check_tls_pwd(logic_id, is_host, tls_cfg);
         CHK_PRT_RETURN(ret != 0, hccn_err("tool_get_and_check_tls_pwd failed, ret:%d", ret), ret);
     }
 
     // host侧证书不支持新证书格式
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wzero-length-bounds"
     for (i = TLS_PUB_CERT; i <= TLS_CA14_CERT; i++) {
         if (tls_args->certs[i].is_set) {
             cert_name = tls_args->certs[i].val.as_str;
-            temp_cert = is_host ? tls_cfg->certs[i].certInfo :
+            temp_cert = is_host ? tls_cfg->certs[i].cert_info :
                                   tls_cfg->ncerts[i / TLS_CA8_CERT].certs[i % TLS_CA8_CERT].ncert_info;
 
             ret = tool_read_file(path, cert_name, temp_cert, &len, i, is_host);
             if (ret != 0) {
-                TOOL_PRINT_ERR("File %s/%s does not exist or read failed!", path, cert_name);
-                hccn_err("tool_read_file for %d:%s/%s failed, ret:%d, host:%d.", i, path, cert_name, ret, is_host);
+                TOOL_PRINT_ERR("File %s/%s is not exist or read failed!", path, cert_name);
+                hccn_err("tool_read_file for %u:%s/%s failed, ret:%d, host:%d.", i, path, cert_name, ret, is_host);
                 return ret;
             }
-            tls_cfg->mng.cert_len[i] = len;
-            tls_cfg->mng.total_cert_len += len;
+            tls_cfg->mng.cert_len[i] = (unsigned int)len;
+            tls_cfg->mng.total_cert_len += (unsigned int)len;
             if (!is_host) {
                 tls_cfg->ncerts[i / TLS_CA8_CERT].ncert_count++;
             }
         }
     }
-#pragma GCC diagnostic pop
 
     if (tls_args->crl.is_set) {
         crl_name = tls_args->crl.val.as_str;
         ret = tool_read_file(path, crl_name, (char *)tls_cfg->crl.crl_info, &len, TLS_CRL, is_host);
         CHK_PRT_RETURN(ret != 0, tool_print_read_error(path, crl_name, ret), ret);
-        tls_cfg->mng.crl_len = len;
+        tls_cfg->mng.crl_len = (unsigned int)len;
     }
 
     return 0;
 }
-
+#pragma GCC diagnostic pop
 STATIC int tool_tls_handle_cfg(struct tls_cmd_args *tls_args, struct tls_cert_ky_crl_info *tls_cfg, int logic_id)
 {
     struct dsmi_info info = {0};
@@ -871,17 +843,18 @@ STATIC int tool_tls_handle_cfg(struct tls_cmd_args *tls_args, struct tls_cert_ky
     return 0;
 }
 
+/*抑制 certs[0] 导致告警问题*/
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wzero-length-bounds"
 STATIC void get_tls_cert_count(struct tls_cert_ky_crl_info *tls_cfg, struct tls_cmd_args *tls_args)
 {
     int i;
 
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wzero-length-bounds"
     for (i = TLS_PUB_CERT; i <= TLS_CA14_CERT; i++) {
         tls_cfg->mng.cert_count += (unsigned int)tls_args->certs[i].is_set;
     }
-#pragma GCC diagnostic pop
 }
+#pragma GCC diagnostic pop
 
 STATIC int tool_set_tls_cfg(struct command_context *ctx, struct tls_cmd_args *tls_args)
 {
@@ -890,7 +863,7 @@ STATIC int tool_set_tls_cfg(struct command_context *ctx, struct tls_cmd_args *tl
 
     if (tls_args->crl.is_set && !tls_args->crl.val.is_set) {
         TOOL_PRINT_ERR("param option %s missing value", tls_args->crl.name);
-        hccn_err("Setting CRL requires a value.");
+        hccn_err("CRL set require a value.");
         return TOOL_USER_INPUT_PARAM_ERR;
     }
 
@@ -1008,7 +981,7 @@ STATIC int tool_set_tls_enable(struct command_context *ctx, struct tls_cmd_args 
     ret = tool_write_conf(ctx->slot_id, "tls_enable", enable_cfg);
     CHK_PRT_RETURN(
         ret != 0, hccn_err("write cfg error. ret:%d slot_id:%d logic_id:%d", ret, ctx->slot_id, ctx->npu_info.logic_id),
-        TOOL_WRITE_CONF_ERR);
+        ret);
 
     return 0;
 }
@@ -1066,7 +1039,7 @@ STATIC int tool_clear_tls_cfg_on_device(struct command_context *ctx, const struc
     }
 
     // cleared successfully or no cert found
-    if (clear_info->clear_mode == TLS_CLEAR_ALL) {
+    if (clear_info->clear_flag == TLS_CLEAR_ALL) {
         ret = tool_del_conf(ctx->slot_id, "tls_enable");
         CHK_PRT_RETURN(
             ret != 0,
@@ -1080,7 +1053,7 @@ STATIC int tool_clear_tls_cfg_on_device(struct command_context *ctx, const struc
 
 STATIC int tool_clear_tls_cfg(struct command_context *ctx, struct tls_cmd_args *tls_args)
 {
-    struct tls_clear_info clear_info = {.clear_mode = TLS_CLEAR_ALL, .save_mode = TLS_SAVE_TO_FlASH};
+    struct tls_clear_info clear_info = {.clear_flag = TLS_CLEAR_ALL, .save_mode = TLS_SAVE_TO_FlASH};
     unsigned int size_out = 0;
     int ret;
 
@@ -1106,7 +1079,7 @@ STATIC int tool_clear_tls_cfg(struct command_context *ctx, struct tls_cmd_args *
         CHK_PRT_RETURN(ret != 0, hccn_err("clear tls cfg failed ret[%d]", ret), ret);
     } else {
         if (tls_args->crl.is_set) {
-            clear_info.clear_mode = TLS_CLEAR_CRL;
+            clear_info.clear_flag = TLS_CRL;
         }
         ret = tool_clear_tls_cfg_on_device(ctx, &clear_info);
     }
@@ -1131,11 +1104,13 @@ STATIC int tool_tls_exec(struct command_context *ctx)
     struct tls_cmd_args *tls_args = (struct tls_cmd_args *)ctx->cmd_args;
     int ret = 0;
 
-    ret = hccn_check_usr_identify();
-    CHK_PRT_RETURN(
-        ret != 0,
-        hccn_err("permission denied: only root user is allowed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id),
-        TOOL_PUBLIC_ROOT_UNSUPPORT);
+    if (tls_args == NULL || !tls_args->host.is_set) {
+        ret = hccn_check_usr_identify();
+        CHK_PRT_RETURN(
+            ret != 0,
+            hccn_err("permission denied: only root user is allowed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id),
+            TOOL_PUBLIC_ROOT_UNSUPPORT);
+    }
 
     if (ctx->mode == MODE_GET) {
         ret = tool_get_tls_cfg(ctx, tls_args);
@@ -1149,7 +1124,7 @@ STATIC int tool_tls_exec(struct command_context *ctx)
         case TLS_SET_CFG:
             ret = tool_set_tls_cfg(ctx, tls_args);
             ret = analysis_tls_ret(ret);
-            TOOL_PRINT_WARN("Please delete the private key file after updating for security considerations.");
+            TOOL_PRINT_INFO("[WARNING] Please delete the private key file after updating for security considerations.");
             CHK_PRT_RETURN(ret != 0, hccn_err("tool_set_tls_cfg failed"), ret);
             break;
         case TLS_SET_ENABLE:
@@ -1237,3 +1212,25 @@ void tool_get_tls_cmds(struct cmd_entry **cmds, unsigned int *count)
     *cmds = g_tls_cmds;
     *count = ARRAY_SIZE_COMPUTE(g_tls_cmds);
 }
+
+STATIC __attribute__((unused)) void weak_pwd_check_ret_print(int ret)
+{
+    switch (ret) {
+        case TLS_NO_WEAK_PWD_DICT:
+            TOOL_PRINT_INFO("You have not configured a weak password dictionary, please config to ensure safer");
+            break;
+        case TLS_WEAK_PWD_DICT_TOO_MANY:
+            TOOL_PRINT_ERR("You config the weak passwords exceed 10000 entries, invalid!");
+            break;
+        case TLS_WEAK_PWD_DICT_NULL:
+            TOOL_PRINT_INFO("There is nothing in weak password dictionary, please config to ensure safer");
+            break;
+        case TLS_PWD_TOO_WEAK_ERR:
+            TOOL_PRINT_ERR("The password you input is too weak, please choose another one!");
+            break;
+        default:
+            break;
+    }
+}
+/*恢复 [0]数组定义导致告警问题*/
+#pragma GCC diagnostic pop

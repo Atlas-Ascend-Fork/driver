@@ -365,9 +365,8 @@ int svm_register_lookup(struct svm_global_va *src_info, u32 peer_devid, u64 *pee
     return svm_register_node_query(&g_register_ctx[host_devid][peer_devid], src_info, peer_va);
 }
 
-static int svm_register_host_pinned_para_check(void *src_ptr, u64 size, u32 flag, u32 devid)
+static int svm_register_host_pinned_para_check(void *src_ptr, u64 size, u32 flag)
 {
-    struct svm_prop prop = {0};
     u64 va = (u64)(uintptr_t)(src_ptr);
     int ret;
 
@@ -377,31 +376,9 @@ static int svm_register_host_pinned_para_check(void *src_ptr, u64 size, u32 flag
             return ret;
         }
         if (svm_va_is_in_range(va, size)) {
-            if (!svm_dbi_is_cc_vm()) {
-                svm_run_info("HOST_PINNED only supports svm address in confidential VM. (devid=%u)\n", devid);
-                /* The error code cannot be modified: callers rely on DRV_ERROR_INVALID_VALUE */
-                return DRV_ERROR_INVALID_VALUE;
-            }
-
-            ret = svm_get_prop(va, &prop);
-            if (ret != DRV_ERROR_NONE) {
-                svm_run_info("Get svm prop not success. (ret=%d; va=0x%llx; size=0x%llx)\n", ret, va, size);
-                return DRV_ERROR_NOT_SUPPORT;
-            }
-
-            if (!svm_flag_cap_is_support_normal_free(prop.flag)) {
-                svm_run_info("HOST_PINNED only supports allocated host svm memory. (devid=%u; flag=0x%llx)\n", devid,
-                             prop.flag);
-                return DRV_ERROR_NOT_SUPPORT;
-            }
-
-            if ((prop.devid != svm_get_host_devid()) || (va < prop.start) || (size > prop.aligned_size) ||
-                ((va - prop.start) > (prop.aligned_size - size))) {
-                svm_run_info("HOST_PINNED only supports allocated host svm memory. "
-                             "(devid=%u; va=0x%llx; size=0x%llx; start=0x%llx; aligned_size=0x%llx)\n",
-                             prop.devid, va, size, prop.start, prop.aligned_size);
-                return DRV_ERROR_NOT_SUPPORT;
-            }
+            svm_err("HOST_PINNED does not support svm address. (src_va=0x%llx)\n", va);
+            /* The error code cannot be modified: callers rely on DRV_ERROR_INVALID_VALUE */
+            return DRV_ERROR_INVALID_VALUE;
         }
     }
     return 0;
@@ -465,7 +442,7 @@ static int svm_register_para_check(void *src_ptr, u64 size, u32 flag, u32 devid,
         return DRV_ERROR_PARA_ERROR;
     }
 
-    ret = svm_register_host_pinned_para_check(src_ptr, size, flag, devid);
+    ret = svm_register_host_pinned_para_check(src_ptr, size, flag);
     if (ret != 0) {
         return ret;
     }

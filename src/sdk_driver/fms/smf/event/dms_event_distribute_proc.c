@@ -25,41 +25,16 @@
 
 static add_exception_handle g_add_exception_func = NULL;
 
-// clang-format off
 #if (!defined CFG_FEATURE_NEW_EVENT_CODE)
 static struct dms_event_bbox_map g_event_bbox_map[] = {
-    {
-        .event_id = 0x80E01801U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA8028802U
-    },
-    {
-        .event_id = 0x80E01801U,
-        .assertion = DMS_EVENT_TYPE_RESUME,
-        .bbox_code = 0x98028802U
-    },
-    {
-        .event_id = 0x80E18402U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA8028801U
-    },
-    {
-        .event_id = 0x80E18401U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA4028801U
-    },
+    {.event_id = 0x80E01801U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA8028802U},
+    {.event_id = 0x80E01801U, .assertion = DMS_EVENT_TYPE_RESUME, .bbox_code = 0x98028802U},
+    {.event_id = 0x80E18402U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA8028801U},
+    {.event_id = 0x80E18401U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA4028801U},
 #ifndef CFG_SOC_PLATFORM_MINIV2
-    {
-        .event_id = 0x80fa4e00U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA607FFFFU
-    },
+    {.event_id = 0x80fa4e00U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA607FFFFU},
 #endif
-    {
-        .event_id = 0x40F84E00U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = DMS_DEVICE_HEAT_BEAT_LOST
-    },
+    {.event_id = 0x40F84E00U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = DMS_DEVICE_HEAT_BEAT_LOST},
     {
         .event_id = 0x8C0A4E00U,
         .assertion = DMS_EVENT_TYPE_OCCUR,
@@ -81,9 +56,7 @@ static struct dms_event_bbox_map g_event_bbox_map[] = {
         .bbox_code = 0x960250A1U /* tsd_daemon heartbeat recover */
     },
     {
-        .event_id = 0x8C084E00U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA4025021U /* adda heartbeat lost */
+        .event_id = 0x8C084E00U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA4025021U /* adda heartbeat lost */
     },
     {
         .event_id = 0x8C084E00U,
@@ -91,9 +64,7 @@ static struct dms_event_bbox_map g_event_bbox_map[] = {
         .bbox_code = 0x94025021U /* adda heartbeat recover */
     },
     {
-        .event_id = 0x8C0E4E00U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA4025041U /* slogd heartbeat lost */
+        .event_id = 0x8C0E4E00U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA4025041U /* slogd heartbeat lost */
     },
     {
         .event_id = 0x8C0E4E00U,
@@ -111,9 +82,7 @@ static struct dms_event_bbox_map g_event_bbox_map[] = {
         .bbox_code = 0x940250E1U /* log-daemon heartbeat recover */
     },
     {
-        .event_id = 0x8C0C4E00U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA4025061U /* sklogd heartbeat lost */
+        .event_id = 0x8C0C4E00U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA4025061U /* sklogd heartbeat lost */
     },
     {
         .event_id = 0x8C0C4E00U,
@@ -121,17 +90,13 @@ static struct dms_event_bbox_map g_event_bbox_map[] = {
         .bbox_code = 0x94025061U /* sklogd heartbeat recover */
     },
     {
-        .event_id = 0x8C124E00U,
-        .assertion = DMS_EVENT_TYPE_OCCUR,
-        .bbox_code = 0xA4025101U /* hdcd heartbeat lost */
+        .event_id = 0x8C124E00U, .assertion = DMS_EVENT_TYPE_OCCUR, .bbox_code = 0xA4025101U /* hdcd heartbeat lost */
     },
     {
         .event_id = 0x8C124E00U,
         .assertion = DMS_EVENT_TYPE_RESUME,
         .bbox_code = 0x94025101U /* hdcd heartbeat recover */
-    }
-};
-// clang-format on
+    }};
 
 static struct dms_event_bbox_map *dms_event_bbox_map(DMS_EVENT_NODE_STRU *exception_node)
 {

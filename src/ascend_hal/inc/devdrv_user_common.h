@@ -262,9 +262,7 @@ struct devdrv_manager_hccl_devinfo {
     unsigned char product_type;
     unsigned char resv1[7];
     unsigned long long real_time_ms;
-    unsigned int l2_num;
-    unsigned int hbm_num;
-    unsigned int resv2[22];
+    unsigned int resv2[24];
 };
 
 #define DEVDRV_MAX_SPEC_RESERVE 8
@@ -928,7 +926,6 @@ struct ts_group_info {
     unsigned int poolid;
     unsigned int poolid_max;
     unsigned int result;
-    unsigned char use_l2cache;
 };
 
 typedef enum {

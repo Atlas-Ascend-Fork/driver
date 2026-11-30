@@ -94,32 +94,23 @@ static const ka_pci_device_id_t devdrv_driver_tbl[] = {
     {KA_PCI_VDEVICE(HUAWEI, 0xd807), 0},
     {KA_PCI_VDEVICE(HUAWEI, 0xd808), 0},
     {DEVDRV_DIVERSITY_PCIE_VENDOR_ID, 0xd500, KA_PCI_ANY_ID, KA_PCI_ANY_ID, 0, 0, 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd809), 0},
-    {KA_PCI_VDEVICE(HUAWEI, 0xd200), 0},
     {}};
 KA_MODULE_DEVICE_TABLE(pci, devdrv_driver_tbl);
-
-static int get_adapter_connect_protocol(unsigned int dev_id)
-{
-#ifdef CFG_HOST_ENV
-    (void)dev_id;
-    /* Avoiding the issue of using dev_id=0 to obtain the connection protocol on the host side */
-#ifdef CFG_FEATURE_UB
-    return CONNECT_PROTOCOL_UB;
-#else
-    return CONNECT_PROTOCOL_PCIE;
-#endif
-#else
-    return devdrv_get_connect_protocol(dev_id);
-#endif
-}
 
 struct bus_adpater_stu *get_adapter_by_dev_id(unsigned int dev_id)
 {
     struct bus_adpater_stu *adap[] = {&g_pcie_adpat, &g_ubbus_adpat};
     int connect_type = CONNECT_PROTOCOL_UNKNOWN;
 
-    connect_type = get_adapter_connect_protocol(dev_id);
+#if (defined CFG_HOST_ENV) && (!defined CFG_FEATURE_ASCEND960_STUB)
+#ifdef CFG_FEATURE_UB
+    connect_type = CONNECT_PROTOCOL_UB;
+#else
+    connect_type = CONNECT_PROTOCOL_PCIE;
+#endif
+#else
+    connect_type = devdrv_get_connect_protocol(dev_id);
+#endif
     if ((connect_type == CONNECT_PROTOCOL_PCIE) || (connect_type == CONNECT_PROTOCOL_HCCS)) {
         ka_task_down_read(&adap[ADAPTER_PCIE_BUS]->rw_lock);
         return adap[ADAPTER_PCIE_BUS];

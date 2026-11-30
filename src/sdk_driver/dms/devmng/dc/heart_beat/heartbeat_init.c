@@ -17,6 +17,7 @@
 #include "dms/dms_notifier.h"
 #include "devdrv_common.h"
 #include "dms_define.h"
+#include "ascend_platform.h"
 #include "heart_beat.h"
 
 #define HEART_BEAT_NOTIFIER "heart_beat"

@@ -63,19 +63,33 @@ STATIC drvError_t dms_set_time_sync(void *data, struct dms_time_sync *interval_t
 
 STATIC void dms_get_iterval_seconds(struct dms_time_sync *interval_time)
 {
-    long interval;
-    time_t local;
-    time_t utc;
-    struct tm tmp_ptr = {0};
+    time_t now = 0;
+    time_t shifted = 0;
+    struct tm utc_tm = {0};
+    struct tm local_tm = {0};
 
-    (void)time(&local);
-    (void)gmtime_r(&local, &tmp_ptr);
-    utc = mktime(&tmp_ptr);
+    (void)time(&now);
+    /* gmtime_r: decompose epoch as UTC fields (timezone-independent). */
+    (void)gmtime_r(&now, &utc_tm);
 
-    interval = local - utc;
-    interval_time->interval_seconds = interval;
+    /* mktime: reinterpret UTC fields as local time -> shifted epoch.
+     * Calls tzset() internally (POSIX), so runtime /etc/localtime changes are
+     * detected. tm_isdst=0 (from gmtime_r) => standard-time offset, no DST.
+     * 'shifted' is an offset epoch, not a wall-clock local time. */
+    shifted = mktime(&utc_tm);
+    if (localtime_r(&now, &local_tm) == NULL) {
+        DMS_WARN("Unable to obtain ISDST. (now=%ld)\n", (long)now);
+        interval_time->isdst = 0;
+    } else {
+        interval_time->isdst = local_tm.tm_isdst;
+    }
 
-    DMS_DEBUG("Interval seconds between local seconds and utc. (interval=%lds)\n", interval);
+    /* now - shifted = -(standard-time offset) = -timezone, no DST.
+     * Device: sys_tz.tz_minuteswest = -interval_seconds / 60. */
+    interval_time->interval_seconds = now - shifted;
+
+    DMS_DEBUG("Interval seconds between local seconds and utc. (interval=%lds; isdst=%d)\n",
+              interval_time->interval_seconds, interval_time->isdst);
 }
 
 STATIC void *dms_time_sync_serve_thread_device(void *data)

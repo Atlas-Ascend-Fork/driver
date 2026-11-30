@@ -16,12 +16,12 @@
 
 #include <linux/types.h>
 
-typedef struct dma_param {
+struct dma_param {
     u64 host_addr;
     u64 device_addr;
     u64 size;
     u8 direction;
-} dma_param_t;
+};
 
 int dma_copy_sync(u32 logical_devid, u32 devid, u32 tsid, int pid, struct dma_param *param);
 

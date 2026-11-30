@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
+
 #include <stdio.h>
 #include <time.h>
 #include <limits.h>
@@ -16,9 +16,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
- 
+
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dsmi_network_interface.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
@@ -26,20 +27,21 @@
 #include "dcmi_log.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
+#include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_prbs_intf.h"
-
 
 #if defined DCMI_VERSION_1
 
-int check_prbs_operate_para(DCMI_PRBS_OPERATE_PARAM operate_para, void *buf)
+STATIC int check_prbs_operate_para(DCMI_PRBS_OPERATE_PARAM operate_para, void *buf)
 {
     unsigned int serdes_prbs_type = SERDES_PRBS_TYPE_MAX;
     unsigned int serdes_prbs_direction = SERDES_PRBS_DIRECTION_MAX;
     unsigned int serdes_prbs_macro_id, serdes_prbs_start_lane_id, serdes_prbs_lane_count;
 
     if ((operate_para.sub_cmd >= SERDES_PRBS_SUB_CMD_MAX) || (operate_para.main_cmd >= DSMI_SERDES_CMD_MAX)) {
-        gplog(LOG_ERR, "dcmi_prbs_operate prams is invalid, sub_cmd=[%u], main_cmd=[%u]",
-            operate_para.sub_cmd, operate_para.main_cmd);
+        gplog(LOG_ERR, "dcmi_prbs_operate prams is invalid, sub_cmd=[%u], main_cmd=[%u]", operate_para.sub_cmd,
+              operate_para.main_cmd);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
@@ -51,8 +53,8 @@ int check_prbs_operate_para(DCMI_PRBS_OPERATE_PARAM operate_para, void *buf)
         serdes_prbs_lane_count = operate_para.operate_para.set_param.param_base.serdes_prbs_lane_count;
         if ((serdes_prbs_type != SERDES_PRBS_TYPE_END && serdes_prbs_type != SERDES_PRBS_TYPE_31) ||
             (serdes_prbs_direction >= SERDES_PRBS_DIRECTION_MAX)) {
-            gplog(LOG_ERR, "serdes_prbs para is invalid, type=[%u], direction=[%u]",
-                serdes_prbs_type, serdes_prbs_direction);
+            gplog(LOG_ERR, "serdes_prbs para is invalid, type=[%u], direction=[%u]", serdes_prbs_type,
+                  serdes_prbs_direction);
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
     }
@@ -72,8 +74,8 @@ int check_prbs_operate_para(DCMI_PRBS_OPERATE_PARAM operate_para, void *buf)
     if ((serdes_prbs_start_lane_id >= MACRO_LANE_MAX_NUM) || (serdes_prbs_lane_count > MACRO_LANE_MAX_NUM) ||
         (serdes_prbs_lane_count == 0) || ((serdes_prbs_start_lane_id + serdes_prbs_lane_count) > MACRO_LANE_MAX_NUM)) {
         gplog(LOG_ERR, "operate_para is invalid, SET_CMD=[%u], direc=[%u], m_id=[%u], start_id=[%u], count=[%u]",
-            serdes_prbs_type, serdes_prbs_direction, serdes_prbs_macro_id,
-            serdes_prbs_start_lane_id, serdes_prbs_lane_count);
+              serdes_prbs_type, serdes_prbs_direction, serdes_prbs_macro_id, serdes_prbs_start_lane_id,
+              serdes_prbs_lane_count);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
@@ -85,24 +87,24 @@ int check_prbs_operate_para(DCMI_PRBS_OPERATE_PARAM operate_para, void *buf)
     return 0;
 }
 
-int check_cdr_exist(unsigned int device_logic_id, unsigned int mainboard_id, bool *if_contain_cdr_flag)
+STATIC int check_cdr_exist(unsigned int device_logic_id, unsigned int mainboard_id, bool *if_contain_cdr_flag)
 {
     int ret = 0;
     struct dsmi_board_info_stru board_info;
     // 判定是否存在cdr，若不存在则不进行cdr的操作
     if (dcmi_mainboard_is_910_93(mainboard_id)) {
-        *if_contain_cdr_flag = true;              // 天成
+        *if_contain_cdr_flag = true; // 天成
     } else {
         ret = dsmi_get_board_info(device_logic_id, &board_info);
         if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
             gplog(LOG_ERR, "call dsmi_get_board_info failed. err is %d.", ret);
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
-        if ((board_info.board_id & BOARD_ID_MASK) == A_X_BOARD_ID) {     // A+X 环境
-            *if_contain_cdr_flag = true;     // 有cdr
-        } else if ((board_info.board_id & BOARD_ID_MASK) == A_K_OR_POD_BOARD_ID) {      // A+K 或者POD
-            if ((mainboard_id != POD_A_MAINBOARD_ID) && (mainboard_id != POD_C_MAINBOARD_ID)) {     // A+K
-                *if_contain_cdr_flag = true;     // 有cdr
+        if ((board_info.board_id & BOARD_ID_MASK) == A_X_BOARD_ID) {                            // A+X 环境
+            *if_contain_cdr_flag = true;                                                        // 有cdr
+        } else if ((board_info.board_id & BOARD_ID_MASK) == A_K_OR_POD_BOARD_ID) {              // A+K 或者POD
+            if ((mainboard_id != POD_A_MAINBOARD_ID) && (mainboard_id != POD_C_MAINBOARD_ID)) { // A+K
+                *if_contain_cdr_flag = true;                                                    // 有cdr
             }
         }
     }
@@ -110,8 +112,8 @@ int check_cdr_exist(unsigned int device_logic_id, unsigned int mainboard_id, boo
     return ret;
 }
 
-int dcmi_prbs_tx_adapt_in_order(unsigned int mainboard_id, unsigned int device_logic_id,
-    int convert_logic_id, unsigned char master_flag)
+int dcmi_prbs_tx_adapt_in_order(unsigned int mainboard_id, unsigned int device_logic_id, int convert_logic_id,
+                                unsigned char master_flag)
 {
     bool is_cdr_exist = false;
     int ret = check_cdr_exist(device_logic_id, mainboard_id, &is_cdr_exist);
@@ -130,7 +132,7 @@ int dcmi_prbs_tx_adapt_in_order(unsigned int mainboard_id, unsigned int device_l
 }
 
 int dcmi_prbs_rx_adapt_in_order(unsigned int mainboard_id, int device_logic_id, int convert_logic_id,
-    unsigned char master_flag)
+                                unsigned char master_flag)
 {
 #define PRBS_RX_SLEEP_TIME 3
     bool is_cdr_exist = false;
@@ -142,7 +144,7 @@ int dcmi_prbs_rx_adapt_in_order(unsigned int mainboard_id, int device_logic_id, 
 
     if (is_cdr_exist == false) {
         gplog(LOG_INFO, "this device has no cdr, do serdes adapt, device_logic_id=[%d], convert_logic_id=[%d]ret=[%d]",
-            device_logic_id, convert_logic_id, ret);
+              device_logic_id, convert_logic_id, ret);
         goto serdes_adapt;
     }
 
@@ -150,7 +152,7 @@ int dcmi_prbs_rx_adapt_in_order(unsigned int mainboard_id, int device_logic_id, 
     ret = dsmi_prbs_adapt_in_order(PRBS_RX_RETIMER_MEDIA_ADAPT, convert_logic_id, master_flag);
     if (ret != 0) {
         gplog(LOG_ERR, "dsmi_prbs_rx_retimer_media_adapt failed, device_logic_id=[%d], convert_logic_id=[%d, ]ret=[%d]",
-            device_logic_id, convert_logic_id, ret);
+              device_logic_id, convert_logic_id, ret);
         return ret;
     }
 
@@ -161,7 +163,7 @@ serdes_adapt:
 }
 
 STATIC int dcmi_a900_a3_convert_logic_id(unsigned int logic_id, unsigned int mainboard_id,
-    unsigned int *convert_logic_id, unsigned char *master_flag)
+                                         unsigned int *convert_logic_id, unsigned char *master_flag)
 {
     int ret = 0;
     unsigned int phy_id = 0;
@@ -214,7 +216,7 @@ STATIC int dcmi_set_cdr_mode_operate(int device_logic_id, int port, unsigned cha
 
         if (ret != 0 && ret != EOPNOTSUPP) {
             gplog(LOG_ERR, "cdr adaptive set failed, device_logic_id=[%d], mode=[%d], port=[%d], ret=[%d], count=[%d]",
-                device_logic_id, mode, port, ret, retry_count);
+                  device_logic_id, mode, port, ret, retry_count);
             return ret;
         } else {
             break;
@@ -267,7 +269,7 @@ STATIC int dcmi_prbs_set_open_adapt(int device_logic_id, unsigned int mainboard_
     ret = dcmi_a900_a3_convert_logic_id(device_logic_id, mainboard_id, &convert_logic_id, &master_flag);
     if (ret != 0) {
         gplog(LOG_ERR, "dcmi_a900_a3_convert_logic_id failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-            device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+              device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
         return ret;
     }
 
@@ -324,7 +326,7 @@ STATIC int dcmi_prbs_open_operate(int device_logic_id, unsigned int mainboard_id
     int ret = dcmi_prbs_set_close_adapt(device_logic_id, mainboard_id, operate_para);
     if (ret != 0) {
         gplog(LOG_ERR, "dcmi_prbs_set_close_adapt failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-            device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+              device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
         return ret;
     }
 
@@ -332,7 +334,7 @@ STATIC int dcmi_prbs_open_operate(int device_logic_id, unsigned int mainboard_id
     ret = dcmi_a900_a3_convert_logic_id(device_logic_id, mainboard_id, &convert_logic_id, &master_flag);
     if (ret != 0) {
         gplog(LOG_ERR, "dcmi_a900_a3_convert_logic_id failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-            device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+              device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
         return ret;
     }
 
@@ -341,14 +343,14 @@ STATIC int dcmi_prbs_open_operate(int device_logic_id, unsigned int mainboard_id
         ret = dsmi_set_serdes_info(device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, buf, buf_size);
         if (ret != 0) {
             gplog(LOG_ERR, "dsmi_set_serdes_info failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return ret;
         }
 
         ret = dcmi_prbs_tx_adapt_in_order(mainboard_id, device_logic_id, convert_logic_id, master_flag);
         if (ret != 0) {
             gplog(LOG_ERR, "dcmi_prbs_tx_adapt_in_order failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return ret;
         }
     }
@@ -358,14 +360,14 @@ STATIC int dcmi_prbs_open_operate(int device_logic_id, unsigned int mainboard_id
         ret = dcmi_prbs_rx_adapt_in_order(mainboard_id, device_logic_id, convert_logic_id, master_flag);
         if (ret != 0) {
             gplog(LOG_ERR, "dcmi_prbs_rx_adapt_in_order failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return ret;
         }
 
         ret = dsmi_set_serdes_info(device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, buf, buf_size);
         if (ret != 0) {
             gplog(LOG_ERR, "dsmi_set_serdes_info failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return ret;
         }
     }
@@ -379,12 +381,12 @@ int dcmi_prbs_set_operate(int device_logic_id, unsigned int mainboard_id, DCMI_P
     int ret;
     unsigned int prbs_type = operate_para.operate_para.set_param.serdes_prbs_type;
 
-    if (prbs_type == SERDES_PRBS_TYPE_END) {  // 关闭打流场景，需要先关闭打流再打开自适应
+    if (prbs_type == SERDES_PRBS_TYPE_END) { // 关闭打流场景，需要先关闭打流再打开自适应
         // 关闭打流
         ret = dsmi_set_serdes_info(device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, buf, buf_size);
         if (ret != 0) {
             gplog(LOG_ERR, "dsmi_set_serdes_info failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return ret;
         }
 
@@ -392,10 +394,10 @@ int dcmi_prbs_set_operate(int device_logic_id, unsigned int mainboard_id, DCMI_P
         ret = dcmi_prbs_set_open_adapt(device_logic_id, mainboard_id, operate_para);
         if (ret != 0) {
             gplog(LOG_ERR, "dcmi_prbs_set_open_adapt failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return ret;
         }
-    } else {    // 开启打流，需要先关闭自适应再开启打流
+    } else { // 开启打流，需要先关闭自适应再开启打流
         return dcmi_prbs_open_operate(device_logic_id, mainboard_id, operate_para, buf, buf_size);
     }
 
@@ -407,8 +409,8 @@ int dcmi_prbs_get_dev_mainboard_id(int card_id, int device_id, int *device_logic
     int ret;
     ret = dcmi_get_device_logic_id(device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. card_id=[%d], device_id=[%d], ret=[%d]",
-              card_id, device_id, ret);
+        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. card_id=[%d], device_id=[%d], ret=[%d]", card_id,
+              device_id, ret);
         return ret;
     }
 
@@ -422,6 +424,20 @@ int dcmi_prbs_get_dev_mainboard_id(int card_id, int device_id, int *device_logic
     return 0;
 }
 
+STATIC bool dcmi_support_prbs_operation(unsigned int mainboard_id)
+{
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
+        return FALSE;
+    }
+
+    if (dcmi_mainboard_is_a9000_a3_superpod(mainboard_id) || (mainboard_id == POD_A_MAINBOARD_ID) ||
+        dcmi_board_chip_type_is_ascend_910b_300i_a2()) {
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 int dcmi_prbs_operate(int card_id, int device_id, DCMI_PRBS_OPERATE_PARAM operate_para,
                       DCMI_PRBS_OPERATE_RESULT *operate_result)
 {
@@ -433,7 +449,7 @@ int dcmi_prbs_operate(int card_id, int device_id, DCMI_PRBS_OPERATE_PARAM operat
 
     if (!(dcmi_is_in_privileged_docker_root() || dcmi_is_in_phy_machine_root() || dcmi_is_in_vm_root())) {
         gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
-            " or privileged docker can call this api.");
+                      " or privileged docker can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
@@ -448,9 +464,8 @@ int dcmi_prbs_operate(int card_id, int device_id, DCMI_PRBS_OPERATE_PARAM operat
         return ret;
     }
 
-    if (dcmi_mainboard_is_a9000_a3_superpod(mainboard_id) || (mainboard_id == POD_A_MAINBOARD_ID)
-            || dcmi_board_chip_type_is_ascend_910b_300i_a2() || dcmi_board_chip_type_is_ascend_950()) {
-        gplog(LOG_ERR, "This device does not support prbs operate.");
+    if (!dcmi_support_prbs_operation(mainboard_id)) {
+        gplog(LOG_ERR, "This device does not support prbs operation.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -465,7 +480,7 @@ int dcmi_prbs_operate(int card_id, int device_id, DCMI_PRBS_OPERATE_PARAM operat
         ret = dcmi_prbs_set_operate(device_logic_id, mainboard_id, operate_para, buf, buf_size);
         if (ret != 0) {
             gplog(LOG_ERR, "dcmi_prbs_set_operate failed, logic_id=[%d], main_cmd=[%u], sub_cmd=[%u] ret=[%d]",
-                device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
+                  device_logic_id, operate_para.main_cmd, operate_para.sub_cmd, ret);
             return dcmi_convert_error_code(ret);
         }
     } else {

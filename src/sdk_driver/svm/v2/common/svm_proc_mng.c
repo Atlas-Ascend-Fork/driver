@@ -31,10 +31,6 @@
 #include "svm_heap_mng.h"
 #include "svm_vmma_mng.h"
 #include "svm_dynamic_addr.h"
-#ifndef UVM_OPEN
-#include "svm_heap_mng.h"
-#include "svm_define.h"
-#endif
 struct devmm_proc_node {
     struct devmm_svm_process svm_proc;
     ka_hlist_node_t link;
@@ -147,163 +143,6 @@ static void devmm_init_svm_proc_heaps(struct devmm_svm_process *svm_proc)
     ka_task_init_rwsem(&svm_proc->heap_sem);
 }
 
-static void devmm_init_soma_heap_common(struct devmm_svm_heap *soma_heap)
-{
-    soma_heap->start = DEVMM_SOMA_MEM_START;
-    soma_heap->heap_size = DEVMM_SOMA_MEM_SIZE;
-    soma_heap->chunk_page_size = DEVMM_HUGE_PAGE_SIZE;
-    soma_heap->used_mask = (unsigned long *)(void *)(soma_heap + 1);
-    atomic64_set(&soma_heap->occupy_cnt, 0);
-    soma_heap->is_invalid = false;
-    soma_heap->heap_type = DEVMM_HEAP_HUGE_PAGE;
-    soma_heap->heap_sub_type = SUB_SOMA_TYPE;
-}
-
-static int devmm_alloc_and_init_soma_heap(struct devmm_svm_process *svm_proc)
-{
-    struct devmm_svm_heap *soma_heap = NULL;
-    int ret;
-
-    soma_heap = devmm_kvzalloc(sizeof(*soma_heap));
-    if (soma_heap == NULL) {
-#ifndef EMU_ST
-        devmm_drv_err("Alloc soma_heap fail. (heap_struct_size=%zu; hostpid=%d; devid=%d; vfid=%d)\n",
-                      sizeof(*soma_heap), svm_proc->process_id.hostpid, svm_proc->process_id.devid,
-                      svm_proc->process_id.vfid);
-#endif
-        return -ENOMEM;
-    }
-
-    svm_proc->soma_heap = soma_heap;
-    devmm_init_soma_heap_common(soma_heap);
-
-    ret = devmm_vmma_mng_init(&soma_heap->vmma_mng, soma_heap->start, soma_heap->heap_size);
-    if (ret != 0) {
-#ifndef EMU_ST
-        devmm_drv_err("vmma_mng init fail.\n");
-        devmm_kvfree(soma_heap);
-        svm_proc->soma_heap = NULL;
-#endif
-        return ret;
-    }
-
-    return 0;
-}
-
-static int devmm_create_svm_proc_soma_heap(struct devmm_svm_process *svm_proc)
-{
-    struct devmm_svm_heap *soma_heap = NULL;
-    int ret;
-
-    svm_proc->soma_start_addr = DEVMM_SOMA_MEM_START;
-    svm_proc->soma_end_addr = DEVMM_SOMA_MEM_START + DEVMM_SOMA_MEM_SIZE;
-
-    ret = devmm_alloc_and_init_soma_heap(svm_proc);
-    if (ret != 0) {
-        return ret;
-    }
-
-    /* Device does not require page bitmap allocation */
-    if (devmm_get_end_type() == DEVMM_END_DEVICE) {
-        return 0;
-    }
-
-    soma_heap = svm_proc->soma_heap;
-    ret = devmm_alloc_new_heap_pagebitmap(soma_heap);
-    if (ret != 0) {
-#ifndef EMU_ST
-        devmm_drv_err("devmm_alloc_new_heap_pagebitmap fail. (soma_start=0x%llx; soma_size=%llu; chunk_size=%u; "
-                      "hostpid=%d; devid=%d; vfid=%d)\n",
-                      soma_heap->start, soma_heap->heap_size, soma_heap->chunk_page_size, svm_proc->process_id.hostpid,
-                      svm_proc->process_id.devid, svm_proc->process_id.vfid);
-        devmm_kvfree(soma_heap);
-        svm_proc->soma_heap = NULL;
-#endif
-        return ret;
-    }
-
-    return 0;
-}
-
-static void devmm_destroy_svm_proc_soma_heap(struct devmm_svm_process *svm_proc)
-{
-    struct devmm_svm_heap *soma_heap;
-    soma_heap = svm_proc->soma_heap;
-    svm_proc->soma_heap = NULL;
-    if (soma_heap == NULL) {
-        return;
-    }
-
-    devmm_free_heap_pagebitmap_ref(soma_heap);
-
-    devmm_kvfree(soma_heap);
-}
-
-#ifndef UVM_OPEN
-static int devmm_create_svm_proc_uvm_heap(struct devmm_svm_process *svm_proc)
-{
-    u32 i;
-    struct devmm_uvm_heap *uvm_heap = NULL;
-
-    // Device does not require uvm heap
-    if (devmm_get_end_type() == DEVMM_END_DEVICE) {
-        svm_proc->uvm_heap = NULL;
-        svm_proc->uvm_exiting = false;
-        INIT_LIST_HEAD(&svm_proc->uvm_scan_list_node);
-        svm_proc->uvm_next_scan_addr = DEVMM_UVM_MEM_START;
-        ka_hash_init(svm_proc->uvm_trans_page_hashtable);
-        ka_task_mutex_init(&svm_proc->uvm_ht_lock);
-        return 0;
-    }
-
-    uvm_heap = devmm_kvzalloc(sizeof(struct devmm_uvm_heap));
-    if (uvm_heap == NULL) {
-        devmm_drv_err("Devmm_kvzalloc uvm heap fail.\n");
-        return -ENOMEM;
-    }
-
-    svm_proc->uvm_heap = uvm_heap;
-    svm_proc->uvm_start_addr = DEVMM_UVM_MEM_START;
-    svm_proc->uvm_end_addr = DEVMM_UVM_MEM_START + DEVMM_UVM_MEM_SIZE;
-    svm_proc->uvm_heap->start = DEVMM_UVM_MEM_START;
-    svm_proc->uvm_heap->heap_size = DEVMM_UVM_MEM_SIZE;
-    svm_proc->uvm_heap->chunk_page_size = DEVMM_UVM_PAGE_SIZE;
-    svm_proc->uvm_heap->max_used_page = 0;
-    ka_task_rwlock_init(&svm_proc->uvm_heap->uvm_heap_lock);
-    memset_s(svm_proc->uvm_heap->invalid_devices, sizeof(svm_proc->uvm_heap->invalid_devices), 0,
-             sizeof(svm_proc->uvm_heap->invalid_devices));
-    memset_s(svm_proc->uvm_heap->page_bitmaps, sizeof(svm_proc->uvm_heap->page_bitmaps), 0,
-             sizeof(svm_proc->uvm_heap->page_bitmaps));
-    memset_s(svm_proc->uvm_heap->page_maps, sizeof(svm_proc->uvm_heap->page_maps), 0,
-             sizeof(svm_proc->uvm_heap->page_maps));
-    memset_s(svm_proc->uvm_heap->device_bitmaps, sizeof(svm_proc->uvm_heap->device_bitmaps), 0,
-             sizeof(svm_proc->uvm_heap->device_bitmaps));
-    memset_s(svm_proc->uvm_heap->access_by_bitmaps, sizeof(svm_proc->uvm_heap->access_by_bitmaps), 0,
-             sizeof(svm_proc->uvm_heap->access_by_bitmaps));
-    ka_hash_init(svm_proc->uvm_trans_page_hashtable);
-    ka_task_mutex_init(&svm_proc->uvm_ht_lock);
-
-    for (i = 0; i < DEVMM_UVM_PAGE_NUM; i++) {
-        ka_task_init_rwsem(&svm_proc->uvm_heap->lock_array[i]);
-    }
-
-    for (i = 0; i <= DEVMM_UVM_MAX_DEVICE_NUM; i++) {
-        ka_base_atomic64_set(&svm_proc->uvm_heap->page_cnt_status.page_num[i], 0);
-    }
-
-    return 0;
-}
-
-static void devmm_destroy_svm_proc_uvm_heap(struct devmm_svm_process *svm_proc)
-{
-    if (devmm_get_end_type() == DEVMM_END_DEVICE || svm_proc->uvm_heap == NULL) {
-        return;
-    }
-
-    devmm_kvfree(svm_proc->uvm_heap);
-    svm_proc->uvm_heap = NULL;
-}
-#endif
 static void devmm_init_svm_proc_vmas(struct devmm_svm_process *svm_proc)
 {
     u32 i;
@@ -432,10 +271,7 @@ static void devmm_init_svm_proc_support_host_giant_page(struct devmm_svm_process
 {
     svm_proc->is_enable_host_giant_page = devmm_support_host_giant_page();
 }
-static void devmm_init_svm_proc_soma_clean_resource_callback(struct devmm_svm_process *svm_proc)
-{
-    svm_proc->soma_clean_resource_handler = NULL;
-}
+
 static int devmm_init_svm_proc_host_pin_heap(struct devmm_svm_process *svm_proc)
 {
     int ret;
@@ -465,9 +301,7 @@ static int devmm_init_svm_proc_host_pin_heap(struct devmm_svm_process *svm_proc)
         if (devmm_alloc_new_heap_pagebitmap(heap) != 0) {
             devmm_drv_err("Devmm_alloc_new_heap_pagebitmap for host pin error.\n");
             devmm_kvfree(heap);
-#ifndef EMU_ST
-            return -ENOMEM;
-#endif
+            return ret;
         }
     }
 
@@ -511,7 +345,6 @@ STATIC int devmm_init_svm_proc(struct devmm_svm_process *svm_proc)
     devmm_srcu_work_init(&svm_proc->srcu_work);
     devmm_phy_addr_blk_mng_init(&svm_proc->phy_addr_blk_mng);
     svm_da_init(svm_proc);
-    devmm_init_svm_proc_soma_clean_resource_callback(svm_proc);
     ret = devmm_init_svm_proc_host_pin_heap(svm_proc);
     if (ret != 0) {
         devmm_drv_err("devmm init host pin heap failed : %d\n", ret);
@@ -548,20 +381,6 @@ struct devmm_svm_process *devmm_alloc_svm_proc(void)
         return NULL;
     }
     svm_proc->proc_idx = (u32)ka_base_atomic_inc_return(&proc_idx);
-#ifndef UVM_OPEN
-    ret = devmm_create_svm_proc_uvm_heap(svm_proc);
-    if (ret != 0) {
-        devmm_drv_err("Uvm heap init fail. (ret=%d)\n", ret);
-        devmm_kvfree(svm_proc_node);
-        return NULL;
-    }
-#endif
-    ret = devmm_create_svm_proc_soma_heap(svm_proc);
-    if (ret != 0) {
-        devmm_drv_err("Soma proc init fail. (ret=%d)\n", ret);
-        devmm_kvfree(svm_proc_node);
-        return NULL;
-    }
     return svm_proc;
 }
 
@@ -574,10 +393,6 @@ void devmm_free_svm_proc(struct devmm_svm_process *svm_proc)
                     svm_proc->devpid, svm_proc->notifier_reg_flag, svm_proc->proc_idx);
 
     devmm_destroy_svm_proc_host_pin_heap(svm_proc);
-#ifndef UVM_OPEN
-    devmm_destroy_svm_proc_uvm_heap(svm_proc);
-#endif
-    devmm_destroy_svm_proc_soma_heap(svm_proc);
     devmm_del_process_id_list(&svm_proc->proc_id_head);
     devmm_kvfree(node);
 }
@@ -1212,8 +1027,10 @@ int devmm_alloc_svm_proc_set_to_file(ka_file_t *file)
 
     devmm_set_svm_proc_state(svm_proc, DEVMM_SVM_PRE_INITING_FLAG);
     ((struct devmm_private_data *)ka_fs_get_file_private_data(file))->process = svm_proc;
+#ifndef EMU_ST
     devmm_drv_debug("Devmm_set_process details. (status=%u; proc_idx=%u)\n", svm_proc->notifier_reg_flag,
                     svm_proc->proc_idx);
+#endif
     return 0;
 }
 

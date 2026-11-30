@@ -126,7 +126,7 @@ int que_rx_send_ack_and_wait(struct que_tgt_proc *tgt_proc, unsigned long long i
         return ret;
     }
 
-    if ((cr.status == URMA_CR_ACK_TIMEOUT_ERR) || (cr.status == URMA_CR_REM_DATA_POISON)) {
+    if (cr.status == URMA_CR_ACK_TIMEOUT_ERR) {
         ret = que_recreate_jfs(ack_send_jfs->attr.jfs_depth, ack_send_jfs->jfc_s, ack_send_jfs->devid,
                                ack_send_jfs->jfs, d2d_flag);
         if (que_unlikely(ret != DRV_ERROR_NONE)) {
@@ -939,7 +939,7 @@ void que_tgt_pkt_proc_ex(struct que_tgt_proc *tgt_proc, int cr_status)
         goto ack;
     }
 
-    if ((cr_status == URMA_CR_ACK_TIMEOUT_ERR) || (cr_status == URMA_CR_REM_DATA_POISON)) {
+    if (cr_status == URMA_CR_ACK_TIMEOUT_ERR) {
         ret = que_recreate_jfs(tgt_proc->data_read_jetty->attr.jfs_depth, tgt_proc->data_read_jetty->jfc_s,
                                tgt_proc->data_read_jetty->devid, &tgt_proc->data_read_jetty->jfs, tgt_proc->d2d_flag);
         if (que_unlikely(ret != DRV_ERROR_NONE)) {

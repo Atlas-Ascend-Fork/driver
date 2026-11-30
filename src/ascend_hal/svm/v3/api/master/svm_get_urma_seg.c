@@ -171,7 +171,7 @@ static int svm_get_seg_token_info(u32 dev_id, u64 va, u64 range_end, struct svm_
     }
 
     /* Clip prop range to the requested [va, range_end) range. */
-    info->seg_start = (prop.start > va) ? prop.start : va;
+    info->seg_start = va;
     info->seg_end = (prop.start + prop.size < range_end) ? (prop.start + prop.size) : range_end;
     info->next_va = prop.start + prop.size;
 

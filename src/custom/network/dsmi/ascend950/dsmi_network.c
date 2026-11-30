@@ -10,27 +10,24 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include "securec.h"
 #include "ds_data.h"
 #include "ds_net_interface.h"
-#include "securec.h"
 #include "hccn_log.h"
 #include "ascend_hal_error.h"
-#include "dsmi_network.h"
 #include "dsmi_common_product.h"
 #include "comm_channel.h"
+#include "comm_channel_ext.h"
 #include "tool_product.h"
 #include "tool_comm.h"
 #include "tool_cfg_ops.h"
 #include "dsmi_common_interface.h"
-
-/* Forward declaration: defined in dsmi_cfg_ops.c, no dedicated header */
-struct command_context;
-bool is_ipaddr_conflict(struct command_context *ctx);
+#include "dsmi_network.h"
 
 #define DSMI_MAX_IP_VAL_LEN 48
 #define BANDWIDTH_STR_MAXLEN 100
-EXPORT_FUNCTION int dsmi_get_ub_bandwidth(int device_id, int udie_id, int port_id,
-                                          unsigned int time_interval, struct ub_bandwidth_t *bw)
+EXPORT_FUNCTION int dsmi_get_ub_bandwidth(int device_id, int udie_id, int port_id, unsigned int time_interval,
+                                          struct ub_bandwidth_t *bw)
 {
     unsigned int size_out = sizeof(struct ub_bottom_bandwidth_t);
     struct ub_bottom_bandwidth_t data = {0};
@@ -44,8 +41,8 @@ EXPORT_FUNCTION int dsmi_get_ub_bandwidth(int device_id, int udie_id, int port_i
 
     ctx.udie_id = udie_id;
     ctx.port_id = port_id;
-    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context),
-                   (char *)&time_interval, sizeof(unsigned int), (char *)&data, &size_out);
+    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), (char *)&time_interval, sizeof(unsigned int),
+                   (char *)&data, &size_out);
     ret = dsmi_exe_get_info(device_id, DS_GET_UB_BANDWIDTH, &info);
     if (ret != 0) {
         hccn_err("dsmi get bandwidth failed. (ret=%d)", ret);
@@ -58,11 +55,11 @@ EXPORT_FUNCTION int dsmi_get_ub_bandwidth(int device_id, int udie_id, int port_i
 }
 
 EXPORT_FUNCTION int dsmi_get_device_ub_ping_info(int device_id, struct dcmi_ub_ping_operate *ping_args,
-    struct ub_ping_result* ping_result)
+                                                 struct ub_ping_result *ping_result)
 {
     int ret;
-    struct command_context ctx = { 0 };
-    struct ub_ping_operate ping_info = { 0 };
+    struct command_context ctx = {0};
+    struct ub_ping_operate ping_info = {0};
 
     ping_info.ub_pair_num = 1;
     if (ping_args == NULL || ping_result == NULL) {
@@ -80,7 +77,7 @@ EXPORT_FUNCTION int dsmi_get_device_ub_ping_info(int device_id, struct dcmi_ub_p
         hccn_err("pkt_size is invalid. (pkt_size=%d)", ping_args->pkt_size);
         return DRV_ERROR_INVALID_VALUE;
     }
-    ping_info.pkt_size = ping_args->pkt_size == 0? DEFAULT_PKT_SIZE : ping_args->pkt_size;
+    ping_info.pkt_size = ping_args->pkt_size == 0 ? DEFAULT_PKT_SIZE : ping_args->pkt_size;
 
     if (ping_args->pkt_send_num < 0 || ping_args->pkt_send_num > MAX_PING_PKT_NUM) {
         hccn_err("pkt_send_num is invalid. (pkt_send_num=%d)", ping_args->pkt_send_num);
@@ -92,7 +89,7 @@ EXPORT_FUNCTION int dsmi_get_device_ub_ping_info(int device_id, struct dcmi_ub_p
         hccn_err("timeout is invalid. (timeout=%d)", ping_args->timeout);
         return DRV_ERROR_INVALID_VALUE;
     }
-    ping_info.timeout = ping_args->timeout == 0 ? DEFAULT_TIMEOUT_TIME  : ping_args->timeout;
+    ping_info.timeout = ping_args->timeout == 0 ? DEFAULT_TIMEOUT_TIME : ping_args->timeout;
 
     ret = strcpy_s(ping_info.ub_pair_info.src_addr, MAX_EID_NUM, ping_args->ub_pair_info.src_addr);
     if (ret != 0) {
@@ -176,50 +173,56 @@ EXPORT_FUNCTION int dsmi_get_device_netdev_list_info(int dev_id, struct dsmi_net
 {
     struct command_context ctx = {0};
     struct dsmi_info info = {0};
-    struct dsmi_netdev_info_data result_data = {0};
-    unsigned int size = 0;
+    struct dsmi_netdev_info_data *result_data = NULL;
+    unsigned int size = sizeof(struct dsmi_netdev_info_data);
     int i;
     int ret;
-    int err;
 
-    size = sizeof(struct dsmi_netdev_info_data);
-    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), NULL, 0, (char *)&result_data, &size);
+    result_data = (struct dsmi_netdev_info_data *)calloc(1, sizeof(struct dsmi_netdev_info_data));
+    if (result_data == NULL) {
+        hccn_err("Failed to allocate memory for netdev info data");
+        return DRV_ERROR_INNER_ERR;
+    }
+
+    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), NULL, 0, (char *)result_data, &size);
 
     ret = dsmi_exe_get_info(dev_id, DS_GET_ALL_NETDEV_INFO, &info);
     if (ret != 0) {
         hccn_err("dsmi get device netdev list info failed. (ret=%d)", ret);
-        return ret;
+        goto cleanup;
     }
-    if (result_data.num == 0) {
+    if (result_data->num == 0) {
         hccn_err("dsmi get device netdev list info failed. (num=0)");
-        return DRV_ERROR_INNER_ERR;
+        ret = DRV_ERROR_INNER_ERR;
+        goto cleanup;
     }
 
     netdev_list_info->netdev_nums = 0;
-    for (i = 0; i < result_data.num; i++) {
+    for (i = 0; (unsigned int)i < result_data->num; i++) {
         if (netdev_list_info->netdev_nums >= NETDEV_MAX_NUM) {
             hccn_err("Maximum netdevs reached (%d)", NETDEV_MAX_NUM);
-            return DRV_ERROR_PARA_ERROR;
+            ret = DRV_ERROR_PARA_ERROR;
+            goto cleanup;
         }
 
-        if (result_data.data[i].is_bond == 1) {
-            err = strncpy_s(netdev_list_info->netdev_name[netdev_list_info->netdev_nums],
-                            IFNAMSIZ,
-                            result_data.data[i].ifname,
-                            IFNAMSIZ - 1);
-            if (err != 0) {
-                hccn_err("device_netdev_list_info strncpy fail,err:(%d)", err);
-                return err;
+        if (result_data->data[i].is_bond == 1) {
+            ret = strncpy_s(netdev_list_info->netdev_name[netdev_list_info->netdev_nums], IFNAMSIZ,
+                            result_data->data[i].ifname, IFNAMSIZ - 1);
+            if (ret != 0) {
+                hccn_err("device_netdev_list_info strncpy fail,ret:(%d)", ret);
+                goto cleanup;
             }
             netdev_list_info->netdev_nums++;
         }
     }
-
-    return 0;
+cleanup:
+    free(result_data);
+    result_data = NULL;
+    return ret;
 }
 
 EXPORT_FUNCTION int dsmi_get_netdev_gateway(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
-    struct dsmi_ip_addr *gateway_addr)
+                                            struct dsmi_ip_addr *gateway_addr)
 {
     int ret = 0;
     struct command_context ctx = {0};
@@ -262,8 +265,42 @@ EXPORT_FUNCTION int dsmi_get_netdev_gateway(int logic_id, const char *netdev_nam
     return 0;
 }
 
+/* 当前底层未返回精细化错误码，无法识别具体是类型的报错，所以这里另加函数判断是否为重复设置网关 */
+STATIC bool check_dsmi_gateway_is_duplicate(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
+                                            unsigned int *old_gw, const unsigned char *gateway_set)
+{
+    int ret;
+    struct dsmi_ip_addr gateway_addr = {0};
+
+    ret = dsmi_get_netdev_gateway(logic_id, netdev_name, netdev_name_len, &gateway_addr);
+    CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get bond gateway address failed. (ret=%d)", ret), false);
+
+    ret = memcpy_s(old_gw, sizeof(unsigned int), gateway_addr.u_addr.ip4, DSMI_NETDEV_IPV4_LEN);
+    CHK_PRT_RETURN(ret != 0, hccn_err("memcpy_s for gateway_addr failed. (ret=%d)", ret), false);
+
+    if (memcmp(gateway_addr.u_addr.ip4, gateway_set, sizeof(gateway_addr.u_addr.ip4)) == 0) {
+        return true;
+    }
+
+    return false;
+}
+
+STATIC int dsmi_del_gateway_exec(struct command_context *ctx, unsigned int gw_ip)
+{
+    unsigned int gw_addr = gw_ip;
+    struct dsmi_info info = {0};
+    unsigned int size = 0;
+    int ret;
+
+    DSMI_FILL_INFO(info, (char *)&gw_addr, sizeof(unsigned int), NULL, 0, NULL, &size);
+    ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_DEL_DEFAULT_GATEWAY, &info);
+    CHK_PRT_RETURN(ret != 0, hccn_err("dsmi del default gateway failed, ret:%d", ret), ret);
+
+    return ret;
+}
+
 EXPORT_FUNCTION int dsmi_set_netdev_gateway(int logic_id, const char *netdev_name, unsigned int netdev_name_len,
-    struct dsmi_ip_addr *gateway_addr)
+                                            struct dsmi_ip_addr *gateway_addr)
 {
     int ret = 0;
     struct dsmi_board_info_stru pboard_info = {0};
@@ -272,37 +309,40 @@ EXPORT_FUNCTION int dsmi_set_netdev_gateway(int logic_id, const char *netdev_nam
     struct dsmi_info info = {0};
     char ip_str[INET_ADDRSTRLEN] = {0};
     unsigned int size = 0;
+    unsigned int old_gw = INVALID_GW;
 
     if (netdev_name == NULL || gateway_addr == NULL) {
         hccn_err("Input param is invalid, netdev_name or gateway_addr is NULL.");
         return DRV_ERROR_INVALID_VALUE;
     }
 
-    ret = memcpy_s(&gw_args.gw_addr.ip_addr, sizeof(gw_args.gw_addr.ip_addr),
-        gateway_addr->u_addr.ip4, sizeof(gateway_addr->u_addr.ip4));
-    CHK_PRT_RETURN(ret != 0, hccn_err("memcpy_s for gateway_addr failed. (ret=%d)", ret), ret);
-
     ret = dsmi_get_board_info(logic_id, &pboard_info);
-    if (ret != 0) {
-        hccn_err("dsmi get board info failed. (ret=%d)", ret);
-        return ret;
-    }
+    CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get board info failed. (ret=%d)", ret), ret);
     ctx.slot_id = (int)pboard_info.slot_id;
-    ctx.cmd_args = (void *)&gw_args;
-    ctx.npu_info.logic_id = logic_id;
-    ret = strncpy_s(ctx.dev_name, sizeof(ctx.dev_name), netdev_name, netdev_name_len);
-    if (ret != 0) {
-        hccn_err("strncpy_s for netdev_name failed. (ret=%d)", ret);
-        return ret;
-    }
 
-    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context),
-        (char *)ctx.cmd_args, sizeof(struct dsmi_gateway_cmd_args), NULL, &size);
+    if (check_dsmi_gateway_is_duplicate(logic_id, netdev_name, netdev_name_len, &old_gw, gateway_addr->u_addr.ip4) ==
+        false) {
+        ret = memcpy_s(&gw_args.gw_addr.ip_addr, sizeof(gw_args.gw_addr.ip_addr), gateway_addr->u_addr.ip4,
+                       sizeof(gateway_addr->u_addr.ip4));
+        CHK_PRT_RETURN(ret != 0, hccn_err("memcpy_s for gateway_addr failed. (ret=%d)", ret), ret);
 
-    ret = dsmi_exe_get_info(logic_id, DS_SET_DEFAULT_GATEWAY, &info);
-    if (ret != 0) {
-        hccn_err("dsmi set bond gateway address failed. (ret=%d)", ret);
-        return ret;
+        ctx.cmd_args = (void *)&gw_args;
+        ctx.npu_info.logic_id = logic_id;
+        ret = strncpy_s(ctx.dev_name, sizeof(ctx.dev_name), netdev_name, netdev_name_len);
+        CHK_PRT_RETURN(ret != 0, hccn_err("strncpy_s for netdev_name failed. (ret=%d)", ret), ret);
+
+        DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), (char *)ctx.cmd_args,
+                       sizeof(struct dsmi_gateway_cmd_args), NULL, &size);
+
+        ret = dsmi_exe_get_info(logic_id, DS_SET_DEFAULT_GATEWAY, &info);
+        CHK_PRT_RETURN(ret != 0, hccn_err("dsmi set bond gateway address failed. (ret=%d)", ret), ret);
+
+        if (old_gw != INVALID_GW) {
+            ret = dsmi_del_gateway_exec(&ctx, old_gw);
+            CHK_PRT_RETURN(ret != 0, hccn_err("delete old netdev gateway[%u] failed. (ret=%d)", old_gw, ret), ret);
+        }
+    } else {
+        hccn_info("cfg logic_id[%d] gw[0x%x] exist", logic_id, gateway_addr->u_addr.ip4);
     }
 
     if (!tool_check_conf_udhcpc_enable(logic_id)) {
@@ -311,10 +351,7 @@ EXPORT_FUNCTION int dsmi_set_netdev_gateway(int logic_id, const char *netdev_nam
             return DRV_ERROR_INNER_ERR;
         }
         ret = tool_write_conf(ctx.slot_id, "gateway", ip_str);
-        if (ret != 0) {
-            hccn_err("write cfg error, ret:%d logic_id:%d", ret, logic_id);
-            return DRV_ERROR_INNER_ERR;
-        }
+        CHK_PRT_RETURN(ret != 0, hccn_err("write cfg error, ret:%d logic_id:%d", ret, logic_id), DRV_ERROR_INNER_ERR);
     }
 
     return DRV_ERROR_NONE;
@@ -341,8 +378,7 @@ EXPORT_FUNCTION int dsmi_get_netdev_mac_addr(int dev_id, const char *netdev_name
         return DRV_ERROR_MEMORY_OPT_FAIL;
     }
 
-    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context),
-                   NULL, 0, (char *)&mac_address, &size);
+    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), NULL, 0, (char *)&mac_address, &size);
 
     ret = dsmi_exe_get_info(ctx.npu_info.logic_id, DS_GET_MAC_ADDR, &info);
     if (ret != 0) {
@@ -395,16 +431,15 @@ EXPORT_FUNCTION int dsmi_set_netdev_mac_addr(int dev_id, const char *netdev_name
         return DRV_ERROR_MEMORY_OPT_FAIL;
     }
 
-    ret = snprintf_s(mac_addr_string, DSMI_MAC_STR_LEN + 1, DSMI_MAC_STR_LEN,
-                     "%02x:%02x:%02x:%02x:%02x:%02x",
+    ret = snprintf_s(mac_addr_string, DSMI_MAC_STR_LEN + 1, DSMI_MAC_STR_LEN, "%02x:%02x:%02x:%02x:%02x:%02x",
                      DSMI_MAC_ADDR_ARGS(mac_args.mac_pieces));
     if (ret < 0) {
         hccn_err("snprintf_s for mac_addr_string failed. (ret=%d)", ret);
         return DRV_ERROR_MEMORY_OPT_FAIL;
     }
 
-    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context),
-                   (char *)&mac_args, sizeof(struct dsmi_mac_val), NULL, &size);
+    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), (char *)&mac_args, sizeof(struct dsmi_mac_val),
+                   NULL, &size);
 
     ret = dsmi_exe_get_info(ctx.npu_info.logic_id, DS_SET_MAC_ADDR, &info);
     if (ret != 0) {
@@ -422,7 +457,8 @@ EXPORT_FUNCTION int dsmi_set_netdev_mac_addr(int dev_id, const char *netdev_name
 }
 
 EXPORT_FUNCTION int dsmi_get_device_bond_ip_address(int device_id, const char *netdev_name,
-    unsigned int netdev_name_len, struct dsmi_ip_addr *ip_address, struct dsmi_ip_addr *mask_address)
+                                                    unsigned int netdev_name_len, struct dsmi_ip_addr *ip_address,
+                                                    struct dsmi_ip_addr *mask_address)
 {
     int ret;
 
@@ -492,12 +528,13 @@ STATIC int convert_ip_addr_to_ip_args(struct ip_val *ip_addr, struct dsmi_ip_add
     }
 
     ip_addr->ip_addr = ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_4] << IP_SPLIT_BIT_24) |
-                         ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_3] << IP_SPLIT_BIT_16) |
-                         ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_2] << IP_SPLIT_BIT_8) |
-                         ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_1]);
-    ret = snprintf_s(ip_addr->str_ip, MAX_IP_VAL_LEN, MAX_IP_VAL_LEN - 1, "%d.%d.%d.%d",
-                     ip_address->u_addr.ip4[IP_BYTE_INDEX_1], ip_address->u_addr.ip4[IP_BYTE_INDEX_2],
-                     ip_address->u_addr.ip4[IP_BYTE_INDEX_3], ip_address->u_addr.ip4[IP_BYTE_INDEX_4]);
+                       ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_3] << IP_SPLIT_BIT_16) |
+                       ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_2] << IP_SPLIT_BIT_8) |
+                       ((unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_1]);
+    ret = snprintf_s(
+        ip_addr->str_ip, MAX_IP_VAL_LEN, MAX_IP_VAL_LEN - 1, "%u.%u.%u.%u",
+        (unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_1], (unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_2],
+        (unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_3], (unsigned int)ip_address->u_addr.ip4[IP_BYTE_INDEX_4]);
     if (ret < 0) {
         hccn_err("snprintf_s fail. (ret=%d)", ret);
         return ret;
@@ -505,9 +542,10 @@ STATIC int convert_ip_addr_to_ip_args(struct ip_val *ip_addr, struct dsmi_ip_add
 
     return 0;
 }
-
+extern bool is_ipaddr_conflict(struct command_context *ctx);
 EXPORT_FUNCTION int dsmi_set_device_bond_ip_address(int device_id, const char *netdev_name,
-    unsigned int netdev_name_len, struct dsmi_ip_addr *ip_address, struct dsmi_ip_addr *mask_address)
+                                                    unsigned int netdev_name_len, struct dsmi_ip_addr *ip_address,
+                                                    struct dsmi_ip_addr *mask_address)
 {
     int ret;
     struct command_context ctx = {0};
@@ -557,8 +595,8 @@ EXPORT_FUNCTION int dsmi_set_device_bond_ip_address(int device_id, const char *n
     if (!tool_check_conf_udhcpc_enable(ctx.slot_id)) {
         ret = dsmi_write_ip_conf(&ctx, ip_args.ip.str_ip, ip_args.netmask.str_ip);
         if (ret != 0) {
-            hccn_err("write ip cfg error! (ret=%d; logic_id=%d; address=%s; netmask=%s)", ret,
-                     ctx.npu_info.logic_id, ip_args.ip.str_ip, ip_args.netmask.str_ip);
+            hccn_err("write ip cfg error! (ret=%d; logic_id=%d; address=%s; netmask=%s)", ret, ctx.npu_info.logic_id,
+                     ip_args.ip.str_ip, ip_args.netmask.str_ip);
             return ret;
         }
     }
@@ -606,6 +644,7 @@ EXPORT_FUNCTION int dsmi_get_ubping_mesh_info_proc(int device_id, struct ubping_
     struct product_channel_msg msg = {0};
     struct command_context ctx = {0};
     int ret = 0;
+
     if (result_info == NULL) {
         hccn_err("dsmi get ubping mesh result info is NULL.");
         return DRV_ERROR_INVALID_VALUE;
@@ -618,6 +657,7 @@ EXPORT_FUNCTION int dsmi_get_ubping_mesh_info_proc(int device_id, struct ubping_
         hccn_err("Get ubping mesh task stat failed. (ret=%d, device_id=%d)", ret, device_id);
         return ret;
     }
+
     result_info->result_num = ubping_mesh_result.result_num;
     for (int i = 0; i < result_info->result_num; i++) {
         ret = memcpy_s(&(result_info->ub_ping_result[i]), sizeof(struct ubping_mesh_result),
@@ -660,7 +700,7 @@ EXPORT_FUNCTION int dsmi_get_ubping_mesh_state_proc(int device_id, unsigned int 
 }
 
 STATIC int copy_pfc_duration_info(struct dcmi_bond_pfc_duration_info *pfc_duration_info,
-    struct pfc_stat_info_t *pfc_info)
+                                  struct pfc_stat_info_t *pfc_info)
 {
     int ret;
     unsigned int i;
@@ -672,13 +712,15 @@ STATIC int copy_pfc_duration_info(struct dcmi_bond_pfc_duration_info *pfc_durati
         pfc_duration_info->slave1_rx[i] = pfc_info[1].pfc_time.pfc_rx[i];
     }
 
-    ret = strncpy_s((char *)pfc_duration_info->slave0_name, NETDEV_NAME_MAX_LEN, pfc_info[0].slave_name, SLAVE_NAME_LEN - 1);
+    ret = strncpy_s((char *)pfc_duration_info->slave0_name, NETDEV_NAME_MAX_LEN, pfc_info[0].slave_name,
+                    SLAVE_NAME_LEN - 1);
     if (ret != 0) {
         hccn_err("strncpy_s for bond slave0 name failed. (ret=%d)", ret);
         return ret;
     }
 
-    ret = strncpy_s((char *)pfc_duration_info->slave1_name, NETDEV_NAME_MAX_LEN, pfc_info[1].slave_name, SLAVE_NAME_LEN - 1);
+    ret = strncpy_s((char *)pfc_duration_info->slave1_name, NETDEV_NAME_MAX_LEN, pfc_info[1].slave_name,
+                    SLAVE_NAME_LEN - 1);
     if (ret != 0) {
         hccn_err("strncpy_s for bond slave1 name failed. (ret=%d)", ret);
         return ret;
@@ -688,7 +730,8 @@ STATIC int copy_pfc_duration_info(struct dcmi_bond_pfc_duration_info *pfc_durati
 }
 
 EXPORT_FUNCTION int dsmi_get_netdev_pfc_duration_info(int logic_id, const char *netdev_name,
-    unsigned int netdev_name_len, struct dcmi_bond_pfc_duration_info *pfc_duration_info)
+                                                      unsigned int netdev_name_len,
+                                                      struct dcmi_bond_pfc_duration_info *pfc_duration_info)
 {
     int ret = 0;
     struct command_context ctx = {0};
@@ -720,7 +763,7 @@ EXPORT_FUNCTION int dsmi_get_netdev_pfc_duration_info(int logic_id, const char *
 }
 
 EXPORT_FUNCTION int dsmi_clear_netdev_pfc_duration_info(int logic_id, const char *netdev_name,
-    unsigned int netdev_name_len)
+                                                        unsigned int netdev_name_len)
 {
     int ret = 0;
     struct command_context ctx = {0};
@@ -858,8 +901,8 @@ static int traceroute_get_output(struct command_context *ctx, char *traceroute_o
     return 0;
 }
 
-static void traceroute_fill_response_data(struct traceroute_result *result_data, char **context,
-                                          int loss_pkt, char **tmp_token)
+static void traceroute_fill_response_data(struct traceroute_result *result_data, char **context, int loss_pkt,
+                                          char **tmp_token)
 {
     char *token = NULL;
     int i = 0;
@@ -888,7 +931,8 @@ static void traceroute_fill_response_data(struct traceroute_result *result_data,
             all_time += last_time;
             best_time = best_time < last_time ? best_time : last_time;
             wrst_time = wrst_time > last_time ? wrst_time : last_time;
-            token = strtok_s(NULL, " ", context); // 响应时间值与单位ms间有空格，需跳过单位: 1  ... 0.173 ms  0.131 ms ...
+            token = strtok_s(NULL, " ",
+                             context); // 响应时间值与单位ms间有空格，需跳过单位: 1  ... 0.173 ms  0.131 ms ...
             *tmp_token = token;
         }
     }
@@ -929,14 +973,14 @@ static int traceroute_skip_loss_tokens(char **context, int *loss_pkt, char **tmp
         *tmp_token = token;
 
         if (*token == '*') {
-            (*loss_pkt)++;  // 注意加括号，避免歧义
+            (*loss_pkt)++; // 注意加括号，避免歧义
         } else {
             break;
         }
     }
 
     // 节点带3个*号的情况（即全部丢包）
-    if (*loss_pkt == TRACEROUTE_PACKETS_SENT_NUM && *token == '*') {
+    if (*loss_pkt == TRACEROUTE_PACKETS_SENT_NUM && token != NULL && *token == '*') {
         result_data->loss = PERCENT_NUM;
         result_data->func_mask = TRACEROUTE_OUTPUT_ALL_LOSS;
         return 0;
@@ -945,8 +989,8 @@ static int traceroute_skip_loss_tokens(char **context, int *loss_pkt, char **tmp
     return 0;
 }
 
-static int traceroute_get_string_to_struct(struct traceroute_result *result_data,
-                                           char **context, char **tmp_token, const char *src_ip)
+static int traceroute_get_string_to_struct(struct traceroute_result *result_data, char **context, char **tmp_token,
+                                           const char *src_ip)
 {
     int ret, len, loss_pkt = 0;
     char *token = NULL;
@@ -956,10 +1000,11 @@ static int traceroute_get_string_to_struct(struct traceroute_result *result_data
         return ret; // 解析失败直接返回
     }
     if (result_data->func_mask == TRACEROUTE_OUTPUT_ALL_LOSS) {
-        return 0;   // 全部丢包已处理，直接退出
+        return 0; // 全部丢包已处理，直接退出
     }
 
-    // 根据traceroute的回显结果，路由节点信息包含节点名称，需丢弃名称，只填充括号内IP地址: 1  10.20.0.31 (10.20.0.31)  ...
+    // 根据traceroute的回显结果，路由节点信息包含节点名称，需丢弃名称，只填充括号内IP地址: 1  10.20.0.31 (10.20.0.31)
+    // ...
     token = strtok_s(NULL, " ", context);
     if (token == NULL) {
         result_data->func_mask = 0;
@@ -1118,7 +1163,8 @@ static int dsmi_exec_bond_traceroute_main(struct command_context *ctx, struct tr
 }
 
 EXPORT_FUNCTION int dsmi_exec_bond_traceroute(int device_id, const char *netdev_name, unsigned int netdev_name_len,
-    struct dsmi_traceroute_param *traceroute_info, struct dsmi_traceroute_result *result)
+                                              struct dsmi_traceroute_param *traceroute_info,
+                                              struct dsmi_traceroute_result *result)
 {
     int ret;
     char *traceroute_output = NULL;
@@ -1175,4 +1221,28 @@ EXPORT_FUNCTION int dsmi_exec_bond_traceroute(int device_id, const char *netdev_
 out:
     FREE_BUF(traceroute_output);
     return ret;
+}
+
+EXPORT_FUNCTION int dsmi_get_dev_all_port_info(int device_id, struct dsmi_port_info_data *all_port_info)
+{
+    struct command_context ctx = {0};
+    struct dsmi_info info = {0};
+    int ret;
+    unsigned int size = sizeof(struct dsmi_port_info_data);
+
+    if (all_port_info == NULL) {
+        return DRV_ERROR_INVALID_VALUE;
+    }
+
+    ctx.npu_info.logic_id = device_id;
+
+    DSMI_FILL_INFO(info, (char *)&ctx, sizeof(struct command_context), NULL, 0, (char *)all_port_info, &size);
+
+    ret = dsmi_exe_get_info(device_id, DS_GET_UBCTL_LS_INFO, &info);
+    if (ret != 0) {
+        hccn_err("dsmi get device_id[%d] all port info failed. (ret=%d)", device_id, ret);
+        return ret;
+    }
+
+    return 0;
 }

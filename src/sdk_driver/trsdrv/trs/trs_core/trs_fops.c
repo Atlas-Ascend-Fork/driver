@@ -61,12 +61,6 @@ static bool trs_is_id_query_cmd(unsigned int cmd)
             (cmd == TRS_RES_ID_AVAIL_NUM_QUERY));
 }
 
-static inline bool trs_res_is_jetty_type(int res_type)
-{
-    return ((res_type == TRS_STARS_H2D_JETTY) || (res_type == TRS_STARS_D2D_IN_BOARD_JETTY) ||
-            (res_type == TRS_STARS_D2D_CROSS_BOARD_JETTY));
-}
-
 static int ioctl_trs_res_id_comm(struct trs_proc_ctx *proc_ctx, unsigned int cmd, unsigned long arg)
 {
     struct trs_core_ts_inst *ts_inst = NULL;
@@ -83,7 +77,7 @@ static int ioctl_trs_res_id_comm(struct trs_proc_ctx *proc_ctx, unsigned int cmd
     }
 
     if ((para.res_type < 0) || (trs_is_id_query_cmd(cmd) && (para.res_type >= TRS_CORE_MAX_ID_TYPE)) ||
-        (!trs_is_id_query_cmd(cmd) && (para.res_type >= TRS_HW_SQ) && !trs_res_is_jetty_type(para.res_type))) {
+        (!trs_is_id_query_cmd(cmd) && (para.res_type >= TRS_HW_SQ) && (para.res_type != TRS_STARS_JETTY))) {
         trs_err("Invalid para. (cmd=%d; res_type=%d)\n", _KA_IOC_NR(cmd), para.res_type);
         return -EINVAL;
     }
@@ -1236,9 +1230,7 @@ static long trs_ioctl(ka_file_t *file, unsigned int cmd, unsigned long arg)
     }
 
     if ((void *)arg == NULL) {
-#ifndef EMU_ST
         trs_err("Invalid para. (cmd_nr=%d)\n", cmd_nr);
-#endif
         return -EINVAL;
     }
 
@@ -1255,6 +1247,13 @@ static long trs_ioctl(ka_file_t *file, unsigned int cmd, unsigned long arg)
 
     if (trs_proc_support_cmd_check(task_info, cmd) == false) {
         return -EACCES;
+    }
+
+    if (proc_ctx->pid != ka_task_get_current_tgid()) {
+#ifndef EMU_ST
+        trs_err("Proc tgid mismatch. (pid=%d; tgid=%d)\n", proc_ctx->pid, ka_task_get_current_tgid());
+        return -EACCES;
+#endif
     }
 
     ret = trs_ioctl_cmd_is_support(proc_ctx->devid, (int)cmd);
@@ -1494,18 +1493,20 @@ static int trs_mremap(ka_vm_area_struct_t *area)
     return -ENOTSUPP;
 }
 
-static ka_vm_operations_struct_t trs_vm_ops = {ka_vm_ops_init_mremap(trs_mremap)};
+int trs_may_split(ka_vm_area_struct_t *vma, unsigned long addr);
+int trs_may_split(ka_vm_area_struct_t *vma, unsigned long addr)
+{
+    return -EPERM;
+}
+
+static ka_vm_operations_struct_t trs_vm_ops = {ka_vm_ops_init_mremap(trs_mremap) ka_vm_ops_init_may_split(trs_may_split)
+                                                   ka_vm_ops_init_split(trs_may_split)};
 
 static int trs_mmap(ka_file_t *file, ka_vm_area_struct_t *vma)
 {
     ka_mm_set_vm_ops(vma, &trs_vm_ops);
-#ifdef CFG_FEATURE_NOT_SUPPORT_VM_LOCKED
-    ka_mm_set_vm_flags(
-        vma, ka_mm_get_vm_flags(vma) | KA_VM_DONTEXPAND | KA_VM_DONTDUMP | KA_VM_DONTCOPY | KA_VM_IO | KA_VM_PFNMAP);
-#else
     ka_mm_set_vm_flags(vma, ka_mm_get_vm_flags(vma) | KA_VM_LOCKED | KA_VM_DONTEXPAND | KA_VM_DONTDUMP |
                                 KA_VM_DONTCOPY | KA_VM_IO | KA_VM_PFNMAP);
-#endif
     if (!(ka_mm_get_vm_flags(vma) & KA_VM_WRITE)) {
         ka_mm_vm_flags_clear(vma, KA_VM_MAYWRITE);
     }
@@ -1519,43 +1520,10 @@ static int trs_release(ka_inode_t *inode, ka_file_t *file)
     return 0;
 }
 
-static int _trs_release_by_exit_stage(struct trs_proc_ctx *proc_ctx, int stage);
-
-#if IS_ENABLED(CONFIG_KILL_MGR_V2)
-static int trs_early_release(ka_inode_t *inode, ka_file_t *file)
-{
-#ifdef CFG_FEATURE_SUPPORT_FAST_EXIT
-    struct trs_task_info_struct *task_info = ka_fs_get_file_private_data(file);
-    struct trs_proc_ctx *proc_ctx = NULL;
-    int stage = APM_STAGE_STOP_STREAM;
-    int ret;
-    /* fd not opened normally or already released */
-    if (task_info == NULL) {
-        return 0;
-    }
-
-    proc_ctx = task_info->proc_ctx;
-    if (proc_ctx == NULL) {
-        return 0;
-    }
-
-    ret = _trs_release_by_exit_stage(proc_ctx, stage);
-    if (ret != 0) {
-        return ret;
-    }
-    trs_info("Early release end.\n");
-#endif
-    return 0;
-}
-#endif
-
 static ka_file_operations_t trs_fops = {
     .owner = KA_THIS_MODULE,
     .open = trs_open,
     .release = trs_release,
-#if IS_ENABLED(CONFIG_KILL_MGR_V2)
-    .early_release = trs_early_release,
-#endif
     .unlocked_ioctl = trs_ioctl,
     .mmap = trs_mmap_not_support,
 };

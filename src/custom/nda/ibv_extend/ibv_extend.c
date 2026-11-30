@@ -1073,7 +1073,7 @@ API_EXPORT int ibv_nego_qp_hyroce_feature(struct ibv_context_extend *context, st
 
     /* 版本检查：高阶RoCE的qp_hyroce_feature 是 V3 新增功能，驱动版本必须 >= V3 */
     if (context->ops->version < IBV_EXTEND_DRIVER_VERSION_V3) {
-        ibv_extend_warning("driver version %d does not support nego qp hyroce feature (requires V3)",
+        ibv_extend_warning("driver version %d does not support query qp hyroce feature (requires V3)",
                            context->ops->version);
         return -EOPNOTSUPP;
     }

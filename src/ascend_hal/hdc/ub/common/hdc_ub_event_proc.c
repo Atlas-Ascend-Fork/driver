@@ -214,7 +214,7 @@ STATIC void *hdc_process_thread_handle(void *arg)
     return NULL;
 }
 
-int hdc_process_thread_init(unsigned int dev_id, const char *func_name)
+int hdc_process_thread_init(unsigned int dev_id)
 {
     int ret;
     pthread_attr_t attr;
@@ -231,7 +231,7 @@ int hdc_process_thread_init(unsigned int dev_id, const char *func_name)
     para = (struct hdc_process_para *)malloc(sizeof(struct hdc_process_para));
     if (para == NULL) {
         ret = DRV_ERROR_OUT_OF_MEMORY;
-        hdc_report_out_of_mem_err_msg(func_name, sizeof(struct hdc_process_para));
+        hdc_report_out_of_mem_err_msg(sizeof(struct hdc_process_para));
         goto process_init_exit;
     }
 

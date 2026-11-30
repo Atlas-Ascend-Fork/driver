@@ -716,20 +716,16 @@ STATIC int vdavinci_vfg_stats_cb(ka_device_t *dev, void *data)
 
 STATIC ssize_t davinci_sysfs_vfg_info(ka_device_t *dev, ka_device_attribute_t *attr, char *buf)
 {
-    int i = 0;
+    int i;
     struct vfg_info info = {{0}};
     int *stats = info.stats;
     ssize_t offset = 0;
 
     ka_device_for_each_child(dev, &info, vdavinci_vfg_stats_cb);
     for (i = 0; i < VDAVINCI_VFG_MAX; i++) {
-        size_t left = KA_MM_PAGE_SIZE - (size_t)offset;
-        int ret = 0;
+        int ret;
 
-        if (left == 0) {
-            break;
-        }
-        ret = snprintf_s(buf + offset, left, left - 1, "VFG %d: %d\n", i, stats[i]);
+        ret = snprintf_s(buf + offset, KA_MM_PAGE_SIZE, KA_MM_PAGE_SIZE - 1, "VFG %d: %d\n", i, stats[i]);
         if (ret < 0) {
             return -1;
         }
@@ -1020,10 +1016,7 @@ int hw_dvt_init_device(struct vdavinci_priv *vdavinci_priv)
         goto out_dev_pf;
     }
 
-    ret = hw_dvt_debugfs_init(dvt);
-    if (ret != 0) {
-        vascend_warn(vdavinci_priv->dev, "debugfs is unavailable. (ret=%d)\n", ret);
-    }
+    hw_dvt_debugfs_init(dvt);
 
     ret = davinci_vfg_info_create(pdev);
     if (ret != 0) {

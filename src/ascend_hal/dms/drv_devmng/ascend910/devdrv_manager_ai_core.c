@@ -387,8 +387,7 @@ drvError_t drv_get_ts_cpu_info(uint32_t devId, int32_t info_type, int64_t *value
             return ret;
         }
         if ((PLAT_GET_CHIP(dev_info.hardware_version) == CHIP_CLOUD_V4) ||
-            (PLAT_GET_CHIP(dev_info.hardware_version) == CHIP_CLOUD_V5) ||
-            (PLAT_GET_CHIP(dev_info.hardware_version) == CHIP_MINI_V4)) {
+            (PLAT_GET_CHIP(dev_info.hardware_version) == CHIP_CLOUD_V5)) {
             return DRV_ERROR_NOT_SUPPORT;
         }
         *value = dev_info.ffts_type;

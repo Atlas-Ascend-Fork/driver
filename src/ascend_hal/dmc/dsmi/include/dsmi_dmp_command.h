@@ -106,9 +106,6 @@ int dsmi_cmd_create_capability_group(int device_id, int ts_id, struct dsmi_capab
 int dsmi_cmd_delete_capability_group(int device_id, int ts_id, int group_id);
 int dsmi_cmd_get_capability_group_info(int device_id, int ts_id, int group_id,
                                        struct dsmi_capability_group_info *group_info, int group_count);
-int dsmi_cmd_create_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info);
-int dsmi_cmd_delete_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info);
-int dsmi_cmd_get_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info);
 int dsmi_cmd_get_reboot_reason(int device_id, struct dsmi_reboot_reason *reboot_reason);
 int dsmi_cmd_get_last_bootstate(int device_id, BOOT_TYPE key, unsigned int *state);
 int dsmi_cmd_ctrl_device_node(int device_id, struct dsmi_dtm_node_s dtm_node, DSMI_DTM_OPCODE opcode, IN_OUT_BUF buf);

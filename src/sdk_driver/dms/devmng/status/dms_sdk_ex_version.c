@@ -16,6 +16,7 @@
 #include "pbl/pbl_feature_loader.h"
 #include "dms/dms_cmd_def.h"
 #include "dms_define.h"
+#include "ascend_platform.h"
 #include "ascend_dev_num.h"
 #include "devdrv_user_common.h"
 

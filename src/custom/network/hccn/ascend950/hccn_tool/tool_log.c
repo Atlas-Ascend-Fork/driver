@@ -28,9 +28,9 @@ STATIC int HccnOpenByMode(const char *pathName, int flags, mode_t mode)
     char *file_ret = NULL;
 
     CHK_PRT_RETURN((pathName == NULL) || (flags < 0),
-        hccn_err("params invalid, pathName is NULL or flags:%d < 0", flags), -EINVAL);
-    CHK_PRT_RETURN(strlen(pathName) > PATH_MAX,
-        hccn_err("path_len:%zu > PATH_MAX:%d", strlen(pathName), PATH_MAX), -EINVAL);
+                   hccn_err("params invalid, pathName is NULL or flags:%d < 0", flags), -EINVAL);
+    CHK_PRT_RETURN(strlen(pathName) > PATH_MAX, hccn_err("path_len:%zu > PATH_MAX:%d", strlen(pathName), PATH_MAX),
+                   -EINVAL);
 
     file_ret = realpath(pathName, actualPath);
     if (file_ret == NULL) {
@@ -61,9 +61,8 @@ STATIC void HccnGetTimeForLog(char *timeBuffer, unsigned int bufLen)
     }
 
     int ret = snprintf_s(timeBuffer, bufLen, bufLen - 1, "%04d-%02d-%02d %02d:%02d:%02d.%03ld ",
-                         nowTime.tm_year + BEGIN_YEAR, nowTime.tm_mon + 1, nowTime.tm_mday,
-                         nowTime.tm_hour, nowTime.tm_min,
-                         nowTime.tm_sec, (timeVal.tv_usec / UNIT_THOUSAND));
+                         nowTime.tm_year + BEGIN_YEAR, nowTime.tm_mon + 1, nowTime.tm_mday, nowTime.tm_hour,
+                         nowTime.tm_min, nowTime.tm_sec, (timeVal.tv_usec / UNIT_THOUSAND));
     if (ret <= 0) {
         hccn_err("snprintf_s failed, ret:%d", ret);
         return;
@@ -76,7 +75,7 @@ STATIC int HccnCatStr(const char *str1, unsigned int len1, const char *str2, uns
 
     if ((str1 == NULL) || (str2 == NULL) || (buffer->buff == NULL) || (len1 + len2 >= buffer->buffLen)) {
         hccn_err("params invalid, str1 or str2 or buffer->buff is NULL, or (len1 + len2):%u >= buffer->buffLen:%u",
-            (len1 + len2), buffer->buffLen);
+                 (len1 + len2), buffer->buffLen);
         return -EINVAL;
     }
 
@@ -142,7 +141,7 @@ STATIC void HccnSetRingFile(const char *hccnFile, const char *logFileLock)
     }
 
     buffer.buff = newFileName;
-    buffer.buffLen = len + HCCN_LOG_SUFFIX_LEN;
+    buffer.buffLen = (unsigned int)(len + HCCN_LOG_SUFFIX_LEN);
     ret = HccnCatStr(hccnFile, strlen(hccnFile), logFileSuffix, strlen(logFileSuffix), &buffer);
     if (ret != 0) {
         goto err_handle;
@@ -156,6 +155,7 @@ STATIC void HccnSetRingFile(const char *hccnFile, const char *logFileLock)
     // non-blocking lock. if failed to fetch lock, immediately exit func
     if (flock(lockFd, LOCK_EX | LOCK_NB) < 0) {
         CLOSE_RETRY_FOR_EINTR(lockFd);
+        usleep(HCCN_LOG_GET_LOCK_USLEEP_TIME);
         goto err_handle;
     }
 
@@ -272,6 +272,7 @@ out:
 STATIC int GetLogFilePath(char *logPath, unsigned int pathLen)
 {
     struct passwd *pwd = getpwuid(getuid());
+    (void)pathLen;
     int ret;
 
     CHK_PRT_RETURN(pwd == NULL, hccn_err("pwd is NULL, errno:%d", errno), -EINVAL);

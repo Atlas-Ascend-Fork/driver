@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@
 #include "securec.h"
 #include "dsmi_network_interface.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -37,32 +38,33 @@
 #include "dcmi_environment_judge.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_support_feature_map.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_npu_link_intf.h"
 
 STATIC int dcmi_get_npu_hccs_link_bandwidth_info(int card_id, int device_id,
-    struct dcmi_hccs_link_bandwidth_info *hccs_link_bandwidth_info)
+                                                 struct dcmi_hccs_link_bandwidth_info *hccs_link_bandwidth_info)
 {
     int ret;
     int device_logic_id = 0;
     unsigned int out_size = sizeof(struct dcmi_hccs_link_bandwidth_info);
- 
+
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Call dcmi_get_device_logic_id failed. err is %d.", ret);
         return ret;
     }
- 
+
     ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_HCCS_BANDWIDTH, DSMI_HCCS_CMD_GET_BANDWIDTH,
-        (void *)hccs_link_bandwidth_info, &out_size);
+                               (void *)hccs_link_bandwidth_info, &out_size);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
         gplog(LOG_ERR, "Call dsmi_get_device_info failed. err is %d.", ret);
     }
-    
+
     return dcmi_convert_error_code(ret);
 }
 
-int dcmi_get_hccs_link_bandwidth_info(int card_id, int device_id,
-    struct dcmi_hccs_bandwidth_info *hccs_bandwidth_info)
+int dcmi_get_hccs_link_bandwidth_info(int card_id, int device_id, struct dcmi_hccs_bandwidth_info *hccs_bandwidth_info)
 {
     int i, ret;
     double time_ms_to_s;
@@ -74,8 +76,7 @@ int dcmi_get_hccs_link_bandwidth_info(int card_id, int device_id,
     }
     hccs_link_bandwidth_info.profiling_time = hccs_bandwidth_info->profiling_time;
 
-    if (!dcmi_board_type_is_server() || (!dcmi_board_chip_type_is_ascend_910b() &&
-        !dcmi_board_chip_type_is_ascend_910_93())) {
+    if (!dcmi_board_type_is_server() || !dcmi_get_support_feature_map()->supports_hccs_link_bandwidth) {
         gplog(LOG_OP, "This device does not support get hccs link bandwidth info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -88,7 +89,7 @@ int dcmi_get_hccs_link_bandwidth_info(int card_id, int device_id,
         gplog(LOG_ERR, "Dcmi_get_device_type failed. err is %d.\n", ret);
         return ret;
     }
- 
+
     if (device_type == NPU_TYPE) {
         ret = dcmi_get_npu_hccs_link_bandwidth_info(card_id, device_id, &hccs_link_bandwidth_info);
         if (ret != DCMI_OK) {
@@ -102,16 +103,18 @@ int dcmi_get_hccs_link_bandwidth_info(int card_id, int device_id,
     time_ms_to_s = (double)hccs_link_bandwidth_info.profiling_time / PROFILING_MS_TRANS_TO_S;
     for (i = 0; i < DCMI_HCCS_MAX_PCS_NUM; i++) {
         hccs_bandwidth_info->tx_bandwidth[i] = (double)hccs_link_bandwidth_info.tx_bandwidth[i] *
-            HCCS_SINGLE_PACKETS_BYTES / time_ms_to_s / PROFILING_BYTE_TRANS_TO_GMBYTE;
+                                               HCCS_SINGLE_PACKETS_BYTES / time_ms_to_s /
+                                               PROFILING_BYTE_TRANS_TO_GMBYTE;
         hccs_bandwidth_info->rx_bandwidth[i] = (double)hccs_link_bandwidth_info.rx_bandwidth[i] *
-            HCCS_SINGLE_PACKETS_BYTES / time_ms_to_s / PROFILING_BYTE_TRANS_TO_GMBYTE;
+                                               HCCS_SINGLE_PACKETS_BYTES / time_ms_to_s /
+                                               PROFILING_BYTE_TRANS_TO_GMBYTE;
         hccs_bandwidth_info->total_txbw += hccs_bandwidth_info->tx_bandwidth[i];
         hccs_bandwidth_info->total_rxbw += hccs_bandwidth_info->rx_bandwidth[i];
     }
     return ret;
 }
 
-STATIC int dcmi_ub_bandwidth_info_check_card(int card_id, int device_id, struct dcmi_ub_port_info *ub_port_info)
+STATIC int dcmiv2_ub_bandwidth_info_check_card(int dev_id, struct dcmi_ub_port_info *ub_port_info)
 {
     int ret;
     unsigned int mainboard_id;
@@ -123,7 +126,7 @@ STATIC int dcmi_ub_bandwidth_info_check_card(int card_id, int device_id, struct 
     }
 
     // 获取mainboard id
-    ret = dcmi_get_mainboard_id(card_id, device_id, &mainboard_id);
+    ret = dcmiv2_get_mainboard_id(dev_id, &mainboard_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
         return ret;
@@ -133,15 +136,15 @@ STATIC int dcmi_ub_bandwidth_info_check_card(int card_id, int device_id, struct 
     if (mainboard_id == DCMI_950_2P_MAINBOARD_ID) {
         if (ub_port_info->port_id != PORT_ID_4 && ub_port_info->port_id != PORT_ID_5 &&
             ub_port_info->port_id != PORT_ID_6 && ub_port_info->port_id != PORT_ID_8) {
-            gplog(LOG_ERR, "Only support port_id: %d, %d, %d, %d, but got port_id %d.", PORT_ID_4, PORT_ID_5,
-                PORT_ID_6, PORT_ID_8, ub_port_info->port_id);
+            gplog(LOG_ERR, "Only support port_id: %d, %d, %d, %d, but got port_id %d.", PORT_ID_4, PORT_ID_5, PORT_ID_6,
+                  PORT_ID_8, ub_port_info->port_id);
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
     } else if (mainboard_id == DCMI_950_4P_MAINBOARD_ID) {
         if (ub_port_info->port_id != PORT_ID_4 && ub_port_info->port_id != PORT_ID_5 &&
             ub_port_info->port_id != PORT_ID_6) {
-            gplog(LOG_ERR, "Only support port_id: %d, %d, %d, but got port_id %d.", PORT_ID_4, PORT_ID_5,
-                PORT_ID_6, ub_port_info->port_id);
+            gplog(LOG_ERR, "Only support port_id: %d, %d, %d, but got port_id %d.", PORT_ID_4, PORT_ID_5, PORT_ID_6,
+                  ub_port_info->port_id);
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
     } else {
@@ -151,30 +154,21 @@ STATIC int dcmi_ub_bandwidth_info_check_card(int card_id, int device_id, struct 
     return DCMI_OK;
 }
 
-STATIC int dcmi_ub_bandwidth_info_check_a_x(int card_id, int device_id, struct dcmi_ub_port_info *ub_port_info)
+STATIC int dcmi_ub_bandwidth_info_check_PC_16(int dev_id, struct dcmi_ub_port_info *ub_port_info)
 {
     int ret;
     unsigned int mainboard_id;
 
     // 获取mainboard id
-    ret = dcmi_get_mainboard_id(card_id, device_id, &mainboard_id);
+    ret = dcmiv2_get_mainboard_id(dev_id, &mainboard_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
+        gplog(LOG_ERR, "Failed to query main board id of card %d. err is %d", dev_id, ret);
         return ret;
     }
 
-    if (mainboard_id == DCMI_A_X_950_UBX_MAIN_BOARD_ID) {
-        if (ub_port_info->udie_id == UDIE_ID_0 &&
-        (ub_port_info->port_id == PORT_ID_0 || ub_port_info->port_id == PORT_ID_1 ||
-        ub_port_info->port_id == PORT_ID_2 || ub_port_info->port_id == PORT_ID_3 ||
-        ub_port_info->port_id == PORT_ID_4 || ub_port_info->port_id == PORT_ID_5 ||
-        ub_port_info->port_id == PORT_ID_6 || ub_port_info->port_id == PORT_ID_7)) {
-            gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
-            return DCMI_ERR_CODE_INVALID_PARAMETER;
-        }
-    } else if (ub_port_info->udie_id == UDIE_ID_0) {
-        if (ub_port_info->port_id == PORT_ID_0 || ub_port_info->port_id == PORT_ID_1 ||
-            ub_port_info->port_id == PORT_ID_2 || ub_port_info->port_id == PORT_ID_3) {
+    if (mainboard_id == DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID ||
+        mainboard_id == DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID) {
+        if (ub_port_info->udie_id == UDIE_ID_1 && ub_port_info->port_id == PORT_ID_8) {
             gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
@@ -183,8 +177,86 @@ STATIC int dcmi_ub_bandwidth_info_check_a_x(int card_id, int device_id, struct d
     return DCMI_OK;
 }
 
-int dcmi_ub_bandwidth_info_check(int card_id, int device_id, unsigned int profiling_time,
-    struct dcmi_ub_port_info *ub_port_info)
+STATIC int dcmiv2_ub_bandwidth_info_check_ubx(struct dcmi_ub_port_info *ub_port_info)
+{
+    if (ub_port_info->udie_id == UDIE_ID_0 &&
+        (ub_port_info->port_id == PORT_ID_0 || ub_port_info->port_id == PORT_ID_1 ||
+         ub_port_info->port_id == PORT_ID_2 || ub_port_info->port_id == PORT_ID_3 ||
+         ub_port_info->port_id == PORT_ID_4 || ub_port_info->port_id == PORT_ID_5 ||
+         ub_port_info->port_id == PORT_ID_6 || ub_port_info->port_id == PORT_ID_7)) {
+        gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (ub_port_info->udie_id == UDIE_ID_1 &&
+        (ub_port_info->port_id == PORT_ID_3 || ub_port_info->port_id == PORT_ID_8)) {
+        gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    return DCMI_OK;
+}
+
+STATIC int dcmiv2_ub_bandwidth_info_check_dy_and_tx(int mainboard_id, struct dcmi_ub_port_info *ub_port_info)
+{
+    if (mainboard_id == DCMI_A_X_950_TX_MAIN_BOARD_ID) {
+        if (ub_port_info->udie_id == UDIE_ID_0 &&
+            (ub_port_info->port_id == PORT_ID_0 || ub_port_info->port_id == PORT_ID_1 ||
+             ub_port_info->port_id == PORT_ID_2 || ub_port_info->port_id == PORT_ID_3 ||
+             ub_port_info->port_id == PORT_ID_4 || ub_port_info->port_id == PORT_ID_5 ||
+             ub_port_info->port_id == PORT_ID_6 || ub_port_info->port_id == PORT_ID_7)) {
+            gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
+            return DCMI_ERR_CODE_INVALID_PARAMETER;
+        }
+    }
+
+    if (mainboard_id == DCMI_A_X_950_DY_MAIN_BOARD_ID) {
+        if (ub_port_info->udie_id == UDIE_ID_0 &&
+            (ub_port_info->port_id == PORT_ID_0 || ub_port_info->port_id == PORT_ID_1 ||
+             ub_port_info->port_id == PORT_ID_2 || ub_port_info->port_id == PORT_ID_3)) {
+            gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
+            return DCMI_ERR_CODE_INVALID_PARAMETER;
+        }
+    }
+
+    if (ub_port_info->udie_id == UDIE_ID_1 && ub_port_info->port_id == PORT_ID_8) {
+        gplog(LOG_ERR, "udie_id %d port_id %d is not supported.", ub_port_info->udie_id, ub_port_info->port_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    return DCMI_OK;
+}
+
+STATIC int dcmiv2_ub_bandwidth_info_check_a_x(int dev_id, struct dcmi_ub_port_info *ub_port_info)
+{
+    int ret;
+    unsigned int mainboard_id;
+
+    // 获取mainboard id
+    ret = dcmiv2_get_mainboard_id(dev_id, &mainboard_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
+        return ret;
+    }
+
+    if (mainboard_id == DCMI_A_X_950_UBX_MAIN_BOARD_ID) {
+        return dcmiv2_ub_bandwidth_info_check_ubx(ub_port_info);
+    } else if (mainboard_id == DCMI_A_X_950_TX_MAIN_BOARD_ID || mainboard_id == DCMI_A_X_950_DY_MAIN_BOARD_ID) {
+        return dcmiv2_ub_bandwidth_info_check_dy_and_tx(mainboard_id, ub_port_info);
+    }
+
+    return DCMI_OK;
+}
+
+STATIC bool dcmi_is_ub_card()
+{
+    return dcmi_board_chip_type_is_ascend_950_card();
+}
+
+STATIC bool dcmi_is_ub_a_x()
+{
+    return dcmi_board_chip_type_is_ascend_950_a_x();
+}
+
+int dcmiv2_ub_bandwidth_info_check(int dev_id, unsigned int profiling_time, struct dcmi_ub_port_info *ub_port_info)
 {
     int ret = DCMI_OK;
 
@@ -201,16 +273,22 @@ int dcmi_ub_bandwidth_info_check(int card_id, int device_id, unsigned int profil
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950_card() == TRUE) {
-        ret = dcmi_ub_bandwidth_info_check_card(card_id, device_id, ub_port_info);
+    if (dcmi_is_ub_card()) {
+        ret = dcmiv2_ub_bandwidth_info_check_card(dev_id, ub_port_info);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "Call dcmi_ub_bandwidth_info_check_card failed. err is %d.", ret);
+            gplog(LOG_ERR, "Call dcmiv2_ub_bandwidth_info_check_card failed. err is %d.", ret);
         }
     }
-    if (dcmi_board_chip_type_is_ascend_950_a_x() == TRUE) {
-        ret = dcmi_ub_bandwidth_info_check_a_x(card_id, device_id, ub_port_info);
+    if (dcmi_is_ub_a_x()) {
+        ret = dcmiv2_ub_bandwidth_info_check_a_x(dev_id, ub_port_info);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "Call dcmi_ub_bandwidth_info_check_a_x failed. err is %d.", ret);
+            gplog(LOG_ERR, "Call dcmiv2_ub_bandwidth_info_check_a_x failed. err is %d.", ret);
+        }
+    }
+    if (dcmi_board_chip_type_is_ascend_950_server()) {
+        ret = dcmi_ub_bandwidth_info_check_PC_16(dev_id, ub_port_info);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "Call dcmi_ub_bandwidth_info_check_PC_16 failed. err is %d.", ret);
         }
     }
 
@@ -218,20 +296,21 @@ int dcmi_ub_bandwidth_info_check(int card_id, int device_id, unsigned int profil
 }
 
 int dcmi_get_npu_ub_bandwidth_info(int card_id, int device_id, unsigned int profiling_time,
-    struct dcmi_ub_port_info *ub_port_info, struct dcmi_ub_bandwidth_info *ub_bandwidth_info)
+                                   struct dcmi_ub_port_info *ub_port_info,
+                                   struct dcmi_ub_bandwidth_info *ub_bandwidth_info)
 {
     int ret;
     int device_logic_id = 0;
     struct ub_bandwidth_t bandwidth = {0};
- 
+
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Call dcmi_get_device_logic_id failed. err is %d.", ret);
         return ret;
     }
- 
-    ret = dsmi_get_ub_bandwidth(device_logic_id, ub_port_info->udie_id, ub_port_info->port_id,
-        profiling_time, &bandwidth);
+
+    ret = dsmi_get_ub_bandwidth(device_logic_id, ub_port_info->udie_id, ub_port_info->port_id, profiling_time,
+                                &bandwidth);
     if (ret != DSMI_OK) {
         gplog(LOG_ERR, "Call dsmi_get_ub_bandwidth failed. err is %d.", ret);
         return dcmi_convert_error_code(ret);
@@ -239,19 +318,20 @@ int dcmi_get_npu_ub_bandwidth_info(int card_id, int device_id, unsigned int prof
 
     ub_bandwidth_info->tx_bandwidth = bandwidth.tx_bandwidth;
     ub_bandwidth_info->rx_bandwidth = bandwidth.rx_bandwidth;
-    
+
     return DCMI_OK;
 }
 
 int dcmi_get_ub_realtime_bandwidth_info(int card_id, int device_id, unsigned int profiling_time,
-    struct dcmi_ub_port_info *ub_port_info, struct dcmi_ub_bandwidth_info *ub_bandwidth_info)
+                                        struct dcmi_ub_port_info *ub_port_info,
+                                        struct dcmi_ub_bandwidth_info *ub_bandwidth_info)
 {
     gplog(LOG_ERR, "This device does not support get ub link bandwidth info.");
     return DCMI_ERR_CODE_NOT_SUPPORT;
 }
 
 int dcmi_get_pcie_link_bandwidth_info(int card_id, int device_id,
-    struct dcmi_pcie_link_bandwidth_info *pcie_link_bandwidth_info)
+                                      struct dcmi_pcie_link_bandwidth_info *pcie_link_bandwidth_info)
 {
     int ret;
     unsigned int env_flag = ENV_PHYSICAL;
@@ -275,13 +355,17 @@ int dcmi_get_pcie_link_bandwidth_info(int card_id, int device_id,
         }
         if (env_flag != ENV_PHYSICAL_PRIVILEGED_CONTAINER && env_flag != ENV_VIRTUAL_PRIVILEGED_CONTAINER) {
             gplog(LOG_OP, "Operation not permitted, only privileged containers are supported. Current env_flag is %u",
-                env_flag);
+                  env_flag);
             return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
         }
     }
 
-    if ((!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_950_card()) ||
-        dcmi_board_chip_type_is_ascend_950()) {
+    if ((!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_950_card())) {
+        gplog(LOG_OP, "This device does not support get pcie link bandwidth info.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This device does not support get pcie link bandwidth info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -301,7 +385,7 @@ int dcmi_get_pcie_link_bandwidth_info(int card_id, int device_id,
 }
 
 STATIC int dcmi_get_npu_hccs_avail_credit_info(int card_id, int device_id,
-    struct dcmi_hccs_credit_info *hccs_avail_credit_info)
+                                               struct dcmi_hccs_credit_info *hccs_avail_credit_info)
 {
     int ret;
     int device_logic_id = 0;
@@ -314,16 +398,15 @@ STATIC int dcmi_get_npu_hccs_avail_credit_info(int card_id, int device_id,
     }
 
     ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_HCCS, DSMI_HCCS_CMD_GET_CREDIT_INFO,
-        (void *)hccs_avail_credit_info, &out_size);
+                               (void *)hccs_avail_credit_info, &out_size);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
         gplog(LOG_ERR, "call dsmi_get_device_info failed. err is %d.", ret);
     }
-    
+
     return dcmi_convert_error_code(ret);
 }
 
-int dcmi_get_hccs_avail_credit_info(int card_id, int device_id,
-    struct dcmi_hccs_credit_info *hccs_avail_credit_info)
+int dcmi_get_hccs_avail_credit_info(int card_id, int device_id, struct dcmi_hccs_credit_info *hccs_avail_credit_info)
 {
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
@@ -333,7 +416,7 @@ int dcmi_get_hccs_avail_credit_info(int card_id, int device_id,
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_910_93()) {
+    if (!dcmi_get_support_feature_map()->supports_hccs_ping_or_avail_credit) {
         gplog(LOG_OP, "This device does not support get hccs avail credit info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -437,7 +520,7 @@ int dcmi_query_topo_type(int card_id1, int card_id2, int device_id1, int device_
 
     *topo_type = dcmi_hal_to_npu_topo_type(value);
 
-    return DCMI_OK ;
+    return DCMI_OK;
 }
 
 int dcmi_topo_read_line_info_from_file(const char *cfg_file_path, char *content)
@@ -490,7 +573,7 @@ STATIC int dcmi_get_device_pcie_info_by_id(int card_id, int device_id, struct dc
     int device_logic_id = 0;
 
     // 根据芯片类型选择不同的 PCIe 信息获取方式
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "Get device logic id failed. (card_id=%d, device_id=%d, ret=%d)", card_id, device_id, ret);
@@ -526,9 +609,9 @@ int dcmi_get_cpu_affinity_by_device_id(int card_id, int device_id, char *affinit
         return ret;
     }
 
-    ret = snprintf_s(numa_file_path, MAX_LENTH, MAX_LENTH - 1,
-        "%s/%04x:%02x:%02x.%1u/numa_node", SYS_BUS_PCI_DEVICE_PATH, topo_dcmi_pcie_info.domain,
-        topo_dcmi_pcie_info.bdf_busid, topo_dcmi_pcie_info.bdf_deviceid, topo_dcmi_pcie_info.bdf_funcid);
+    ret = snprintf_s(numa_file_path, MAX_LENTH, MAX_LENTH - 1, "%s/%04x:%02x:%02x.%1u/numa_node",
+                     SYS_BUS_PCI_DEVICE_PATH, topo_dcmi_pcie_info.domain, topo_dcmi_pcie_info.bdf_busid,
+                     topo_dcmi_pcie_info.bdf_deviceid, topo_dcmi_pcie_info.bdf_funcid);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to snprintf_s(). ret is %d", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -550,8 +633,8 @@ int dcmi_get_cpu_affinity_by_device_id(int card_id, int device_id, char *affinit
         numa_node = 0;
     }
 
-    ret = snprintf_s(affinity_file_path, MAX_LENTH, MAX_LENTH - 1,
-        "/sys/devices/system/node/node%d/cpulist", numa_node);
+    ret = snprintf_s(affinity_file_path, MAX_LENTH, MAX_LENTH - 1, "/sys/devices/system/node/node%d/cpulist",
+                     numa_node);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to snprintf_s. ret is %d", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -567,8 +650,7 @@ int dcmi_get_cpu_affinity_by_device_id(int card_id, int device_id, char *affinit
     return DCMI_OK;
 }
 
-int dcmi_get_topo_info_by_device_id(int card_id1, int device_id1,
-    int card_id2, int device_id2, int *topo_type)
+int dcmi_get_topo_info_by_device_id(int card_id1, int device_id1, int card_id2, int device_id2, int *topo_type)
 {
     int ret;
     enum dcmi_unit_type device_type1 = INVALID_TYPE;
@@ -579,8 +661,7 @@ int dcmi_get_topo_info_by_device_id(int card_id1, int device_id1,
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (((!dcmi_board_chip_type_is_ascend_910b()) && (!dcmi_board_chip_type_is_ascend_910_93())) ||
-        (dcmi_board_chip_type_is_ascend_950())) {
+    if ((!dcmi_board_chip_type_is_ascend_910b()) && (!dcmi_board_chip_type_is_ascend_910_93())) {
         gplog(LOG_OP, "This device does not support get Topo.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -596,7 +677,7 @@ int dcmi_get_topo_info_by_device_id(int card_id1, int device_id1,
         gplog(LOG_ERR, "dcmi_get_device_type for card2 failed. err is %d.", ret);
         return ret;
     }
-    
+
     if (device_type1 == NPU_TYPE && device_type2 == NPU_TYPE) {
         return dcmi_query_topo_type(card_id1, card_id2, device_id1, device_id2, topo_type);
     } else {
@@ -605,20 +686,28 @@ int dcmi_get_topo_info_by_device_id(int card_id1, int device_id1,
     }
 }
 
+STATIC bool dcmi_support_get_cpu_affinity()
+{
+    unsigned int main_board_id = dcmi_get_maindboard_id_inner();
+    if (!(dcmi_board_chip_type_is_ascend_910b() || main_board_id == DCMI_A_X_910_93_MAIN_BOARD_ID ||
+          dcmi_get_product_type_inner() == DCMI_A350_A5_CARD) ||
+        dcmi_board_chip_type_is_ascend_950()) {
+        return FALSE;
+    }
+    return TRUE;
+}
+
 int dcmi_get_affinity_cpu_info_by_device_id(int card_id, int device_id, char *affinity_cpu, int *length)
 {
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
-    unsigned int main_board_id = 0;
 
-    if (affinity_cpu == NULL || length  == NULL) {
+    if (affinity_cpu == NULL || length == NULL) {
         gplog(LOG_ERR, "Affinity_cpu or length is NULL\n");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
-    
-    main_board_id = dcmi_get_maindboard_id_inner();
-    if (!(dcmi_board_chip_type_is_ascend_910b() || main_board_id == DCMI_A_X_910_93_MAIN_BOARD_ID ||
-        dcmi_get_product_type_inner() == DCMI_A350_A5_CARD) || dcmi_board_chip_type_is_ascend_950()) {
+
+    if (!dcmi_support_get_cpu_affinity()) {
         gplog(LOG_OP, "This device does not support get Cpu affinity.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -630,7 +719,7 @@ int dcmi_get_affinity_cpu_info_by_device_id(int card_id, int device_id, char *af
     }
 
     if (device_type == NPU_TYPE) {
-        return  dcmi_get_cpu_affinity_by_device_id(card_id, device_id, affinity_cpu, length);
+        return dcmi_get_cpu_affinity_by_device_id(card_id, device_id, affinity_cpu, length);
     } else {
         gplog(LOG_ERR, "device_type %d is not support.", device_type);
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -649,26 +738,13 @@ STATIC int dcmi_pci_dev_open(const char *base, unsigned char bus, unsigned char 
     }
 
 #ifdef X86
-    ret = snprintf_s(input_path,
-        sizeof(input_path),
-        sizeof(input_path) - 1,
-        "%s/%02x/%02x.%d",
-        base,
-        bus,
-        PCI_SLOT(devfn),
-        PCI_FUNC(devfn));
+    ret = snprintf_s(input_path, sizeof(input_path), sizeof(input_path) - 1, "%s/%02x/%02x.%d", base, bus,
+                     PCI_SLOT(devfn), PCI_FUNC(devfn));
 #endif
 
 #ifdef ARM
-    ret = snprintf_s(input_path,
-        sizeof(input_path),
-        sizeof(input_path) - 1,
-        "%s/%04x:%02x/%02x.%d",
-        base,
-        DCMI_PCI_PCI_DOMAIN,
-        bus,
-        PCI_SLOT(devfn),
-        PCI_FUNC(devfn));
+    ret = snprintf_s(input_path, sizeof(input_path), sizeof(input_path) - 1, "%s/%04x:%02x/%02x.%d", base,
+                     DCMI_PCI_PCI_DOMAIN, bus, PCI_SLOT(devfn), PCI_FUNC(devfn));
 #endif
     if (ret <= DCMI_OK) {
         gplog(LOG_ERR, "call snprintf_s failed.%d.\n", ret);
@@ -694,8 +770,8 @@ static void dcmi_pci_dev_close(int fd)
     return;
 }
 
-static int dcmi_pci_dev_write(
-    unsigned char bus, unsigned char devfn, const char buf[], unsigned int len, unsigned int pos)
+static int dcmi_pci_dev_write(unsigned char bus, unsigned char devfn, const char buf[], unsigned int len,
+                              unsigned int pos)
 {
     int ret;
     int fd;
@@ -711,27 +787,15 @@ static int dcmi_pci_dev_write(
 
     ret = pwrite(fd, buf, (size_t)len, (off_t)pos);
     if (ret < DCMI_OK) {
-        gplog(LOG_ERR,
-            "write[%02x:%02x.%x] at %u for %uB failed, ret=%d\n",
-            bus,
-            PCI_SLOT(devfn),
-            PCI_FUNC(devfn),
-            pos,
-            len,
-            ret);
+        gplog(LOG_ERR, "write[%02x:%02x.%x] at %u for %uB failed, ret=%d\n", bus, PCI_SLOT(devfn), PCI_FUNC(devfn), pos,
+              len, ret);
         dcmi_pci_dev_close(fd);
         return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
     }
 
     if (ret != (int)len) {
-        gplog(LOG_ERR,
-            "tried to write[%02x:%02x.%x] at %u for %uB, but only %d succeed\n",
-            bus,
-            PCI_SLOT(devfn),
-            PCI_FUNC(devfn),
-            pos,
-            len,
-            ret);
+        gplog(LOG_ERR, "tried to write[%02x:%02x.%x] at %u for %uB, but only %d succeed\n", bus, PCI_SLOT(devfn),
+              PCI_FUNC(devfn), pos, len, ret);
         dcmi_pci_dev_close(fd);
         return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
     }
@@ -756,7 +820,8 @@ static void pci_trans_param(const char *param, unsigned char *bus, unsigned char
     }
 
     bool check_input_invalid = (((int)(input_bus) == DCMI_PCI_INVALID_VALUE) ||
-        ((int)input_dev == DCMI_PCI_INVALID_VALUE) || ((int)input_func == DCMI_PCI_INVALID_VALUE));
+                                ((int)input_dev == DCMI_PCI_INVALID_VALUE) ||
+                                ((int)input_func == DCMI_PCI_INVALID_VALUE));
     if (check_input_invalid) {
         ret = sscanf_s(param, "%x:%x.%x", &input_bus, &input_dev, &input_func);
         if (ret < NUM_SSCANF_BDF) {
@@ -764,10 +829,11 @@ static void pci_trans_param(const char *param, unsigned char *bus, unsigned char
         }
 
         check_input_invalid = (((int)(input_bus) == DCMI_PCI_INVALID_VALUE) ||
-            ((int)input_dev == DCMI_PCI_INVALID_VALUE) || ((int)input_func == DCMI_PCI_INVALID_VALUE));
+                               ((int)input_dev == DCMI_PCI_INVALID_VALUE) ||
+                               ((int)input_func == DCMI_PCI_INVALID_VALUE));
         if (check_input_invalid) {
             gplog(LOG_ERR, "Invalid input pcie parameter, please check. The parameter is %s. Error code %d \n", param,
-                ret);
+                  ret);
             return;
         }
     }
@@ -789,17 +855,17 @@ int dcmi_pci_write_conf_byte(const char *param, unsigned int pos, unsigned char 
 }
 
 int dcmi_get_serdes_quality_info(int card_id, int device_id, unsigned int macro_id,
-    struct dcmi_serdes_quality_info *serdes_quality_info)
+                                 struct dcmi_serdes_quality_info *serdes_quality_info)
 {
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
- 
+
     if (serdes_quality_info == NULL) {
         gplog(LOG_ERR, "serdes_quality_info is NULL");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -814,7 +880,7 @@ int dcmi_get_serdes_quality_info(int card_id, int device_id, unsigned int macro_
         gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
         return ret;
     }
- 
+
     if (device_type == NPU_TYPE) {
         return dcmi_get_npu_serdes_quality_info(card_id, device_id, macro_id, serdes_quality_info);
     } else {
@@ -823,7 +889,7 @@ int dcmi_get_serdes_quality_info(int card_id, int device_id, unsigned int macro_
     }
 }
 
-int check_serdes_full_eye_environment_is_invalid(int card_id, int device_id, int macro_id)
+STATIC int check_serdes_full_eye_environment_is_invalid(int card_id, int device_id, int macro_id)
 {
     int ret;
     int chip_type = DCMI_CHIP_TYPE_INVALID;
@@ -833,11 +899,11 @@ int check_serdes_full_eye_environment_is_invalid(int card_id, int device_id, int
         gplog(LOG_ERR, "macro_id is invalid. macro_id is %d", macro_id);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
-    
+
     // 只有物理机root和虚拟机root和特权容器用户才能调用该接口
     if (!(dcmi_is_in_phy_machine_root() || dcmi_is_in_vm_root() || dcmi_is_in_privileged_docker_root())) {
         gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
-            " or privileged docker can call this api.");
+                      " or privileged docker can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
@@ -851,7 +917,7 @@ int check_serdes_full_eye_environment_is_invalid(int card_id, int device_id, int
         gplog(LOG_OP, "This device does not support get full eye info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
-    
+
     ret = dcmi_get_mainboard_id(card_id, device_id, &main_board_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
@@ -870,7 +936,7 @@ STATIC int dcmi_get_npu_serdes_full_eye(int card_id, int device_id, struct dcmi_
     int ret;
     int device_logic_id = 0;
     unsigned int out_size = sizeof(struct dcmi_serdes_full_eye);
- 
+
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
@@ -878,7 +944,7 @@ STATIC int dcmi_get_npu_serdes_full_eye(int card_id, int device_id, struct dcmi_
     }
 
     ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_SERDES, DSMI_SERDES_SUB_CMD_FULL_EYE,
-        (void *)serdes_full_eye_info, &out_size);
+                               (void *)serdes_full_eye_info, &out_size);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
         gplog(LOG_ERR, "call dsmi_get_full_eye_info failed. err is %d.", ret);
     }

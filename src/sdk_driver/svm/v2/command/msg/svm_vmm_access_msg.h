@@ -76,17 +76,4 @@ struct svm_vmm_pa_ref_op_msg {
     u32 op;
 };
 
-enum svm_vmm_vmma_ref_op {
-    SVM_VMM_VMMA_REF_OP_PUT = 0,
-    SVM_VMM_VMMA_REF_OP_GET
-};
-
-struct svm_vmm_vmma_ref_op_msg {
-    struct devmm_chan_msg_head head;
-    u64 va;
-    u64 size;
-    u32 op;
-    u64 rsv;
-};
-
 #endif /* SVM_VMM_ACCESS_MSG_H */

@@ -25,11 +25,7 @@
 #define HISI_RESERVED_2 8
 #define HISI_RESERVED_3 9
 #define HISI_MINI_V4 10
-#define HISI_CLOUD_V6 11
-#define HISI_CLOUD_V7 12
-#define HISI_MINI_V5_RC 13
-#define HISI_MINI_V5 14
-#define HISI_CHIP_NUM 15
-#define HISI_CHIP_UNKNOWN 16
+#define HISI_CHIP_NUM 11
+#define HISI_CHIP_UNKNOWN 12
 
 #endif /* PBL_DEV_IDENTITY_H */

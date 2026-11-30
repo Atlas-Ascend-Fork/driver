@@ -23,15 +23,20 @@ set(SRC_LIST
     ${BASE_DIR}/src/npu_cms_api.c
     ${BASE_DIR}/src/npu_common_ext.c
     ${BASE_DIR}/src/npu_common.c
+    ${BASE_DIR}/src/npu_chip_attrs.c
+    ${BASE_DIR}/src/npu_chip_ops.c
     ${BASE_DIR}/src/npu_error_code.c
+    ${BASE_DIR}/src/npu_feature_map.c
     ${BASE_DIR}/src/npu_file_operate.c
     ${BASE_DIR}/src/npu_hpm_parse.c
     ${BASE_DIR}/src/npu_info_print_ch.c
     ${BASE_DIR}/src/npu_info_print_ext.c
     ${BASE_DIR}/src/npu_info_print.c
     ${BASE_DIR}/src/npu_info_watch.c
+    ${BASE_DIR}/src/npu_info_ext.c
     ${BASE_DIR}/src/npu_info.c
     ${BASE_DIR}/src/npu_init.c
+    ${BASE_DIR}/src/npu_kvp.c
     ${BASE_DIR}/src/npu_parameter_parse.c
     ${BASE_DIR}/src/npu_run_env.c
     ${BASE_DIR}/src/npu_set_print.c
@@ -61,7 +66,7 @@ target_compile_definitions(npu-smi PRIVATE
 target_include_directories(npu-smi PRIVATE ${NPUSMI_INC_DIRS})
 
 target_link_libraries(npu-smi PRIVATE
-    dcmi
+    dcmi_static
     dsmi_network
     cmscbb
     mbedcrypto

@@ -634,8 +634,6 @@ struct devdrv_info {
     u64 vector_core_bitmap_h;
     u64 vector_core_freq;
     u32 localtime_sync_state;
-    u32 l2_num;
-    u32 hbm_num;
 
     u64 reg_ddr_dma_addr;
     u32 reg_ddr_size;

@@ -545,7 +545,9 @@ static int devmm_ioctl_advise_populate(struct devmm_svm_process *svm_proc, struc
             if (devmm_page_bitmap_get_devid(page_bitmap) == arg->head.logical_devid) {
                 return 0;
             } else {
+#ifndef EMU_ST
                 devmm_drv_err("Va has already been locked by other device. (va=0x%llx)\n", arg->data.advise_para.ptr);
+#endif
                 return -EINVAL;
             }
         }
@@ -651,8 +653,10 @@ static int devmm_advise_check(struct devmm_svm_heap *heap, struct devmm_svm_proc
     if (((advise_para->advise & DV_ADVISE_POPULATE) != 0) && (heap->heap_sub_type == SUB_SVM_TYPE)) {
         int ret = devmm_advise_svm_check(svm_pro, advise_para, dev_id, arg->head.logical_devid);
         if (ret != 0) {
+#ifndef EMU_ST
             devmm_drv_err("Advise svm memory check failed. (devid=%u; logic_id=%u; ret=%d)\n", dev_id,
                           arg->head.logical_devid, ret);
+#endif
             return ret;
         }
     }
@@ -745,7 +749,9 @@ static int devmm_ioctl_advise_master(struct devmm_svm_process *svm_pro, struct d
     for (i = 0; i < chunk_page_cnt; i++) {
         if (devmm_page_bitmap_check_and_set_flag(page_bitmap + i,
                                                  DEVMM_PAGE_HOST_MAPPED_MASK | DEVMM_PAGE_LOCKED_HOST_MASK) != 0) {
+#ifndef EMU_ST
             devmm_drv_err("Already mapped. (already_mapped=%llu; va=0x%llx; page_cnt=%llu)\n", i, ptr, chunk_page_cnt);
+#endif
             ret = -EADDRINUSE;
             goto alloc_fail_handle;
         }

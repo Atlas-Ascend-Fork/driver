@@ -10,13 +10,17 @@
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
  * GNU General Public License for more details.
  */
+#include <linux/ummu_core.h>
+#ifdef DRV_HOST
+#include <linux/hisi_ummu.h>
+#endif
+
 #include "ka_pci_pub.h"
 #include "ka_task_pub.h"
 #include "ka_memory_pub.h"
 #include "ka_common_pub.h"
 #include "ka_kernel_def_pub.h"
 
-#include "uba/ummu_core_adapt.h"
 #include "pbl/pbl_soc_res.h"
 #include "pbl_uda.h"
 
@@ -28,24 +32,23 @@ static ka_device_t *ubmm_device = NULL;
 ka_device_t *ubmm_ummu_tdev_attr_init(u32 tid)
 {
 #ifdef DRV_HOST
-    uba_hisi_ummu_tdev_info info;
+    struct hisi_ummu_tdev_info info;
 #endif
-    uba_tdev_attr attr;
+    struct tdev_attr attr;
 
-    uba_tdev_attr_init(&attr);
+    tdev_attr_init(&attr);
 #ifdef DRV_HOST
     attr.priv = (u8 *)&info;
     attr.priv_len = sizeof(info);
     info.v2.on_chip = false;
     info.v2.tid = tid;
 #endif
-    return uba_ummu_core_alloc_tdev(UBA_MODULE_TYPE_SVM, &attr, (u32 *)(uintptr_t)&tid);
+    return ummu_core_alloc_tdev(&attr, (u32 *)(uintptr_t)&tid);
 }
 
 int _ubmm_init_map(u32 udevid)
 {
     ka_device_t *device = NULL;
-    u32 udevid_ex = 0;
     u64 ub_tid;
     int ret;
 
@@ -53,16 +56,14 @@ int _ubmm_init_map(u32 udevid)
         return 0;
     }
 
-    (void)uda_get_cur_ns_udevids(&udevid_ex, 1);
-    udevid_ex = (udevid == uda_get_host_id()) ? udevid_ex : udevid; /* Not host_id real dev, change to first udevid. */
-    ret = soc_resmng_dev_get_key_value(udevid_ex, "UB_TID", &ub_tid);
+    ret = soc_resmng_dev_get_key_value(udevid, "UB_TID", &ub_tid);
     if (ret != 0) {
         return -EAGAIN;
     }
 
     device = ubmm_ummu_tdev_attr_init(ub_tid);
     if (device == NULL) {
-        ubmm_err("uba_ummu_core_alloc_tdev failed.\n");
+        ubmm_err("ummu_core_alloc_tdev failed.\n");
         return -ENODEV;
     }
 
@@ -84,7 +85,7 @@ int ubmm_init_map(u32 udevid)
 void ubmm_uninit_map(u32 udevid)
 {
     if (ubmm_device != NULL) {
-        uba_ummu_core_free_tdev(UBA_MODULE_TYPE_SVM, ubmm_device);
+        ummu_core_free_tdev(ubmm_device);
         ubmm_device = NULL;
     }
 }

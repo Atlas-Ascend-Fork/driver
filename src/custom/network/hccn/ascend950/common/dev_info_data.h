@@ -13,18 +13,19 @@
 
 #include <string.h>
 #include <net/if.h>
-#include <linux/if_bonding.h>
 #include <urma_types.h>
+#include <linux/if_bonding.h>
 #include "tcpip_cmd_data.h"
 
-#define RDFX_VNIC_NAME_LEN   8
+#define RDFX_VNIC_NAME_LEN 8
 #define DEV_INFO_DEFAULT_BOND_SLAVE_NUM 2U
-#define DEV_INFO_MAX_DEV_NUM 32U
-#define DEV_INFO_MAX_PORT_NUM DEV_INFO_MAX_DEV_NUM
+#define DEV_INFO_MAX_DEV_NUM 16U
+#define DEV_INFO_MAX_PORT_NUM 20U // Interim solution, A6 requires expansion
 #define DEV_INFO_MAX_DIE_NUM 2U
 #define DEV_INFO_MAX_DIE_PORT_NUM (DEV_INFO_MAX_PORT_NUM / DEV_INFO_MAX_DIE_NUM)
-#define DEV_INFO_MAX_EID_NUM 64U
+#define DEV_INFO_MAX_EID_NUM 20U
 #define DEV_INFO_MAX_IP_NUM DEV_INFO_MAX_EID_NUM
+#define DEV_INFO_BOND_IP_NUM 1
 
 enum {
     PORT_TYPE_UB = 0,
@@ -42,29 +43,27 @@ enum {
     INTERFACE_STATUS_CHANGING = 2,
 };
 
-enum {
-    MEDIA_TYPE_ELECTRICAL = 0,
-    MEDIA_TYPE_OPTICAL = 1,
-};
-
-#define LINE_BAR_7    "---------"
-#define LINE_BAR_9    "-----------"
-#define LINE_BAR_10    "------------"
-#define LINE_BAR_11    "-------------"
-#define LINE_BAR_15    "-----------------"
-#define LINE_BAR_19    "---------------------"
-#define LINE_BAR_39    "-----------------------------------------"
-#define LINE_BAR_42    "--------------------------------------------"
+#define LINE_BAR_7 "---------"
+#define LINE_BAR_9 "-----------"
+#define LINE_BAR_10 "------------"
+#define LINE_BAR_11 "-------------"
+#define LINE_BAR_15 "-----------------"
+#define LINE_BAR_19 "---------------------"
+#define LINE_BAR_39 "-----------------------------------------"
+#define LINE_BAR_42 "--------------------------------------------"
 #define GET_PORT_TYPE_STR(type) ((type) == PORT_TYPE_UB ? "UB" : "ETH")
 #define GET_LINK_STATUS_STR(status) ((status) == LINK_STATUS_DOWN ? "DOWN" : "UP")
-#define GET_MEDIA_TYPE_STR(type) ((type) == MEDIA_TYPE_ELECTRICAL ? "Electrical" : "Optical")
 #define NA_STR "NA"
-#define GET_IS_BOND_STR(is_bond, bond_mode) ((is_bond) ? \
-    ((bond_mode) == BOND_MODE_8023AD ? "8023.ad" : "Unknown") : NA_STR)
+#define UNKNOWN_STR "Unknown"
+#define GET_IS_BOND_STR(is_bond, bond_mode) \
+    ((is_bond) ? ((bond_mode) == BOND_MODE_8023AD ? "802.3ad" : "Unknown") : NA_STR)
 #define GET_BOND_SLAVE0_STR(is_bond, slave0_name) ((is_bond) ? (slave0_name) : NA_STR)
 
 #define BOND_IFACE_PREFIX "bond"
 #define BOND_IFACE_PREFIX_LEN (sizeof(BOND_IFACE_PREFIX) - 1)
+
+#define ETH_IFACE_PREFIX "eth"
+#define ETH_IFACE_PREFIX_LEN (sizeof(ETH_IFACE_PREFIX) - 1)
 
 static inline bool hccn_check_is_uboe_dev(char *dev_name)
 {
@@ -78,6 +77,14 @@ static inline bool hccn_check_is_uboe_dev(char *dev_name)
 static inline bool hccn_check_is_bond_dev(char *dev_name)
 {
     if (strncmp(dev_name, BOND_IFACE_PREFIX, BOND_IFACE_PREFIX_LEN) != 0) {
+        return false;
+    }
+    return true;
+}
+
+static inline bool hccn_check_is_eth_dev(char *dev_name)
+{
+    if (strncmp(dev_name, ETH_IFACE_PREFIX, ETH_IFACE_PREFIX_LEN) != 0) {
         return false;
     }
     return true;
@@ -126,4 +133,6 @@ struct udev_info_data {
     struct udev_info data[DEV_INFO_MAX_DEV_NUM];
     unsigned int num;
 };
+
+#define GET_MEDIA_TYPE_STR(type) ((type) == MEDIA_TYPE_ELECTRICAL ? "Electrical" : "Optical")
 #endif // DEV_INFO_DATA_H

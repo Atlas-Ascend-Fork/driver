@@ -196,17 +196,23 @@ static bool devmm_convert_node_is_ready_to_destroy(struct devmm_convert_node *no
     }
 
     if (convert_mng->share_memory_mng[index].va != data.va) {
+#ifndef EMU_ST
         devmm_drv_debug("Vaddress does not match. (host_pid=%d; index=%d)\n", host_pid, index);
+#endif
         return false;
     }
 
     if (data.host_pid != host_pid) {
+#ifndef EMU_ST
         devmm_drv_debug("Host pid does not match. (host_pid=%d; curr_pid=%d)\n", data.host_pid, host_pid);
+#endif
         return false;
     }
 
     if (data.vfid != vfid) {
+#ifndef EMU_ST
         devmm_drv_debug("Vfid does not match. (vfid=%d; curr_vfid=%d)\n", data.vfid, vfid);
+#endif
         return false;
     }
 
@@ -678,8 +684,10 @@ static int devmm_ioctl_convert_para_check(struct devmm_mem_convrt_addr_para *par
         return -EINVAL;
     }
     if (para->fixed_size >= (para->len * para->height)) {
+#ifndef EMU_ST
         devmm_drv_err("Fixed_size should be smaller than len*height. (fixed_size=%llu; len=%llu; height=%llu)\n",
                       para->fixed_size, para->len, para->height);
+#endif
         return -EINVAL;
     }
 

@@ -182,36 +182,30 @@ enum {
     TRS_CB_CQ_ID,
     TRS_CDQM_ID,
     TRS_CNT_NOTIFY_ID,
-    TRS_STARS_H2D_JETTY_ID,
-    TRS_STARS_D2D_IN_BOARD_JETTY_ID,
-    TRS_STARS_D2D_CROSS_BOARD_JETTY_ID,
+    TRS_STARS_JETTY_ID,
     TRS_ID_TYPE_MAX
 };
 
-static const char *trs_id_type_name[TRS_ID_TYPE_MAX] = {
-    [TRS_STREAM_ID] = "StreamId",
-    [TRS_EVENT_ID] = "EventId",
-    [TRS_NOTIFY_ID] = "NotifyId",
-    [TRS_MODEL_ID] = "ModelId",
-    [TRS_CMO_ID] = "CmoId",
-    [TRS_HW_SQ_ID] = "HwSqId",
-    [TRS_HW_CQ_ID] = "HwCqId",
-    [TRS_SW_SQ_ID] = "SwSqId",
-    [TRS_SW_CQ_ID] = "SwCqId",
-    [TRS_RSV_HW_SQ_ID] = "RsvHwSqId",
-    [TRS_RSV_HW_CQ_ID] = "RsvHwCqId",
-    [TRS_TASK_SCHED_CQ_ID] = "TaskSchedCqId",
-    [TRS_MAINT_SQ_ID] = "MaintSqId",
-    [TRS_MAINT_CQ_ID] = "MaintCqId",
-    [TRS_LOGIC_CQ_ID] = "LogicCqId",
-    [TRS_CB_SQ_ID] = "CbSqId",
-    [TRS_CB_CQ_ID] = "CbCqId",
-    [TRS_CDQM_ID] = "CdqmId",
-    [TRS_CNT_NOTIFY_ID] = "CntNotify",
-    [TRS_STARS_H2D_JETTY_ID] = "StarsH2DJetty",
-    [TRS_STARS_D2D_IN_BOARD_JETTY_ID] = "StarsD2DInBoardJetty",
-    [TRS_STARS_D2D_CROSS_BOARD_JETTY_ID] = "StarsD2DCrossBoardJetty",
-};
+static const char *trs_id_type_name[TRS_ID_TYPE_MAX] = {[TRS_STREAM_ID] = "StreamId",
+                                                        [TRS_EVENT_ID] = "EventId",
+                                                        [TRS_NOTIFY_ID] = "NotifyId",
+                                                        [TRS_MODEL_ID] = "ModelId",
+                                                        [TRS_CMO_ID] = "CmoId",
+                                                        [TRS_HW_SQ_ID] = "HwSqId",
+                                                        [TRS_HW_CQ_ID] = "HwCqId",
+                                                        [TRS_SW_SQ_ID] = "SwSqId",
+                                                        [TRS_SW_CQ_ID] = "SwCqId",
+                                                        [TRS_RSV_HW_SQ_ID] = "RsvHwSqId",
+                                                        [TRS_RSV_HW_CQ_ID] = "RsvHwCqId",
+                                                        [TRS_TASK_SCHED_CQ_ID] = "TaskSchedCqId",
+                                                        [TRS_MAINT_SQ_ID] = "MaintSqId",
+                                                        [TRS_MAINT_CQ_ID] = "MaintCqId",
+                                                        [TRS_LOGIC_CQ_ID] = "LogicCqId",
+                                                        [TRS_CB_SQ_ID] = "CbSqId",
+                                                        [TRS_CB_CQ_ID] = "CbCqId",
+                                                        [TRS_CDQM_ID] = "CdqmId",
+                                                        [TRS_CNT_NOTIFY_ID] = "CntNotify",
+                                                        [TRS_STARS_JETTY_ID] = "StarsJetty"};
 
 enum {
     TRS_ID_NODE_DEFAULT_LEVEL = 0,
@@ -229,17 +223,11 @@ static inline bool trs_id_need_divide_type(int type)
     return !((type == TRS_MAINT_SQ_ID) || (type == TRS_MAINT_CQ_ID));
 }
 
-static inline bool trs_id_is_jetty_type(int type)
-{
-    return ((type == TRS_STARS_H2D_JETTY_ID) || (type == TRS_STARS_D2D_IN_BOARD_JETTY_ID) ||
-            (type == TRS_STARS_D2D_CROSS_BOARD_JETTY_ID));
-}
-
 static inline bool trs_id_is_hw_divide_type(int type)
 {
     return ((type == TRS_EVENT_ID) || (type == TRS_NOTIFY_ID) || (type == TRS_CNT_NOTIFY_ID) || (type == TRS_CMO_ID) ||
             (type == TRS_HW_SQ_ID) || (type == TRS_HW_CQ_ID) || (type == TRS_RSV_HW_SQ_ID) ||
-            (type == TRS_RSV_HW_CQ_ID) || (type == TRS_CDQM_ID) || trs_id_is_jetty_type(type));
+            (type == TRS_RSV_HW_CQ_ID) || (type == TRS_CDQM_ID) || (type == TRS_STARS_JETTY_ID));
 }
 
 static inline int trs_id_type_replace(int type)

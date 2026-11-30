@@ -14,7 +14,6 @@
 #include "comm_kernel_interface.h"
 #include "virtmnghost_unit.h"
 #include "virtmng_public_def.h"
-#include "virtmnghost_feature.h"
 #include "virtmnghost_sysfs.h"
 
 STATIC struct vmngh_pci_dev *vmngh_sysfs_get_valid_pdev(ka_device_t *dev)
@@ -100,6 +99,7 @@ STATIC ssize_t vmngh_sysfs_mdev_info(ka_device_t *dev, ka_device_attribute_t *at
 
 static KA_DRIVER_DEVICE_ATTR(mdev_info, KA_S_IRUSR | KA_S_IRGRP, vmngh_sysfs_mdev_info, NULL);
 
+#ifdef CFG_SOC_PLATFORM_CLOUD_V2
 STATIC ssize_t vmngh_sysfs_vm_full_vf_enable_show(ka_device_t *dev, ka_device_attribute_t *attr, char *buf)
 {
     struct vmngh_pci_dev *vmngh_pdev = NULL;
@@ -171,25 +171,19 @@ STATIC ssize_t vmngh_sysfs_vm_full_vf_enable_store(ka_device_t *dev, ka_device_a
 }
 static KA_DRIVER_DEVICE_ATTR(vm_full_vf_enable, (KA_S_IWUSR | KA_S_IRUSR | KA_S_IWGRP | KA_S_IRGRP),
                              vmngh_sysfs_vm_full_vf_enable_show, vmngh_sysfs_vm_full_vf_enable_store);
+#endif
 
 // clang-format off
-static ka_attribute_t *g_vmngh_sysfs_base_attrs[] = {
+static ka_attribute_t *g_vmngh_sysfs_attrs[] = {
     ka_fs_get_dev_attr(dev_attr_mdev_info)
-    NULL,
-};
-
-static ka_attribute_t *g_vmngh_sysfs_full_attrs[] = {
-    ka_fs_get_dev_attr(dev_attr_mdev_info)
+#ifdef CFG_SOC_PLATFORM_CLOUD_V2
     ka_fs_get_dev_attr(dev_attr_vm_full_vf_enable)
+#endif
     NULL,
 };
 
-static const ka_attribute_group_t g_vmngh_sysfs_base_group = {
-    ka_fs_init_ag_attrs(g_vmngh_sysfs_base_attrs)
-};
-
-static const ka_attribute_group_t g_vmngh_sysfs_full_group = {
-    ka_fs_init_ag_attrs(g_vmngh_sysfs_full_attrs)
+static const ka_attribute_group_t g_vmngh_sysfs_group = {
+    ka_fs_init_ag_attrs(g_vmngh_sysfs_attrs)
 };
 // clang-format on
 
@@ -219,11 +213,7 @@ int vmngh_sysfs_init(u32 dev_id, ka_pci_dev_t *pcidev)
     }
 
     if (vmng_get_sysfs_creat_group_capbility(pcidev, (int)dev_id)) {
-        if (vmngh_feature_not_support(dev_id, VMNG_FEATURE_VM_FULL_VF_EN)) {
-            ret = ka_sysfs_create_group(&pcidev->dev.kobj, &g_vmngh_sysfs_base_group);
-        } else {
-            ret = ka_sysfs_create_group(&pcidev->dev.kobj, &g_vmngh_sysfs_full_group);
-        }
+        ret = ka_sysfs_create_group(&pcidev->dev.kobj, &g_vmngh_sysfs_group);
         if (ret != 0) {
             vmng_err("Create group failed. (dev_id=%u; ret=%d)\n", dev_id, ret);
             return ret;
@@ -239,10 +229,6 @@ void vmngh_sysfs_exit(u32 dev_id, ka_pci_dev_t *pcidev)
     }
 
     if (vmng_get_sysfs_creat_group_capbility(pcidev, (int)dev_id)) {
-        if (vmngh_feature_not_support(dev_id, VMNG_FEATURE_VM_FULL_VF_EN)) {
-            ka_sysfs_remove_group(&pcidev->dev.kobj, &g_vmngh_sysfs_base_group);
-        } else {
-            ka_sysfs_remove_group(&pcidev->dev.kobj, &g_vmngh_sysfs_full_group);
-        }
+        ka_sysfs_remove_group(&pcidev->dev.kobj, &g_vmngh_sysfs_group);
     }
 }

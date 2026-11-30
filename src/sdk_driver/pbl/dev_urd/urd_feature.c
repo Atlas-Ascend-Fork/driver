@@ -24,6 +24,7 @@
 #include "ka_memory_pub.h"
 #include "ka_kernel_def_pub.h"
 #include "ka_base_pub.h"
+#include "ka_task_pub.h"
 
 STATIC DMS_FEATURE_NODE_S *feature_get_key_node(const char *key)
 {
@@ -91,11 +92,13 @@ STATIC DMS_FEATURE_NODE_S *feature_alloc_feature_node(DMS_FEATURE_S *feature)
         return NULL;
     }
     node->feature = feature;
+    ka_task_mutex_init(&node->lock);
 
     /* parse the process list */
     ret = dms_feature_parse_proc_ctrl(feature->proc_ctrl_str, &node->proc_buf, &node->proc_ctrl, &node->proc_num);
     if (ret != 0) {
         dms_err("Parse proc failed. (ret=%d)\n", ret);
+        ka_task_mutex_destroy(&node->lock);
         ka_mm_kfree(node);
         node = NULL;
         return NULL;
@@ -125,12 +128,19 @@ static inline void feature_set_state(DMS_FEATURE_NODE_S *node, u32 state)
 
 int feature_inc_work(DMS_FEATURE_NODE_S *node)
 {
+    if (node == NULL) {
+        dms_err("Invalid Parameter. (node=NULL)\n");
+        return -EINVAL;
+    }
     /* If state was not "STATE_ACTIVE",no more work are allowed. */
+    ka_task_mutex_lock(&node->lock);
     if (node->state != STATE_ACTIVE) {
+        ka_task_mutex_unlock(&node->lock);
         dms_err("Not support in the status. (state=%u)\n", node->state);
         return -EBUSY;
     }
     ka_base_atomic_inc(&node->count);
+    ka_task_mutex_unlock(&node->lock);
     return 0;
 }
 
@@ -254,7 +264,9 @@ int dms_feature_unregister(DMS_FEATURE_S *feature)
         return -EINVAL;
     }
 
+    ka_task_mutex_lock(&node->lock);
     feature_set_state(node, STATE_STOP);
+    ka_task_mutex_unlock(&node->lock);
     ret = feature_wait_work_finish(node);
     if (ret != 0) {
         dms_err("Wait work finish time out.(main_cmd=%u; sub_cmd=%u)\n", feature->main_cmd, feature->sub_cmd);
@@ -267,6 +279,7 @@ int dms_feature_unregister(DMS_FEATURE_S *feature)
         return ret;
     }
 
+    ka_task_mutex_destroy(&node->lock);
     feature_free_feature_node(node);
     node = NULL;
     dms_info("unregister OK. (main_cmd=%u; sub_cmd=%u)\n", feature->main_cmd, feature->sub_cmd);

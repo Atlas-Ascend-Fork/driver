@@ -16,6 +16,9 @@
 #define DSMI_PRODUCT_MAIN_CMD_START 0x8000U
 #define DSMI_PRODUCT_MAIN_CMD_END 0x8FFFU
 
+/* 部分函数会在dsmi_common_interface_custom.h中重复声明一次，抑制此类告警 */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wredundant-decls"
 int dsmi_product_set_device_info(unsigned int device_id, DSMI_MAIN_CMD main_cmd, unsigned int sub_cmd, const void *buf,
                                  unsigned int buf_size);
 int dsmi_product_get_device_info(unsigned int device_id, DSMI_MAIN_CMD main_cmd, unsigned int sub_cmd, void *buf,
@@ -28,4 +31,5 @@ bool is_product_user_config_item_by_name(const char *config_name, unsigned char 
 int dsmi_product_set_user_config(int device_id, const char *config_name, unsigned int buf_size, unsigned char *buf);
 int dsmi_product_get_user_config(int device_id, const char *config_name, unsigned int buf_size, unsigned char *buf);
 int dsmi_product_clear_user_config(int device_id, const char *config_name);
+#pragma GCC diagnostic pop
 #endif /* __DSMI_PRODUCT_H__ */

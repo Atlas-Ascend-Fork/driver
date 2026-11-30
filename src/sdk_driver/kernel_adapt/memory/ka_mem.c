@@ -18,14 +18,10 @@
 #include <linux/version.h>
 #include <linux/mmzone.h>
 #include <linux/kernel.h>
-#if defined(CONFIG_X86_64) && defined(CONFIG_AMD_MEM_ENCRYPT)
-#include <asm/mem_encrypt.h>
-#endif
 
 #include "pbl_range_rbtree.h"
 #include "securec.h"
 
-#include "ka_kernel_def_pub.h"
 #include "ka_memory_pub.h"
 #include "ka_task_pub.h"
 #include "ka_system_pub.h"
@@ -174,32 +170,6 @@ ka_mm_pgprot_t *ka_mm_get_vm_pgprot(ka_vm_area_struct_t *vma)
     return &(vma->vm_page_prot);
 }
 EXPORT_SYMBOL(ka_mm_get_vm_pgprot);
-
-ka_mm_pgprot_t ka_mm_pgprot_encrypted(ka_mm_pgprot_t prot)
-{
-#if defined(CONFIG_X86_64) && defined(CONFIG_AMD_MEM_ENCRYPT)
-    /*
-     * This conversion only follows the AMD SME/SEV C-bit definition.
-     * Setting the bit makes a mapping private and encrypted; clearing it makes the mapping shared and decrypted.
-     * Other CC architectures may use the opposite mask semantics and need a dedicated implementation.
-     */
-    return __pgprot(pgprot_val(prot) | sme_me_mask);
-#else
-    return prot;
-#endif
-}
-KA_EXPORT_SYMBOL_GPL(ka_mm_pgprot_encrypted);
-
-ka_mm_pgprot_t ka_mm_pgprot_decrypted(ka_mm_pgprot_t prot)
-{
-#if defined(CONFIG_X86_64) && defined(CONFIG_AMD_MEM_ENCRYPT)
-    /* See ka_mm_pgprot_encrypted() for the AMD-specific C-bit semantics. */
-    return __pgprot(pgprot_val(prot) & ~sme_me_mask);
-#else
-    return prot;
-#endif
-}
-KA_EXPORT_SYMBOL_GPL(ka_mm_pgprot_decrypted);
 
 int ka_mm_zap_vma_ptes(ka_vm_area_struct_t *vma, unsigned long address, unsigned long size)
 {

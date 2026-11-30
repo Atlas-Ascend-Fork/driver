@@ -19,9 +19,6 @@
 #include "svm_kernel_msg.h"
 #include "svm_shmem_interprocess.h"
 #include "svm_msg_client.h"
-#ifndef UVM_OPEN
-#include "uvm_master_memset.h"
-#endif
 STATIC int devmm_memset_fill_pages_process(struct devmm_svm_process *svm_pro, struct devmm_mem_memset_para *memset_para,
                                            size_t byte_count, struct devmm_memory_attributes *fst_attr)
 {
@@ -43,11 +40,7 @@ STATIC int devmm_ioctl_memset_device_check(struct devmm_svm_process *svm_process
 {
     struct devmm_svm_heap *heap = NULL;
     u32 *page_bitmap = NULL;
-    if (devmm_is_static_soma_reserve_addr(svm_process, va)) {
-        heap = devmm_soma_get_heap(svm_process, va);
-    } else {
-        heap = devmm_svm_get_heap(svm_process, va);
-    }
+    heap = devmm_svm_get_heap(svm_process, va);
     if (heap == NULL) {
         devmm_drv_err("Can't find heap. (va=0x%llx; byte_count=%lu)\n", va, byte_count);
         return -EINVAL;
@@ -208,19 +201,16 @@ STATIC int devmm_ioctl_memset_process(struct devmm_svm_process *svm_pro, struct 
     memset_para = &arg->data.memset_para;
     devmm_drv_debug("Memset parameter. (dst=0x%llx; value=0x%llx; count=%llu)\n", memset_para->dst, memset_para->value,
                     memset_para->count);
-#ifndef UVM_OPEN
-    if (devmm_vaddr_and_size_is_in_uvm_range(memset_para->dst, memset_para->count)) {
-        return devmm_uvm_ioctl_memset_process(svm_pro, arg);
-    }
-#endif
     ret = devmm_get_memory_attributes(svm_pro, memset_para->dst, &attr);
     if (ret != 0) {
         devmm_drv_err("Devmm_get_memory_attributes failed. (dst=0x%llx)\n", memset_para->dst);
         return ret;
     }
     if (memset_para->count > attr.heap_size) {
+#ifndef EMU_ST
         devmm_drv_err("Count is bigger than heap_size. (count=%llu; heap_size=%llu; memset_para_dst=0x%llx)\n",
                       memset_para->count, attr.heap_size, memset_para->dst);
+#endif
         return -EINVAL;
     }
     byte_count = memset_para->count;

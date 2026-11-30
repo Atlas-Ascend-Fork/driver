@@ -20,6 +20,8 @@
 #include <unistd.h>
 
 #include "securec.h"
+#include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dsmi_network_interface.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_fault_manage_intf.h"
@@ -30,10 +32,11 @@
 #include "dcmi_permission_judge.h"
 #include "dcmi_virtual_intf.h"
 #include "dcmi_npu_link_intf.h"
-#include "dcmi_network_intf.h"
 #include "dcmi_basic_info_intf.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_permission_judge.h"
+#include "dcmi_attribute_set.h"
+#include "dcmi_network_intf.h"
 
 int dcmiv2_get_netdev_pkt_stats_info(int dev_id, int port_id,
                                      struct dcmi_network_pkt_stats_info *network_pkt_stats_info)
@@ -162,7 +165,7 @@ int dcmiv2_exec_ping(int dev_id, int port_id, struct dcmi_ping_operate_info *dcm
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         free(info);
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -198,7 +201,12 @@ int dcmiv2_exec_netdev_traceroute(int dev_id, const char *netdev_name, unsigned 
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (result == NULL || result->result_nums < 0 || result->result_nums > TRACEROUTE_TTL_MAX) {
+    if (result == NULL) {
+        gplog(LOG_ERR, "Parameter is invalid. (result is NULL)");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (result->result_nums < 0 || result->result_nums > TRACEROUTE_TTL_MAX) {
         gplog(LOG_ERR, "Parameter is invalid. (max_size=%u; traceout_result_nums=%u)", TRACEROUTE_TTL_MAX,
               result->result_nums);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
@@ -329,23 +337,22 @@ int dcmiv2_clear_pfc_duration(int dev_id, const char *netdev_name, unsigned int 
 int dcmiv2_get_port_pkt_stats_info(int dev_id, struct dcmi_ub_port_info *ub_port_info,
                                    struct dcmi_port_pkt_stats_info *port_pkt_stats_info)
 {
-    int ret = 0;
-    int err;
+    int ret = 0, port_mode = INVALID_MODE;
     enum dcmi_unit_type device_type = INVALID_TYPE;
 
     if (ub_port_info == NULL || port_pkt_stats_info == NULL) {
-        gplog(LOG_ERR, "The parameter is invalid. ub_port_info[%d] or port_pkt_stats_info[%d] is NULL",
+        gplog(LOG_ERR, "The parameter is invalid. ub_port_info[%d] or port_pkt_stats_info[%d] is NULL.",
               ub_port_info == NULL, port_pkt_stats_info == NULL);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
     ret = dcmiv2_get_device_type(dev_id, &device_type);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
+        gplog(LOG_ERR, "dcmi_get_device_type failed.(err=%d, dev_id=%d).", ret, dev_id);
         return ret;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -355,23 +362,36 @@ int dcmiv2_get_port_pkt_stats_info(int dev_id, struct dcmi_ub_port_info *ub_port
     struct ds_port_pkt_stats_info ds_port_pkt_stats_info = {0};
 
     if (device_type != NPU_TYPE) {
-        gplog(LOG_ERR, "device_type %d is not support.", device_type);
+        gplog(LOG_ERR, "device_type %d is not support.(dev_id=%d)", device_type, dev_id);
         return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    ret = dcmi_get_port_mode(dev_id, ub_port_info, &port_mode);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_port_mode failed.(err=%d, dev_id=%d, udie_id=%d, port_id=%d).", ret, dev_id, udie_id,
+              port_id);
+        return ret;
+    }
+
+    if (port_mode != INVALID_MODE) {
+        port_pkt_stats_info->port_mode = port_mode;
+    } else {
+        gplog(LOG_ERR, "This port is INVALID.(dev_id=%d, udie_id=%d, port_id=%d.)", dev_id, udie_id, port_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
     ret = dsmi_get_port_pkt_stats_info(dev_id, udie_id, port_id, &ds_port_pkt_stats_info);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
-        gplog(LOG_ERR, "dsmi_get_port_pkt_stats_info failed. err is %d.\n", ret);
+        gplog(LOG_ERR, "dsmi_get_port_pkt_stats_info failed.(err=%d, dev_id=%d, udie_id=%d, port_id=%d).", ret, dev_id,
+              udie_id, port_id);
         return dcmi_convert_error_code(ret);
     }
 
-    memset_s(port_pkt_stats_info->reserved, sizeof(port_pkt_stats_info->reserved), 0,
-             sizeof(port_pkt_stats_info->reserved));
-    err = memcpy_s(port_pkt_stats_info, sizeof(*port_pkt_stats_info), &ds_port_pkt_stats_info,
-                   sizeof(ds_port_pkt_stats_info));
-    if (err != EOK) {
-        gplog(LOG_ERR, "Failed to copy port statistics info. Error code: %d.", err);
-        return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+    ret = dcmi_copy_port_stats(&ds_port_pkt_stats_info, port_pkt_stats_info);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_copy_port_stats failed.(err=%d, dev_id=%d, udie_id=%d, port_id=%d).", ret, dev_id, udie_id,
+              port_id);
+        return ret;
     }
 
     return dcmi_convert_error_code(ret);
@@ -381,11 +401,9 @@ int dcmiv2_get_port_avail_credit_info(int dev_id, struct dcmi_ub_port_info *ub_p
                                       struct dcmi_credit_info *port_avail_credit_info)
 {
     int ret = 0;
-    int i = 0;
     enum dcmi_unit_type device_type = INVALID_TYPE;
     struct dsmi_credit_info dsmi_port_avail_credit_info = {0};
-    int udie_id = 0;
-    int port_id = 0;
+    int port_mode = 0;
 
     if (ub_port_info == NULL || port_avail_credit_info == NULL) {
         gplog(LOG_ERR, "The parameter is invalid. ub_port_info[%d] or port_avail_credit_info[%d] is NULL",
@@ -393,17 +411,27 @@ int dcmiv2_get_port_avail_credit_info(int dev_id, struct dcmi_ub_port_info *ub_p
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    udie_id = ub_port_info->udie_id;
-    port_id = ub_port_info->port_id;
+    ret = dcmi_get_port_mode(dev_id, ub_port_info, &port_mode);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_port_mode failed.(err=%d, dev_id=%d, udie_id=%d, port_id=%d).", ret, dev_id,
+              ub_port_info->udie_id, ub_port_info->port_id);
+        return ret;
+    }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (port_mode == INVALID_MODE) {
+        gplog(LOG_ERR, "This port is INVALID.(dev_id=%d, udie_id=%d, port_id=%d.)", dev_id, ub_port_info->udie_id,
+              ub_port_info->port_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
     ret = dcmiv2_get_device_type(dev_id, &device_type);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
+        gplog(LOG_ERR, "dcmi_get_device_type failed.(err=%d, dev_id=%d).", ret, dev_id);
         return ret;
     }
 
@@ -412,41 +440,88 @@ int dcmiv2_get_port_avail_credit_info(int dev_id, struct dcmi_ub_port_info *ub_p
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    ret = dsmi_get_port_avail_credit_info(dev_id, udie_id, port_id, &dsmi_port_avail_credit_info);
+    ret = dsmi_get_port_avail_credit_info(dev_id, ub_port_info->udie_id, ub_port_info->port_id,
+                                          &dsmi_port_avail_credit_info);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
-        gplog(LOG_ERR, "dsmi_get_port_avail_credit_info failed. err is %d.\n", ret);
+        gplog(LOG_ERR, "dsmi_get_port_avail_credit_info failed.(err=%d, dev_id=%d, udie_id=%d, port_id=%d).", ret,
+              dev_id, ub_port_info->udie_id, ub_port_info->port_id);
         return dcmi_convert_error_code(ret);
     }
 
-    port_avail_credit_info->link_alloc_port_share_credit = dsmi_port_avail_credit_info.link_alloc_port_share_credit;
-    port_avail_credit_info->link_cur_used_port_share_credit = dsmi_port_avail_credit_info
-                                                                  .link_cur_used_port_share_credit;
-
-    for (i = 0; i < VL_NUM_PER_PORT; i++) {
-        port_avail_credit_info->link_alloc_vl_pri_credit[i] = dsmi_port_avail_credit_info.link_alloc_vl_pri_credit[i];
-        port_avail_credit_info->link_cur_used_pri_credit[i] = dsmi_port_avail_credit_info.link_cur_used_pri_credit[i];
+    ret = dcmi_copy_port_avail_credit_info(&dsmi_port_avail_credit_info, port_avail_credit_info);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_copy_port_stats failed.(err=%d, dev_id=%d, udie_id=%d, port_id=%d).", ret, dev_id,
+              ub_port_info->udie_id, ub_port_info->port_id);
+        return ret;
     }
 
     return dcmi_convert_error_code(ret);
 }
 
-int dcmiv2_get_device_port_list_info(int dev_id, struct dcmi_port_list_info *port_list_info)
+int dcmiv2_get_device_port_count(int dev_id, int *port_count)
 {
     int ret;
-    unsigned int main_board_id;
+    unsigned int mainboard_id;
+
+    if (dev_id < 0 || dev_id >= MAX_CARD_NUM) {
+        gplog(LOG_ERR, "input dev_id is invalid. dev_id is %d", dev_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (port_count == NULL) {
+        gplog(LOG_ERR, "port_count is NULL.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    ret = dcmiv2_get_mainboard_id(dev_id, &mainboard_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to query 950 mainboard id of card. err is %d", ret);
+        return ret;
+    }
+
+    ret = dcmi_get_device_port_count_inner(&mainboard_id, port_count);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_device_port_count failed. err is %d", ret);
+        return ret;
+    }
+
+    return DCMI_OK;
+}
+
+int dcmiv2_get_device_port_list_info(int dev_id, int port_count, struct dcmi_port_info *port_list_info)
+{
+    int ret;
+    unsigned int phyid;
+    unsigned int mainboard_id;
+
+    if (dev_id < 0 || dev_id >= MAX_CARD_NUM) {
+        gplog(LOG_ERR, "The parameter is invalid. dev_id=%d", dev_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (port_count < 0 || port_count >= MAX_PORT_NUMS) {
+        gplog(LOG_ERR, "The parameter is invalid. port_count=%d", port_count);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
 
     if (port_list_info == NULL) {
         gplog(LOG_ERR, "The parameter is invalid. port_list_info is NULL");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    ret = dcmiv2_get_mainboard_id(dev_id, &main_board_id);
+    ret = dcmiv2_get_mainboard_id(dev_id, &mainboard_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Failed to query 950 main board id of card. err is %d", ret);
         return ret;
     }
 
-    ret = dcmi_get_device_port_list_info_inner(&main_board_id, port_list_info);
+    ret = dsmi_get_phyid_from_logicid((unsigned int)dev_id, &phyid);
+    if (ret != DSMI_OK) {
+        gplog(LOG_ERR, "dsmi_get_phyid_from_logicid failed. (err=%d, dev_id=%d.)", ret, dev_id);
+        return dcmi_convert_error_code(ret);
+    }
+
+    ret = dcmi_get_device_port_list_info_inner(dev_id, phyid, &mainboard_id, &port_count, port_list_info);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_port_list_info failed. err is %d", ret);
         return ret;
@@ -461,6 +536,7 @@ int dcmiv2_get_device_netdev_list_info(int dev_id, struct dcmi_netdev_list_info 
     unsigned int main_board_id;
     enum dcmi_unit_type device_type = INVALID_TYPE;
     struct dsmi_netdev_list_info dsmi_netdev_list = {0};
+    int is_uboe;
 
     if (dev_id < 0 || netdev_list == NULL) {
         gplog(LOG_ERR, "The parameter is invalid.(dev_id: %d or netdev_list%d is NULL)", dev_id, netdev_list == NULL);
@@ -473,7 +549,13 @@ int dcmiv2_get_device_netdev_list_info(int dev_id, struct dcmi_netdev_list_info 
         return ret;
     }
 
-    if (!dcmi_mainboard_is_a900_a5_uboe(main_board_id)) {
+    ret = dcmi_mainboard_is_a5_uboe(main_board_id, dev_id, &is_uboe);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Mainboard is a5_uboe check failed. (ret=%d)", ret);
+        return ret;
+    }
+
+    if (is_uboe == 0) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }

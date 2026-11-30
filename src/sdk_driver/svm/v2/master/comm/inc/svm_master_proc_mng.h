@@ -90,11 +90,6 @@ struct devmm_svm_proc_master {
      * halMemCtl query is per-process, so records must be in priv_data. */
     struct devmm_pagefault_info_slot pagefault_info_records[SVM_MAX_AGENT_NUM];
     ka_mnt_namespace_t *mnt_ns;
-
-    /* Timed-out DMA copy tasks that were not freed (callbacks may still fire).
-     * Cleaned up during process release. */
-    struct list_head timeout_task_list;
-    ka_mutex_t timeout_task_lock;
 };
 
 u32 devmm_get_proc_dev_async_task_cnt(struct devmm_svm_process *svm_proc, u32 devid);
@@ -103,6 +98,5 @@ bool devmm_proc_dev_async_task_is_empty(struct devmm_svm_process *svm_proc, u32 
 bool devmm_proc_async_task_is_empty(struct devmm_svm_process *svm_proc);
 void devmm_proc_dev_set_async_allow(struct devmm_svm_process *svm_proc, u32 devid, bool value);
 bool devmm_proc_dev_is_async_allow(struct devmm_svm_process *svm_proc, u32 devid);
-void devmm_timeout_task_add(struct devmm_svm_process *svm_proc, struct devmm_dma_copy_task *copy_task);
 
 #endif /* SVM_MASTER_PROC_MNG_H */

@@ -23,8 +23,7 @@ typedef struct soc_res_board_hw_info {
     u8 chip_id;
     u8 multi_chip; /* multi-chip or single-chip */
     u8 multi_die;  /* multi-die or single-die */
-    u8 rsv;        /* reserved for u16 alignment */
-    u16 mainboard_id;
+    u8 mainboard_id;
     u16 addr_mode; /* host and device addressing mode. 0: independent, 1: unified */
     u16 board_id;
 

@@ -230,8 +230,7 @@ static int32_t AdxRecvFile(const CommHandle &handle, int32_t fd)
 
         IDE_XFREE_AND_SET_NULL(msg);
     }
-    if (AdxSendMsgTimeout(&handle, HDC_END_MSG, static_cast<uint32_t>(strlen(HDC_END_MSG)), DEFAULT_TIMEOUT) !=
-        IDE_DAEMON_OK) {
+    if (AdxSendMsg(&handle, HDC_END_MSG, static_cast<uint32_t>(strlen(HDC_END_MSG))) != IDE_DAEMON_OK) {
         IDE_LOGW("send file response message exception");
     }
 
@@ -309,7 +308,7 @@ static int32_t AdxReceiveSpecifiedFiles(CommHandle &handle, const std::string &b
         if (value.compare(0, msgSize, HDC_END_MSG) == 0) {
             return err;
         }
-        err = AdxSendMsgTimeout(&handle, HDC_END_MSG, static_cast<uint32_t>(strlen(HDC_END_MSG)), DEFAULT_TIMEOUT);
+        err = AdxSendMsg(&handle, HDC_END_MSG, static_cast<uint32_t>(strlen(HDC_END_MSG)));
         if (err != IDE_DAEMON_OK) {
             IDE_LOGW("send name response message exception");
         }

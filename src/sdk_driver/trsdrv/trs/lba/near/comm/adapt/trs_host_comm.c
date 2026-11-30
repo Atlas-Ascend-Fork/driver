@@ -15,7 +15,6 @@
 #include "ka_memory_pub.h"
 #include "ascend_hal_define.h"
 #include "pbl/pbl_soc_res.h"
-#include "pbl/pbl_runenv_config.h"
 #include "dpa/dpa_rmo_kernel.h"
 #ifdef CFG_FEATURE_VM_ADAPT
 #include "trs_sec_eh_auto_init.h"
@@ -70,20 +69,12 @@ static struct ka_vmap_pfn_handle *trs_host_vmap_pfn_from_pa_wraper(struct ka_pa_
     return handle;
 }
 
-static pgprot_t trs_host_sq_mem_pgprot(void)
-{
-    pgprot_t prot = ka_mm_pgprot_noncached(KA_PAGE_KERNEL);
-
-    /* Device SVM pages are shared with the host CPU in a confidential VM. */
-    return run_in_confidential_virtual_mach() ? ka_mm_pgprot_decrypted(prot) : prot;
-}
-
 static int trs_host_mem_vmap(struct trs_id_inst *inst, struct ka_pa_wraper *pa_wraper_list, u32 pa_num,
                              struct trs_sq_mem_handle *handle)
 {
     struct ka_vmap_pfn_handle *vmap_handle;
 
-    vmap_handle = trs_host_vmap_pfn_from_pa_wraper(pa_wraper_list, pa_num, trs_host_sq_mem_pgprot());
+    vmap_handle = trs_host_vmap_pfn_from_pa_wraper(pa_wraper_list, pa_num, ka_mm_pgprot_noncached(KA_PAGE_KERNEL));
     if (vmap_handle == NULL) {
         trs_err("vmap_pfn fail. (devid=%u; pa_num=%u)\n", inst->devid, pa_num);
         return -ENOMEM;
@@ -133,7 +124,8 @@ static int trs_host_mem_virt_split(struct trs_id_inst *inst, size_t size, struct
     handle->pa_wraper_list = new_wraper_list;
     handle->pa_num = split_num;
 
-    handle->vmap_pfn_handle = trs_host_vmap_pfn_from_pa_wraper(new_wraper_list, split_num, trs_host_sq_mem_pgprot());
+    handle->vmap_pfn_handle = trs_host_vmap_pfn_from_pa_wraper(new_wraper_list, split_num,
+                                                               ka_mm_pgprot_noncached(KA_PAGE_KERNEL));
     if (handle->vmap_pfn_handle == NULL) {
         trs_err("Recreate vmap_pfn after virt_split fail. (devid=%u)\n", inst->devid);
         return -ENOMEM;

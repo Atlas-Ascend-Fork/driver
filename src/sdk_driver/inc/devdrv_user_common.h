@@ -907,7 +907,6 @@ struct ts_group_info {
     unsigned int poolid;
     unsigned int poolid_max;
     unsigned int result;
-    unsigned char use_l2cache;
 };
 
 typedef enum {

@@ -16,6 +16,7 @@
 #include "hdc_ub_drv.h"
 #include "hdc_server.h"
 #include "hdc_core.h"
+#include "drv_current.h"
 
 STATIC void drv_hdc_preset_session_init(struct hdc_server_head *pHead, int session_num)
 {
@@ -48,7 +49,7 @@ STATIC hdcError_t drv_hdc_pcie_server_create(signed int devid, signed int servic
     pHead = malloc(size);
     if (pHead == NULL) {
         HDC_LOG_ERR("Call malloc failed.\n");
-        hdc_report_out_of_mem_err_msg("drvHdcServerCreate", size);
+        hdc_report_out_of_mem_err_msg(size);
         return DRV_ERROR_OUT_OF_MEMORY;
     }
 
@@ -162,7 +163,7 @@ STATIC hdcError_t drv_hdc_pcie_session_accept(HDC_SERVER server, HDC_SESSION *pS
 #endif
     if (p_serv_session == NULL) {
         HDC_LOG_ERR("Call malloc failed.\n");
-        hdc_report_out_of_mem_err_msg("drvHdcSessionAccept", sizeof(struct hdc_server_session));
+        hdc_report_out_of_mem_err_msg(sizeof(struct hdc_server_session));
         return DRV_ERROR_OUT_OF_MEMORY;
     }
 
@@ -247,6 +248,7 @@ STATIC hdcError_t drv_hdc_server_create_para_check(signed int devid, signed int 
  *****************************************************************************/
 hdcError_t drvHdcServerCreate(signed int devid, signed int serviceType, HDC_SERVER *pServer)
 {
+    DRV_CURRENT_API_SCOPE();
     struct hdc_server_head *pHead = NULL;
     hdcError_t ret;
 
@@ -416,6 +418,7 @@ hdcError_t drv_hdc_get_server_dev_id(HDC_SERVER server, signed int *devid)
  *****************************************************************************/
 hdcError_t drvHdcSessionAccept(HDC_SERVER server, HDC_SESSION *session)
 {
+    DRV_CURRENT_API_SCOPE();
     struct hdc_server_head *pServ = NULL;
     struct hdc_server_session *p_serv_session = NULL;
     signed int ret = DRV_ERROR_NONE;

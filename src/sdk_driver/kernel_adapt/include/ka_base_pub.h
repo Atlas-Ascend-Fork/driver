@@ -544,7 +544,6 @@ void *ka_base_pde_data(const ka_inode_t *inode);
 #define ka_base_ffs(x) ffs(x)
 #define __ka_base_ffs(x) __ffs(x)
 #define ka_base_atomic_set(v, i) atomic_set(v, i)
-#define ka_base_atomic_set_release(v, i) atomic_set_release(v, i)
 #define ka_base_atomic_dec_and_test(v) atomic_dec_and_test(v)
 #define ka_base_atomic_inc_return(v) atomic_inc_return(v)
 #define ka_base_atomic_read(v) atomic_read(v)

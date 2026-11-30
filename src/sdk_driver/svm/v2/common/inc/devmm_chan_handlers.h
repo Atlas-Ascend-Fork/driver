@@ -28,7 +28,6 @@ extern struct devmm_chan_handlers_st devmm_channel_p2p_msg_processes[DEVMM_CHAN_
 
 void svm_register_h2d_msg_handle(u32 msg_id, const struct devmm_chan_handlers_st *handle);
 void svm_register_d2d_msg_handle(u32 msg_id, const struct devmm_chan_handlers_st *handle);
-void svm_register_d2h_msg_handle(u32 msg_id, const struct devmm_chan_handlers_st *handle);
 
 int devmm_notify_device_close_process(struct devmm_svm_process *svm_pro, u32 logical_devid, u32 phy_devid, u32 vfid);
 int devmm_chan_send_msg_free_pages(struct devmm_chan_free_pages *free_info, struct devmm_svm_heap *heap,

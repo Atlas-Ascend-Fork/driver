@@ -115,17 +115,12 @@ int hal_kernel_get_soc_type(u32 dev_id, u32 *soc_type)
      * HISI_CLOUD_V4 (6)          SOC_TYPE_CLOUD_V4
      * HISI_CLOUD_V5 (7)          SOC_TYPE_CLOUD_V5
      * HISI_MINI_V4 (10)          SOC_TYPE_MINI_V4
-     * HISI_CLOUD_V6 (11)         SOC_TYPE_CLOUD_V6
-     * HISI_CLOUD_V7 (12)         SOC_TYPE_CLOUD_V7
-     * HISI_MINI_V5_RC (13)       SOC_TYPE_MINI_V5_RC
-     * HISI_MINI_V5 (14)          SOC_TYPE_MINI_V5
-     * HISI_CHIP_NUM (15)         SOC_TYPE_MAX
-     * HISI_CHIP_UNKNOWN (16)     SOC_TYPE_MAX
+     * HISI_CHIP_NUM (11)         SOC_TYPE_MAX
+     * HISI_CHIP_UNKNOWN (12)     SOC_TYPE_MAX
      */
-    u32 chip_type_map[HISI_CHIP_NUM] = {SOC_TYPE_MINI,     SOC_TYPE_CLOUD,      SOC_TYPE_DC,       SOC_TYPE_CLOUD_V2,
-                                        SOC_TYPE_MINI_V3,  SOC_TYPE_RSVD_4,     SOC_TYPE_CLOUD_V4, SOC_TYPE_CLOUD_V5,
-                                        SOC_TYPE_RSVD_6,   SOC_TYPE_RSVD_7,     SOC_TYPE_MINI_V4,  SOC_TYPE_CLOUD_V6,
-                                        SOC_TYPE_CLOUD_V7, SOC_TYPE_MINI_V5_RC, SOC_TYPE_MINI_V5};
+    u32 chip_type_map[HISI_CHIP_NUM] = {SOC_TYPE_MINI,    SOC_TYPE_CLOUD,  SOC_TYPE_DC,       SOC_TYPE_CLOUD_V2,
+                                        SOC_TYPE_MINI_V3, SOC_TYPE_RSVD_4, SOC_TYPE_CLOUD_V4, SOC_TYPE_CLOUD_V5,
+                                        SOC_TYPE_RSVD_6,  SOC_TYPE_RSVD_7, SOC_TYPE_MINI_V4};
 
     if ((soc_type == NULL) || (!uda_is_udevid_exist(dev_id))) {
         uda_err("Invalid parameter. (dev_id=%u; soc_type=%s)\n", dev_id, (soc_type == NULL) ? "NULL" : "OK");

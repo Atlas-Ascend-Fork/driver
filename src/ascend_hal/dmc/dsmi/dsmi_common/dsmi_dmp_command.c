@@ -1005,35 +1005,6 @@ int dsmi_cmd_get_capability_group_info(int device_id, int ts_id, int group_id,
     DM_COMMAND_END()
 }
 
-int dsmi_cmd_create_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info)
-{
-    DM_COMMAND_BIGIN(DEV_MON_CMD_D_CREATE_CAPABILITY_MULTI_GROUP, device_id,
-                     (unsigned short)sizeof(struct dsmi_capability_multi_group_info), 0)
-    DM_COMMAND_ADD_REQ(group_info, sizeof(struct dsmi_capability_multi_group_info))
-    DM_COMMAND_SEND()
-    DM_COMMAND_END()
-}
-
-int dsmi_cmd_delete_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info)
-{
-    DM_COMMAND_BIGIN(DEV_MON_CMD_D_DELETE_CAPABILITY_MULTI_GROUP, device_id,
-                     (unsigned short)sizeof(struct dsmi_capability_multi_group_info), 0)
-    DM_COMMAND_ADD_REQ(group_info, sizeof(struct dsmi_capability_multi_group_info))
-    DM_COMMAND_SEND()
-    DM_COMMAND_END()
-}
-
-int dsmi_cmd_get_capability_multi_group(int device_id, struct dsmi_capability_multi_group_info *group_info)
-{
-    DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_CAPABILITY_MULTI_GROUP, device_id,
-                     (unsigned short)sizeof(struct dsmi_capability_multi_group_info),
-                     (unsigned short)sizeof(struct dsmi_capability_multi_group_info))
-    DM_COMMAND_ADD_REQ(group_info, sizeof(struct dsmi_capability_multi_group_info))
-    DM_COMMAND_SEND()
-    DM_COMMAND_PUSH_OUT(group_info, sizeof(struct dsmi_capability_multi_group_info))
-    DM_COMMAND_END()
-}
-
 int dsmi_cmd_get_last_bootstate(int device_id, BOOT_TYPE boot_type, unsigned int *state)
 {
     DM_COMMAND_BIGIN(DEV_MON_CMD_D_GET_LAST_BOOTSTATE, device_id, sizeof(BOOT_TYPE), sizeof(unsigned int))

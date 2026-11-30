@@ -39,27 +39,9 @@ static ka_proc_dir_entry_t *top_entry = NULL;
 static ka_proc_dir_entry_t *ts_inst_entry = NULL;
 static ka_proc_dir_entry_t *proc_entry = NULL;
 
-static char *res_name[TRS_CORE_MAX_ID_TYPE] = {
-    "stream",
-    "event",
-    "notify",
-    "model",
-    "cmo",
-    "cnt_notify",
-    "hw_sq",
-    "hw_cq",
-    "sw_sq",
-    "sw_cq",
-    "cb_sq",
-    "cb_cq",
-    "logic_cq",
-    "maint_sq",
-    "maint_cq",
-    "cdq",
-    "stars_h2d_jetty",
-    "stars_d2d_in_board_jetty",
-    "stars_d2d_cross_board_jetty",
-};
+static char *res_name[TRS_CORE_MAX_ID_TYPE] = {"stream",   "event",    "notify",   "model", "cmo",        "cnt_notify",
+                                               "hw_sq",    "hw_cq",    "sw_sq",    "sw_cq", "cb_sq",      "cb_cq",
+                                               "logic_cq", "maint_sq", "maint_cq", "cdq",   "stars_jetty"};
 
 #ifdef CFG_FEATURE_TRACE_EVENT_FUNC
 static int proc_trace_show(ka_seq_file_t *seq, void *offset)

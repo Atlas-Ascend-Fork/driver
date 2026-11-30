@@ -17,8 +17,7 @@
 
 #define SVM_PA_TRANS_FLAG_SVSP (1U << 0)
 
-int svm_pa_seg_v2p(u32 dst_udevid, const struct svm_pa_seg vm_pa_seg[], u32 vm_seg_num, struct svm_pa_seg pm_pa_seg[],
-                   u32 *pm_seg_num);
+int svm_pa_seg_v2p(u32 dst_udevid, struct svm_pa_seg pa_seg[], u32 seg_num);
 int svm_pa_seg_d2h(u32 src_udevid, struct svm_pa_seg pa_seg[], u32 seg_num);
 int svm_pa_seg_h2d(u32 dst_udevid, struct svm_pa_seg pa_seg[], u32 seg_num, u32 flag);
 /* src_udevid is host view */

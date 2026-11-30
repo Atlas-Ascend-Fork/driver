@@ -85,7 +85,7 @@ int svm_vmm_pa_ref_op_remote(struct devmm_svm_process *svm_proc, const struct sv
     struct svm_vmm_pa_ref_op_msg msg = {0};
     int ret;
 
-    msg.head.msg_id = DEVMM_VMM_PA_REF_OP_ID;
+    msg.head.msg_id = SVM_VMM_PA_REF_OP_ID;
     msg.head.process_id.hostpid = svm_proc->process_id.hostpid;
     msg.head.process_id.vfid = 0;
     msg.head.dev_id = (u16)pa_owner_desc->udevid;
@@ -129,20 +129,16 @@ static ka_vm_area_struct_t *svm_vmm_access_vma_get(struct devmm_svm_process *svm
 
 static void svm_vmm_access_try_pin_page(u64 pa)
 {
-#ifndef EMU_ST
     if (ka_mm_mem_is_ram(pa)) {
         devmm_pin_page(ka_mm_pfn_to_page(KA_MM_PFN_DOWN(pa)));
     }
-#endif
 }
 
 static void svm_vmm_access_try_unpin_page(u64 pa)
 {
-#ifndef EMU_ST
     if (ka_mm_mem_is_ram(pa)) {
         devmm_unpin_page(ka_mm_pfn_to_page(KA_MM_PFN_DOWN(pa)));
     }
-#endif
 }
 
 static bool svm_vmm_access_page_size_match(u64 va, u64 pa, u64 size, u64 page_size)
@@ -223,22 +219,19 @@ static void svm_vmm_access_free_pmds(ka_vm_area_struct_t *vma, u64 start, u64 en
 #endif
 static int svm_vmm_access_remap_page(ka_vm_area_struct_t *vma, u64 va, u64 pa, u64 page_size, ka_pgprot_t page_prot)
 {
+#ifndef EMU_ST
 #ifndef DRV_HOST
     if (page_size == KA_HPAGE_SIZE) {
-#ifndef EMU_ST
         svm_vmm_access_free_ptes(vma, va, va + page_size);
-#endif
         return hugetlb_insert_hugepage_pte_by_pa(vma->vm_mm, va, page_prot, pa);
     }
     if (page_size == KA_GPAGE_SIZE) {
-#ifndef EMU_ST
         svm_vmm_access_free_pmds(vma, va, va + page_size);
-#endif
         return hugetlb_insert_hugepage_pte_size(vma->vm_mm, va, page_prot, ka_mm_pfn_to_page(KA_MM_PFN_DOWN(pa)),
                                                 page_size);
     }
 #endif
-
+#endif
     return ka_mm_remap_pfn_range(vma, va, KA_MM_PFN_DOWN(pa), page_size, page_prot);
 }
 
@@ -285,7 +278,11 @@ static int svm_vmm_access_do_va_unmap(ka_vm_area_struct_t *vma, u64 start, u64 e
 static int _svm_vmm_access_do_va_map(ka_vm_area_struct_t *vma, u64 va, const struct svm_pa_seg *pa_seg,
                                      ka_pgprot_t page_prot)
 {
+#ifdef EMU_ST
+    u64 page_size = pa_seg->size;
+#else
     u64 page_size = svm_vmm_access_page_size_get(va, pa_seg->pa, pa_seg->size);
+#endif
     u64 offset;
 
     if (!svm_vmm_access_page_size_match(va, pa_seg->pa, pa_seg->size, page_size)) {
@@ -319,8 +316,7 @@ static int _svm_vmm_access_do_va_map(ka_vm_area_struct_t *vma, u64 va, const str
 
 static int svm_vmm_access_do_va_map(ka_vm_area_struct_t *vma, u64 va, const struct svm_pa_seg pa_seg[], u32 seg_num)
 {
-    bool is_local_mem = ka_mm_mem_is_ram(pa_seg[0].pa);
-    ka_pgprot_t page_prot = is_local_mem ? devmm_make_pgprot(0, false) : devmm_make_remote_pgprot(0);
+    ka_pgprot_t page_prot = devmm_make_remote_pgprot(0);
     struct svm_pa_seg merged_seg;
     u64 mapped_size = 0;
     u32 i;
@@ -452,7 +448,7 @@ static int svm_vmm_access_pa_query_msg_send(struct devmm_svm_process *svm_proc,
 {
     u32 out_msg_len = (u32)(sizeof(*msg) + sizeof(struct svm_pa_seg) * seg_num);
 
-    msg->head.msg_id = DEVMM_VMM_ACCESS_PA_QUERY_ID;
+    msg->head.msg_id = SVM_VMM_ACCESS_PA_QUERY_ID;
     msg->head.process_id.hostpid = svm_proc->process_id.hostpid;
     msg->head.process_id.vfid = 0;
     msg->head.extend_num = (u16)seg_num;

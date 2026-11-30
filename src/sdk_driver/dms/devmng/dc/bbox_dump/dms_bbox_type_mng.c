@@ -174,7 +174,7 @@ int bbox_ub_get_data(u32 dev_id, u32 type, u32 offset, u32 len, void *buf)
     if (ret != 0) {
         ka_task_up_read(&ub_dump_ctx->sem);
         dms_err("Failed to copy with urma. (ret=%d; dev_id=%u; len=0x%x; offset=0x%x)\n", ret, dev_id, len, offset);
-        return ret;
+        return DRV_ERROR_CALL_NO_RETRY;
     }
 
     if (copy_to_user_safe(buf, (u8 *)ub_dump_ctx->va, len) != 0) {

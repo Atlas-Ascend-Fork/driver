@@ -13,7 +13,6 @@
 #include "dbi_ioctl.h"
 #include "share_repair_ioctl.h"
 #include "mms_def.h"
-#include "soma_ioctl.h"
 
 #define SVM_CHAR_DEV_NAME "svm"
 #define SVM_MMAP_CHAR_DEV_NAME "svm_mmap"
@@ -65,9 +64,6 @@
 
 /* mms */
 #define SVM_MMS_STATS_MEM_CFG _IOW('U', 35, struct mms_stats)
-
-/* soma cmd */
-#define SVM_SOMA_MEM_CFG _IOWR('U', 36, struct svm_soma_mem_cfg_para)
 
 /* share repair */
 #define SVM_SHARE_REPAIR _IOW('U', 37, struct svm_share_repair_para)

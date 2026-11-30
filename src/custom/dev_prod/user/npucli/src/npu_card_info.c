@@ -32,6 +32,10 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_i2c_operate.h"
 #include "dcmi_environment_judge.h"
+#include "dcmi_basic_info_intf.h"
+#include "dcmi_elabel_operate.h"
+#include "npu_chip_attrs.h"
+#include "npu_feature_map.h"
 
 STATIC void copy_elabel_info(struct dcmi_elabel_info *elabel_info, struct npu_device_info *device_info)
 {
@@ -114,7 +118,7 @@ STATIC int npu_get_card_version_info(int card_id, struct npu_device_info *device
         }
 
         ret = npu_get_chip_firmware_version(card_id, 0, device_info->firmware_version,
-            sizeof(device_info->firmware_version));
+                                            sizeof(device_info->firmware_version));
         if ((ret != NPU_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT) && (ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED)) {
             gplog(LOG_ERR, "Failed to get firmware version. err is %d", ret);
         }
@@ -163,7 +167,7 @@ STATIC int npu_get_card_version_info(int card_id, struct npu_device_info *device
         }
 
         ret = npu_get_chip_firmware_version(card_id, 0, device_info->firmware_version,
-            sizeof(device_info->firmware_version));
+                                            sizeof(device_info->firmware_version));
         if ((ret != NPU_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT) && (ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED)) {
             gplog(LOG_ERR, "Failed to get firmware version. err is %d", ret);
         }
@@ -185,6 +189,8 @@ STATIC int npu_get_card_version_info(int card_id, struct npu_device_info *device
 STATIC int dcmiv2_get_device_pcie_info_inner(int card_id, struct npu_device_info *device_info)
 {
     int ret;
+    unsigned int slot_id = 0;
+    unsigned int chip_id = 0;
     if (dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
         ret = dcmiv2_get_device_ub_id_info(card_id, &device_info->device_ub_id_info);
         if (ret != DCMI_OK) {
@@ -198,11 +204,15 @@ STATIC int dcmiv2_get_device_pcie_info_inner(int card_id, struct npu_device_info
             return dcmi_to_npu_error_code(ret);
         }
     }
-    ret = dcmiv2_get_device_pcie_slot_id(card_id, &device_info->slot_id);
-    if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT) && (ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED)) {
-        gplog(LOG_ERR, "dcmiv2_get_device_pcie_slot_id failed. (ret=%d)", ret);
+    ret = dcmiv2_get_slot_id_and_chip_id_by_dev_id(card_id, &slot_id, &chip_id);
+    (void)chip_id;
+    if (ret != DCMI_OK) {
+        if ((ret != DCMI_ERR_CODE_NOT_SUPPORT) && (ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED)) {
+            gplog(LOG_ERR, "dcmiv2_get_slot_id_and_chip_id_by_dev_id failed. (ret=%d)", ret);
+        }
         return NPU_ERR_CODE_DCMI_FUN_FAIL;
     }
+    device_info->slot_id = (int)slot_id;
     return NPU_OK;
 }
 #else
@@ -222,8 +232,10 @@ STATIC int dcmi_get_device_pcie_info_inner(int card_id, struct npu_device_info *
     }
 
     ret = dcmi_get_card_pcie_slot(card_id, &device_info->slot_id);
-    if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT) && (ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED)) {
-        gplog(LOG_ERR, "dcmi_get_card_pcie_slot failed. (ret=%d)", ret);
+    if (ret != DCMI_OK) {
+        if ((ret != DCMI_ERR_CODE_NOT_SUPPORT) && (ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED)) {
+            gplog(LOG_ERR, "dcmi_get_card_pcie_slot failed. (ret=%d)", ret);
+        }
         return NPU_ERR_CODE_DCMI_FUN_FAIL;
     }
     return NPU_OK;
@@ -270,10 +282,49 @@ STATIC int npu_get_card_info_basic(int card_id, struct npu_device_info *device_i
     return NPU_OK;
 }
 
+STATIC int get_elabel_info(int card_id, struct dcmi_elabel_info *elabel_info, struct npu_device_info *device_info)
+{
+    int ret;
+#ifdef NPU_SMI_V2
+    ret = dcmiv2_get_device_elabel_info(card_id, elabel_info);
+#else
+    ret = dcmi_get_card_elabel_v2(card_id, elabel_info);
+#endif
+    if (ret == DCMI_OK) {
+        copy_elabel_info(elabel_info, device_info);
+    } else {
+        set_default_elabel_info(device_info);
+        return ret;
+    }
+#ifdef NPU_SMI_V2
+    ret = dcmiv2_get_id_from_elabel(card_id, &device_info->board_info.pcb_id, AO_ELABEL_ITEM_ID_PCB_ID_BOARD_HARD_VER);
+    if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
+        gplog(LOG_ERR, "Failed to query pcb id of card %d.", card_id);
+        return dcmi_to_npu_error_code(ret);
+    }
+    device_info->board_info.pcb_id = device_info->board_info.pcb_id & 0xFF;
+    if (device_info->board_info.pcb_id == 0) {
+        device_info->board_info.pcb_id = 1;
+    }
+    ret = dcmiv2_get_id_from_elabel(card_id, &device_info->board_info.bom_id, AO_ELABEL_ITEM_ID_BOM_ID);
+    if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
+        gplog(LOG_ERR, "Failed to query bom id of card %d.", card_id);
+        return dcmi_to_npu_error_code(ret);
+    }
+    ret = dcmiv2_get_device_board_info_ext(card_id, &device_info->board_info_ext);
+    if (ret != DCMI_OK || strlen(device_info->board_info_ext.part_number) == 0) {
+        gplog(LOG_ERR, "dcmiv2_get_device_board_info_ext get product name failed.ret is %d.", ret);
+        dcmi_set_default_elabel_str(device_info->board_info_ext.part_number,
+                                    sizeof(device_info->board_info_ext.part_number));
+    }
+#endif
+    return ret;
+}
+
 STATIC int npu_get_card_info(int card_id, struct npu_device_info *device_info)
 {
     int ret;
-    struct dcmi_elabel_info elabel_info = { { 0 } };
+    struct dcmi_elabel_info elabel_info = {{0}};
 
     ret = npu_get_card_info_basic(card_id, device_info);
     if (ret != NPU_OK) {
@@ -300,7 +351,8 @@ STATIC int npu_get_card_info(int card_id, struct npu_device_info *device_info)
         return NPU_ERR_CODE_INNER_ERR;
     }
 
-    if (npu_get_chip_type() == NPU_CHIP_950) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && feature_map->support_mainboard_id) {
         ret = dcmiv2_get_mainboard_id(card_id, &device_info->main_board_id);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
@@ -315,15 +367,10 @@ STATIC int npu_get_card_info(int card_id, struct npu_device_info *device_info)
         return ret;
     }
 
-#ifdef NPU_SMI_V2
-    ret = dcmiv2_get_device_elabel_info(card_id, &elabel_info);
-#else
-    ret = dcmi_get_card_elabel_v2(card_id, &elabel_info);
-#endif
-    if (ret == DCMI_OK) {
-        copy_elabel_info(&elabel_info, device_info);
-    } else {
-        set_default_elabel_info(device_info);
+    ret = get_elabel_info(card_id, &elabel_info, device_info);
+    if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
+        gplog(LOG_ERR, "Failed to query elabel info of card %d.", card_id);
+        return NPU_ERR_CODE_INNER_ERR;
     }
     return NPU_OK;
 }
@@ -340,7 +387,8 @@ STATIC int npu_get_chip_base_info(int card_id, struct npu_chip_info *chip_info)
     }
 
     ret = dcmiv2_get_device_component_static_version(card_id, DCMI_COMPONENT_TYPE_HILINK,
-        (unsigned char *)chip_info->xloader_version, (int)sizeof(chip_info->xloader_version));
+                                                     (unsigned char *)chip_info->xloader_version,
+                                                     (int)sizeof(chip_info->xloader_version));
     // npu-smi info -t board -i，非root查询固件版本为默认值NA
     if (ret != DCMI_OK && ret != DCMI_ERR_CODE_OPER_NOT_PERMITTED) {
         printf("Failed to get device firmware version information.\n");
@@ -442,6 +490,7 @@ STATIC int npu_get_card_board_info(int card_id, struct npu_device_info *device_i
 {
     int ret;
     enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
 #ifndef NPU_SMI_V2
     ret = dcmi_get_card_board_info(card_id, &device_info->board_info);
@@ -455,7 +504,7 @@ STATIC int npu_get_card_board_info(int card_id, struct npu_device_info *device_i
 
     if (chip_type == NPU_CHIP_910_93) {
         ret = dcmi_get_mainboard_id(card_id, 0, &device_info->main_board_id);
-    } else if (chip_type == NPU_CHIP_950) {
+    } else if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version == NPU_SMI_VERSION_2)) {
 #ifndef ENABLE_EQUIPMENT
         ret = dcmiv2_get_mainboard_id(card_id, &device_info->main_board_id);
 #else
@@ -463,17 +512,22 @@ STATIC int npu_get_card_board_info(int card_id, struct npu_device_info *device_i
 #endif
     }
     if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
-            return dcmi_to_npu_error_code(ret);
+        gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
+        return dcmi_to_npu_error_code(ret);
     }
     return NPU_OK;
+}
+
+STATIC bool support_card_elabel_v2(void)
+{
+    enum npu_chip_type chip_type = npu_get_chip_type();
+    return ((chip_type == NPU_CHIP_910B) || (chip_type == NPU_CHIP_910_93));
 }
 
 int show_ascend_board_info(struct npu_smi_operate_info *operate_info)
 {
     int ret;
-    struct dcmi_elabel_info elabel_info = { { 0 } };
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    struct dcmi_elabel_info elabel_info = {{0}};
 
     struct npu_device_info *device_info = calloc(1, sizeof(struct npu_device_info));
     if (device_info == NULL) {
@@ -488,7 +542,7 @@ int show_ascend_board_info(struct npu_smi_operate_info *operate_info)
         return ret;
     }
 
-    if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93) {
+    if (support_card_elabel_v2()) {
         ret = dcmi_get_card_elabel_v2(operate_info->id, &elabel_info);
     }
     if (ret != DCMI_OK) {
@@ -499,7 +553,7 @@ int show_ascend_board_info(struct npu_smi_operate_info *operate_info)
     copy_elabel_info(&elabel_info, device_info);
 
     ret = dcmi_get_device_id_in_card(operate_info->id, &device_info->chip_count, &device_info->mcu_id,
-        &device_info->cpu_id);
+                                     &device_info->cpu_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_id_in_card failed. err is %d", ret);
         free(device_info);
@@ -571,14 +625,16 @@ STATIC int show_npu_card_info(struct npu_smi_operate_info *operate_info)
     return ret;
 }
 
-STATIC int show_ascend_card_board_info(struct npu_smi_operate_info *operate_info)
+STATIC bool need_show_board_info(void)
 {
     enum npu_chip_type chip_type = npu_get_chip_type();
+    return ((npu_board_type_is_server() == TRUE) &&
+            (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93));
+}
 
-    bool support_chip_type = (npu_board_type_is_server() == TRUE) &&
-        (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B ||
-        chip_type == NPU_CHIP_910_93);
-    if (support_chip_type) {
+STATIC int show_ascend_card_board_info(struct npu_smi_operate_info *operate_info)
+{
+    if (need_show_board_info()) {
         return show_ascend_board_info(operate_info);
     }
 
@@ -621,7 +677,7 @@ STATIC void printf_ascend_card_chip_id(struct npu_smi_operate_info *operate_info
 STATIC int show_ascend_card_mcu_info(int card_id, int mcu_id, query_proc_fun chip_func)
 {
     int ret;
-    struct npu_smi_operate_info tmp_npu_intf = { 0 };
+    struct npu_smi_operate_info tmp_npu_intf = {0};
 
     tmp_npu_intf.id = card_id;
     tmp_npu_intf.chip_id = mcu_id;
@@ -641,7 +697,7 @@ STATIC int show_ascend_card_mcu_info(int card_id, int mcu_id, query_proc_fun chi
 STATIC int show_ascend_card_cpu_info(int card_id, int cpu_id, query_proc_fun chip_func)
 {
     int ret;
-    struct npu_smi_operate_info tmp_npu_intf = { 0 };
+    struct npu_smi_operate_info tmp_npu_intf = {0};
 
     tmp_npu_intf.id = card_id;
     tmp_npu_intf.chip_id = cpu_id;
@@ -663,7 +719,7 @@ STATIC int show_ascend_card_info(struct npu_smi_operate_info *operate_info, quer
     int ret, device_count, i;
     int mcu_id = NPU_DEFAULT_VALUE;
     int cpu_id = NPU_DEFAULT_VALUE;
-    struct npu_smi_operate_info tmp_npu_intf = { 0 };
+    struct npu_smi_operate_info tmp_npu_intf = {0};
 
     ret = npu_get_card_device_id(operate_info->id, &device_count, &mcu_id, &cpu_id);
     if (ret != NPU_OK) {
@@ -739,10 +795,10 @@ int check_vnpu_chip_name(int card_id, int device_id)
     int ret;
 
 #ifndef NPU_SMI_V2
-    struct dcmi_chip_info chip_info = { { 0 } };
+    struct dcmi_chip_info chip_info = {{0}};
     ret = dcmi_get_device_chip_info(card_id, 0, &chip_info);
 #else
-    struct dcmi_chip_info_v2 chip_info = { { 0 } };
+    struct dcmi_chip_info_v2 chip_info = {{0}};
     ret = dcmiv2_get_device_chip_info(card_id, &chip_info);
 #endif
     if (ret != DCMI_OK) {
@@ -774,17 +830,19 @@ STATIC int show_ascend_card_ecc_enable(struct npu_smi_operate_info *operate_info
 {
     int ret;
     char *ecc_enable[] = {"False", "True"};
-    struct dcmi_ecc_info device_ecc_info = { 0 };
+    struct dcmi_ecc_info device_ecc_info = {0};
     bool check_result;
     enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
     check_result = ((npu_check_is_has_d_chip() == FALSE) || (npu_board_type_is_soc() && npu_is_in_docker()));
     // 200SOC 容器中计算组件不支持查询usages，后续计算组件功能OK后，需要放开
     if (check_result) {
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
-
-    if (chip_type != NPU_CHIP_910B && chip_type != NPU_CHIP_910_93 && chip_type != NPU_CHIP_950) {
+    // 查询DDR的ECC信息
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_DDR) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
 #ifndef NPU_SMI_V2
         ret = dcmi_get_device_ecc_info(operate_info->id, 0, DCMI_DEVICE_TYPE_DDR, &device_ecc_info);
 #else
@@ -793,14 +851,14 @@ STATIC int show_ascend_card_ecc_enable(struct npu_smi_operate_info *operate_info
         if (ret != DCMI_OK) {
             return dcmi_to_npu_error_code(ret);
         }
-        const char *ecc_enable_status_str =
-            (chip_type == NPU_CHIP_310 || chip_type == NPU_CHIP_310B) ? "ECC-Enable Status" :
-                                                                                            "DDR ECC-Enable Status";
+        const char *ecc_enable_status_str = (chip_type == NPU_CHIP_310 || chip_type == NPU_CHIP_310B) ?
+                                                "ECC-Enable Status" :
+                                                "DDR ECC-Enable Status";
         printf("\t%-30s : %s\n", ecc_enable_status_str, ecc_enable[device_ecc_info.enable_flag]);
     }
-
-    if (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B ||
-        chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    // 查询HBM的ECC信息
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
         struct dcmi_ecc_info hbm_ecc_info = {0};
 #ifndef NPU_SMI_V2
         ret = dcmi_get_device_ecc_info(operate_info->id, 0, DCMI_DEVICE_TYPE_HBM, &hbm_ecc_info);
@@ -875,7 +933,7 @@ STATIC int npu_get_card_common_info(struct npu_card_common_info *card_common_inf
 
     if (card_common_info->mcu_id != NPU_DEFAULT_VALUE) {
         ret = npu_get_chip_common_info(card_common_info->card_id, card_common_info->mcu_id,
-            &card_common_info->chip_common_info[card_common_info->mcu_id]);
+                                       &card_common_info->chip_common_info[card_common_info->mcu_id]);
         if ((ret != NPU_OK) && (ret != NPU_ERR_CODE_NOT_SUPPORT)) {
             return ret;
         }
@@ -883,7 +941,7 @@ STATIC int npu_get_card_common_info(struct npu_card_common_info *card_common_inf
 
     if (card_common_info->cpu_id != NPU_DEFAULT_VALUE) {
         ret = npu_get_chip_common_info(card_common_info->card_id, card_common_info->cpu_id,
-            &card_common_info->chip_common_info[card_common_info->cpu_id]);
+                                       &card_common_info->chip_common_info[card_common_info->cpu_id]);
         if ((ret != NPU_OK) && (ret != NPU_ERR_CODE_NOT_SUPPORT)) {
             return ret;
         }
@@ -917,7 +975,7 @@ STATIC int show_ascend_card_common_info(struct npu_smi_operate_info *operate_inf
     card_common_info->card_id = operate_info->id;
 
     ret = npu_get_card_device_id(card_common_info->card_id, &card_common_info->chip_count, &card_common_info->mcu_id,
-        &card_common_info->cpu_id);
+                                 &card_common_info->cpu_id);
     if (ret != NPU_OK) {
         free(card_common_info);
         return ret;
@@ -949,13 +1007,11 @@ STATIC int show_ascend_card_ecc_info(struct npu_smi_operate_info *operate_info)
 STATIC int show_ascend_card_i2c_check(struct npu_smi_operate_info *operate_info)
 {
     int ret;
-    int health_status[IIC_TEST_CASE] = {
-        TEST_NOT_STARTED, TEST_NOT_STARTED, TEST_NOT_STARTED, TEST_NOT_STARTED, TEST_NOT_STARTED, TEST_NOT_STARTED
-    };
+    int health_status[IIC_TEST_CASE] = {TEST_NOT_STARTED, TEST_NOT_STARTED, TEST_NOT_STARTED,
+                                        TEST_NOT_STARTED, TEST_NOT_STARTED, TEST_NOT_STARTED};
     size_t test_index, case_num;
-    char *mcu_check_iic_list[] = {
-        "miniD 1 to MCU", "miniD 3 to MCU", "MCU to miniD 0", "MCU to miniD 1", "MCU to miniD 2",  "MCU to miniD 3"
-    };
+    char *mcu_check_iic_list[] = {"miniD 1 to MCU", "miniD 3 to MCU", "MCU to miniD 0",
+                                  "MCU to miniD 1", "MCU to miniD 2", "MCU to miniD 3"};
     const char *health_status_map[] = {"OK", "Fault", "Unknown status"};
 
     ret = user_egid_check();
@@ -988,10 +1044,10 @@ STATIC int show_ascend_card_i2c_check(struct npu_smi_operate_info *operate_info)
         return NPU_ERR_CODE_INNER_ERR;
     }
     for (test_index = 0; test_index < case_num; test_index++) {
-        const char *health_status_result =
-            (health_status[test_index] == TEST_FAIL || (health_status[test_index] == TEST_SUCCESS)) ?
-            health_status_map[health_status[test_index]] :
-            health_status_map[2];
+        const char *health_status_result = (health_status[test_index] == TEST_FAIL ||
+                                            (health_status[test_index] == TEST_SUCCESS)) ?
+                                               health_status_map[health_status[test_index]] :
+                                               health_status_map[2];
         printf("\t%s iic channel status: %s\n", mcu_check_iic_list[test_index], health_status_result);
     }
     return ret;
@@ -1040,25 +1096,17 @@ STATIC int show_ascend_card_ip(struct npu_smi_operate_info *operate_info)
 
 STATIC int show_ascend_card_err_count(struct npu_smi_operate_info *operate_info)
 {
-    enum npu_chip_type chip_type = npu_get_chip_type();
-
 #ifndef _WIN32
     int ret = check_support_get_err_count_info(operate_info);
     if (ret != NPU_OK) {
         return ret;
     }
 
-    bool check_result =
-        (npu_board_type_is_card() && ((chip_type == NPU_CHIP_310) || (chip_type == NPU_CHIP_310P)));
-    if (check_result) {
+    if (need_show_err_count_info()) {
         return show_ascend_card_info(operate_info, show_ascend_chip_err_count_info);
     }
 
-    check_result = (((chip_type == NPU_CHIP_910B || is_a_x_910_93(operate_info->id)) &&
-         !dcmi_check_chip_is_in_split_mode(operate_info->id, operate_info->chip_id)) ||
-         (dcmi_mainboard_is_a900_a5_pcie(g_mainboard_info.mainboard_id) &&
-         !dcmiv2_check_chip_is_in_split_mode(operate_info->id)));
-    if (check_result) {
+    if (need_show_pcie_err_info(operate_info)) {
         return show_ascend_card_info(operate_info, show_ascend_chip_pcie_error_info);
     }
 
@@ -1068,10 +1116,12 @@ STATIC int show_ascend_card_err_count(struct npu_smi_operate_info *operate_info)
 #endif
 }
 
+#ifndef NPU_SMI_V2
 STATIC int show_ascend_card_device_share(struct npu_smi_operate_info *operate_info)
 {
     return show_ascend_card_info(operate_info, show_ascend_chip_device_share_info);
 }
+#endif
 
 STATIC int show_ascend_card_nve_level(struct npu_smi_operate_info *operate_info)
 {
@@ -1124,8 +1174,8 @@ STATIC int show_ascend_card_first_power_on_date(struct npu_smi_operate_info *ope
     time = (time_t)first_power_on_date;
     (void)localtime_r(&time, &tm_time);
 
-    printf("\t%-30s : %d/%d/%d\n", "First power-on date(local)",
-           tm_time.tm_year + 1900, tm_time.tm_mon + 1, tm_time.tm_mday); // 年份从1900开始到当前年份的值，月份加1为真实月份
+    printf("\t%-30s : %d/%d/%d\n", "First power-on date(local)", tm_time.tm_year + 1900, tm_time.tm_mon + 1,
+           tm_time.tm_mday); // 年份从1900开始到当前年份的值，月份加1为真实月份
     return NPU_OK;
 }
 
@@ -1152,7 +1202,7 @@ STATIC int show_ascend_card_proc_mem_info(struct npu_smi_operate_info *operate_i
     int ret_err = NPU_OK;
     int mcu_id = NPU_DEFAULT_VALUE;
     int cpu_id = NPU_DEFAULT_VALUE;
-    struct npu_smi_operate_info tmp_npu_intf = { 0 };
+    struct npu_smi_operate_info tmp_npu_intf = {0};
 
     ret = npu_get_card_device_id(operate_info->id, &device_count, &mcu_id, &cpu_id);
     if (ret != NPU_OK) {
@@ -1212,7 +1262,7 @@ int show_ascend_card_template_info(struct npu_smi_operate_info *operate_info)
     int mixed_flag = FALSE;
     unsigned int template_num = 0;
     int card_list[MAX_CARD_NUM] = {0};
-    struct dcmi_computing_template template_out[10] = { { { 0 } } };
+    struct dcmi_computing_template template_out[10] = {{{0}}};
 
     if (operate_info->id == NPU_DEFAULT_VALUE) {
         ret = check_is_mixed_env(operate_info, &mixed_flag);
@@ -1283,7 +1333,7 @@ STATIC int show_ascend_card_mac_addr_info(struct npu_smi_operate_info *operate_i
     int ret, device_count, i;
     int mcu_id = NPU_DEFAULT_VALUE;
     int cpu_id = NPU_DEFAULT_VALUE;
-    struct npu_smi_operate_info tmp_npu_intf = { 0 };
+    struct npu_smi_operate_info tmp_npu_intf = {0};
 
     ret = npu_get_card_device_id(operate_info->id, &device_count, &mcu_id, &cpu_id);
     if (ret != NPU_OK) {
@@ -1373,8 +1423,8 @@ STATIC int show_ascend_card_custom_op_secverify_enable(struct npu_smi_operate_in
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-        dcmi_board_chip_type_is_ascend_950())) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_op_secverify_enable) {
         gplog(LOG_OP, "This chip does not support get custom op secverify enable info.");
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -1389,8 +1439,8 @@ STATIC int show_ascend_card_custom_op_secverify_mode(struct npu_smi_operate_info
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-        dcmi_board_chip_type_is_ascend_950())) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_custom_op_secverify_mode) {
         gplog(LOG_OP, "This chip does not support get custom op secverify mode info.");
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -1400,7 +1450,8 @@ STATIC int show_ascend_card_custom_op_secverify_mode(struct npu_smi_operate_info
 
 STATIC int show_ascend_card_custom_op_secverify_cert(struct npu_smi_operate_info *operate_info)
 {
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93())) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_custom_op_secverify_cert) {
         gplog(LOG_OP, "This chip does not support getting custom op secverify cert info.");
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -1446,7 +1497,6 @@ struct npu_operate_table_item g_query_card_info_table[] = {
     {BOOT_AREA, show_ascend_card_boot_area},
     {IP, show_ascend_card_ip},
     {ERR_COUNT, show_ascend_card_err_count},
-    {DEVICE_SHARE, show_ascend_card_device_share},
     {NVE_LEVEL, show_ascend_card_nve_level},
     {PRODUCT_TYPE, show_card_product_type},
     {VNPU_INFO, show_ascend_card_vnpu_proc},
@@ -1473,7 +1523,9 @@ struct npu_operate_table_item g_query_card_info_table[] = {
     {SYS_TIME, show_ascend_card_system_time},
     {SPOD_INFO, show_ascend_card_spod_info},
     {SIO_INFO, show_ascend_card_sio_info},
+    {DEVICE_SHARE, show_ascend_card_device_share},
 #else
+    {OP_TIMEOUT, show_ascend_op_timeout_info},
     {CURRENT_FAULT_EVENT, show_ascend_chip_current_fault_event_info},
     {SENSORS, show_ascend_chip_sensor_info},
     {SYS_TIME, show_ascend_chip_sys_time_info},
@@ -1483,6 +1535,10 @@ struct npu_operate_table_item g_query_card_info_table[] = {
     {TLS_CERT, show_tls_cert_info},
     {TLS_CERT_PERIOD, show_tls_cert_period_info},
     {PHYID_REMAP, show_ascend_chip_phyid_remap_info},
+    {DEVICE_SHARE, show_ascend_npu_device_share},
+    {QOS_MASTER_CONFIG, show_ascend_qos_master},
+    {QOS_MATA_CONFIG, show_ascend_qos_mata_config_info},
+    {SWPLUGIN_POLICY, show_ascend_swplugin_policy_info},
 #endif
 };
 
@@ -1504,7 +1560,8 @@ int query_card_info(struct npu_smi_operate_info *operate_info)
     }
 
     bool check_result = ((ret != NPU_OK) && (operate_info->type != NPU_DEFAULT_VALUE) &&
-        (ret != NPU_ERR_CODE_NOT_SUPPORT) && (ret != NPU_ERR_CODE_INVALID_PARAMETER) && (ret != -EPERM));
+                         (ret != NPU_ERR_CODE_NOT_SUPPORT) && (ret != NPU_ERR_CODE_INVALID_PARAMETER) &&
+                         (ret != -EPERM));
     if (check_result) {
         printf("Failed to query \"%s\" info.\n", operate_info->stype);
     } else if (ret == NPU_ERR_CODE_NOT_SUPPORT) {

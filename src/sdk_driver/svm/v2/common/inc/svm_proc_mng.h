@@ -104,7 +104,6 @@ void devmm_svm_proc_uninit_private(struct devmm_svm_process *svm_proc);
 int devmm_get_host_phy_mach_flag(u32 devid, u32 *host_flag);
 int devmm_get_host_run_mode(u32 devid);
 bool devmm_is_hccs_vm_scene(u32 dev_id, u32 host_mode);
-int devmm_get_if_run_in_hccs_vm(u32 udevid, bool *is_in_hccs_vm);
 void devmm_notify_ts_drv_to_release(u32 devid, ka_pid_t pid);
 void devmm_free_proc_priv_data(struct devmm_svm_process *svm_proc);
 bool devmm_thread_is_run_in_docker(void);

@@ -16,9 +16,6 @@
 #include "dms_template.h"
 #include "dms/dms_cmd_def.h"
 #include "urd_acc_ctrl.h"
-#ifndef CFG_HOST_ENV
-#include "dms_device_time_zone.h"
-#endif
 #include "devdrv_user_common.h"
 #include "devdrv_manager_common.h"
 #include "pbl_mem_alloc_interface.h"
@@ -35,6 +32,9 @@
 
 #include "vmng_kernel_interface.h"
 #include "adapter_api.h"
+#if defined(CFG_FEATURE_CAPABILITY_GROUP) && defined(CFG_FEATURE_SOC_RESMNG_CAPA_GROUP_INFO)
+#include "ascend_platform.h"
+#endif
 #include "pbl/pbl_soc_res.h"
 #include "pbl/pbl_uda.h"
 #include "dms_feature_pub.h"

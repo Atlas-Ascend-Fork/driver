@@ -230,6 +230,7 @@ STATIC int dms_get_bbox_data_ub(unsigned int dev_id, unsigned int type, unsigned
     if (ret != 0) {
         dms_err("Read rao data fail. (dev_id=%u; type=%d; offset=0x%x; len=0x%x; ret=%d)\n", dev_id, type, offset, len,
                 ret);
+        ret = DRV_ERROR_CALL_NO_RETRY;
         goto fail_out;
     }
 

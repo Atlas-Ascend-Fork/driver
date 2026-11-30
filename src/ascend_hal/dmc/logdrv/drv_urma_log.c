@@ -25,7 +25,7 @@ static const int32_t g_ub2alog_level[URMA_VLOG_LEVEL_MAX] = {
     [URMA_VLOG_LEVEL_ERR] = DLOG_ERROR,   [URMA_VLOG_LEVEL_WARNING] = DLOG_WARN, [URMA_VLOG_LEVEL_NOTICE] = DLOG_INFO,
     [URMA_VLOG_LEVEL_INFO] = DLOG_INFO,   [URMA_VLOG_LEVEL_DEBUG] = DLOG_DEBUG,
 };
-#define DLOG_MAX ((uint32_t)(DLOG_NULL + 1U))
+#define DLOG_MAX (DLOG_NULL + 1U)
 static const urma_vlog_level_t g_alog2ub_level[DLOG_MAX] = {
     [DLOG_DEBUG] = URMA_VLOG_LEVEL_DEBUG, [DLOG_INFO] = URMA_VLOG_LEVEL_INFO, [DLOG_WARN] = URMA_VLOG_LEVEL_WARNING,
     [DLOG_ERROR] = URMA_VLOG_LEVEL_ERR,   [DLOG_NULL] = URMA_VLOG_LEVEL_ERR,
@@ -35,7 +35,7 @@ static alog_print_func g_urma_log_print = NULL;
 
 static void urma_log_report_func(int level, char *message)
 {
-    if ((g_urma_log_print == NULL) || (level < 0) || (level >= (int)URMA_VLOG_LEVEL_MAX) || (message == NULL)) {
+    if ((g_urma_log_print == NULL) || (level < 0) || (level >= URMA_VLOG_LEVEL_MAX) || (message == NULL)) {
         return;
     }
     if (urma_log_get_level == NULL) {

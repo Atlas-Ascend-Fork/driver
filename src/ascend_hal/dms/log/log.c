@@ -47,8 +47,8 @@ static int drvKlogSaveFs(const void *buffer, u32 len, const char *logPath)
     int ret;
 
     if (len == 0) {
-        DMS_INFO("Skip saving empty log to file. (len=%u, path=%s)\n", len, logPath);
-        return DRV_ERROR_NONE;
+        DMS_ERR("Invalid len to save file. (len=%u, path=%s)\n", len, logPath);
+        return DRV_ERROR_PARA_ERROR;
     }
 
     resolvedPath = realpath(logPath, NULL);

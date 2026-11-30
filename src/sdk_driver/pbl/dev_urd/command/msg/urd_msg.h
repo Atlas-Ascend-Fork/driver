@@ -52,9 +52,7 @@ struct devdrv_manager_hccl_devinfo {
     u8 product_type;
     u8 resv1[7];
     u64 real_time_ms;
-    u32 l2_num;
-    u32 hbm_num;
-    u32 resv2[22];
+    u32 resv2[24];
 };
 
 #endif

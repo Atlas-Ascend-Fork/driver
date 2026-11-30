@@ -446,7 +446,7 @@ drvError_t DmsGetDevProbeNum(unsigned int *num)
 
     urd_usr_cmd_fill(&cmd, DMS_MAIN_CMD_BASIC, DMS_SUBCMD_GET_DEV_PROBE_NUM, NULL, 0);
     urd_usr_cmd_para_fill(&cmd_para, NULL, 0, (void *)num, sizeof(unsigned int));
-    ret = urd_usr_cmd_ex(DMS_GET_DEV_PROBE_NUM, &cmd, &cmd_para);
+    ret = urd_usr_cmd(&cmd, &cmd_para);
     if (ret != 0) {
         DMS_EX_NOTSUPPORT_ERR(ret, "Get probe num ioctl failed. (ret=%d)\n", ret);
         return ret;

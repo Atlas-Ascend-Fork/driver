@@ -14,6 +14,7 @@
 
 struct dms_time_sync {
     long interval_seconds;
+    int isdst;
 };
 
 drvError_t dmsStartTimeSyncServeDevice(void);

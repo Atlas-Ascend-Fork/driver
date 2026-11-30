@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
@@ -19,6 +19,7 @@
 #endif
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 
 #ifndef _WIN32
 #include "ascend_hal.h"
@@ -30,17 +31,14 @@
 #include "dcmi_inner_info_get.h"
 #include "dcmi_basic_info_intf.h"
 #include "dcmi_virtual_intf.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_permission_judge.h"
 
-int dcmi_get_device_info_cmd_permission(int main_cmd, unsigned int sub_cmd, int *cmd_permission)
+#define GET_QOS_ORIGIN_SUB_CMD(result) ((result) & 0xFF) // 解出QoS子命令字
+
+STATIC int dcmi_get_cmd_permission_from_table(int main_cmd, unsigned int sub_cmd, int *cmd_permission)
 {
     size_t index, table_size;
-    if (sub_cmd == DCMI_QOS_SUB_MASTER_CONFIG && (dcmi_is_in_phy_privileged_docker_root()
-        || dcmi_is_in_phy_machine_root()) && dcmi_board_chip_type_is_ascend_910_93()) {
-        *cmd_permission = DCMI_GET_DEVICE_INFO_CMD_SUPPORT_NO_LIMIT;
-        return DCMI_OK;
-    }
-
     struct dcmi_get_device_main_cmd_table cmd_permission_table[] = {
         {DCMI_MAIN_CMD_DVPP, DCMI_GET_DEVICE_INFO_CMD_SUPPORT_NO_LIMIT},
         {DCMI_MAIN_CMD_ISP, DCMI_GET_DEVICE_INFO_CMD_SUPPORT_NO_LIMIT},
@@ -82,6 +80,25 @@ int dcmi_get_device_info_cmd_permission(int main_cmd, unsigned int sub_cmd, int 
     return DCMI_ERR_CODE_INVALID_PARAMETER;
 }
 
+int dcmi_get_device_info_cmd_permission(int main_cmd, unsigned int sub_cmd, int *cmd_permission)
+{
+    if (main_cmd == DCMI_MAIN_CMD_QOS &&
+        (GET_QOS_ORIGIN_SUB_CMD(sub_cmd) == DCMI_QOS_SUB_MASTER_CONFIG ||
+         GET_QOS_ORIGIN_SUB_CMD(sub_cmd) == DCMI_QOS_SUB_MATA_CONFIG) &&
+        (dcmi_is_in_phy_privileged_docker_root() || dcmi_is_in_phy_machine_root()) &&
+        (dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_950())) {
+        *cmd_permission = DCMI_GET_DEVICE_INFO_CMD_SUPPORT_NO_LIMIT;
+        return DCMI_OK;
+    }
+
+    if (main_cmd == DCMI_MAIN_CMD_UPGRADE && sub_cmd == DCMI_UPGRADE_SUB_TYPE_SWPLUGIN_POLICY) {
+        *cmd_permission = DCMI_GET_DEVICE_INFO_CMD_SUPPORT_DOCKER;
+        return DCMI_OK;
+    }
+
+    return dcmi_get_cmd_permission_from_table(main_cmd, sub_cmd, cmd_permission);
+}
+
 int dcmi_device_info_is_support(int cmd_permission)
 {
     if (cmd_permission == DCMI_GET_DEVICE_INFO_CMD_SUPPORT_ONLY_ROOT) {
@@ -91,15 +108,20 @@ int dcmi_device_info_is_support(int cmd_permission)
         }
     }
     if (cmd_permission == DCMI_GET_DEVICE_INFO_CMD_SUPPORT_ROOT_DOCKER_VM) {
-        if (dcmi_check_run_not_root() && !dcmi_check_run_in_vm() &&
-            !dcmi_check_run_in_docker()) {
+        if (dcmi_check_run_not_root() && !dcmi_check_run_in_vm() && !dcmi_check_run_in_docker()) {
             gplog(LOG_OP, "Operation not permitted, only root user can call this api.");
             return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
-            }
+        }
     }
     if (cmd_permission == DCMI_GET_DEVICE_INFO_CMD_SUPPORT_PHY_MACHINE) {
         if (!dcmi_is_in_phy_machine()) {
             gplog(LOG_OP, "Operation not permitted, only on physical machine can call this api.");
+            return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
+        }
+    }
+    if (cmd_permission == DCMI_GET_DEVICE_INFO_CMD_SUPPORT_DOCKER) {
+        if (dcmi_check_run_in_vm()) {
+            gplog(LOG_OP, "Operation not permitted, only on physical machine and docker can call this api.");
             return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
         }
     }
@@ -142,7 +164,7 @@ STATIC int dcmi_check_lp_sub_cmd_permission(unsigned int main_cmd, unsigned int 
 }
 
 static int dcmi_verison_compat_cmp(const char *start_ver, const char *end_ver, const char *cmp_ver,
-    enum dcmi_device_compat *compatibility)
+                                   enum dcmi_device_compat *compatibility)
 {
     int ret = 0;
     char cmp[MAX_VER_LEN] = {0};
@@ -161,7 +183,7 @@ static int dcmi_verison_compat_cmp(const char *start_ver, const char *end_ver, c
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
 
-    if (strcmp(cmp, start_ver) >= 0 &&  strcmp(cmp, end_ver) <= 0) {
+    if (strcmp(cmp, start_ver) >= 0 && strcmp(cmp, end_ver) <= 0) {
         *compatibility = DCMI_COMPAT_OK;
         return DCMI_OK;
     }
@@ -169,14 +191,14 @@ static int dcmi_verison_compat_cmp(const char *start_ver, const char *end_ver, c
     return DCMI_OK;
 }
 
-int dcmi_judge_compatibility(unsigned char* version, int ver_len, unsigned char* compat_list, int list_len,
-    enum dcmi_device_compat *compatibility)
+int dcmi_judge_compatibility(unsigned char *version, int ver_len, unsigned char *compat_list, int list_len,
+                             enum dcmi_device_compat *compatibility)
 {
     int ret = 0;
     unsigned char start_ver[MAX_VER_LEN] = {0};
     unsigned char end_ver[MAX_VER_LEN] = {0};
     unsigned char tmp_compat_list[COMPAT_ITEM_SIZE_MAX] = {0};
-    char seps[]   = "],[";
+    char seps[] = "],[";
     char *context = NULL;
     char *token = NULL;
 
@@ -185,32 +207,32 @@ int dcmi_judge_compatibility(unsigned char* version, int ver_len, unsigned char*
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    *compatibility = DCMI_COMPAT_NOK;  // 初始化为不兼容
+    *compatibility = DCMI_COMPAT_NOK; // 初始化为不兼容
 
     // parse version list
-    ret = strcpy_s((char*)tmp_compat_list, COMPAT_ITEM_SIZE_MAX, (const char*)compat_list);
+    ret = strcpy_s((char *)tmp_compat_list, COMPAT_ITEM_SIZE_MAX, (const char *)compat_list);
     if (ret != EOK) {
         gplog(LOG_ERR, "strcpy_s failed. err is %d", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
-    token = strtok_s((char*)tmp_compat_list, seps, &context);
+    token = strtok_s((char *)tmp_compat_list, seps, &context);
     while (token != NULL) {
-        ret = strcpy_s((char*)start_ver, MAX_VER_LEN, token);
+        ret = strcpy_s((char *)start_ver, MAX_VER_LEN, token);
         if (ret != EOK) {
             gplog(LOG_ERR, "strcpy_s failed. err is %d", ret);
             return DCMI_ERR_CODE_SECURE_FUN_FAIL;
         }
         token = strtok_s(NULL, seps, &context);
         if (token != NULL) {
-            ret = strcpy_s((char*)end_ver, MAX_VER_LEN, token);
+            ret = strcpy_s((char *)end_ver, MAX_VER_LEN, token);
             if (ret != EOK) {
                 gplog(LOG_ERR, "strcpy_s failed. err is %d", ret);
                 return DCMI_ERR_CODE_SECURE_FUN_FAIL;
             }
             token = strtok_s(NULL, seps, &context);
             // 兼容性判断
-            ret = dcmi_verison_compat_cmp((const char*)start_ver, (const char*)end_ver,
-                                          (const char*)version, compatibility);
+            ret = dcmi_verison_compat_cmp((const char *)start_ver, (const char *)end_ver, (const char *)version,
+                                          compatibility);
             if (ret != DCMI_OK) {
                 gplog(LOG_ERR, "dcmi_verison_compat_cmp failed. err is %d", ret);
                 return ret;
@@ -287,8 +309,7 @@ STATIC int dcmi_check_env(unsigned int acc_ctrl)
 {
     unsigned int env_acc_ctrl = acc_ctrl & DCMI_RUN_ENV_MASK;
 
-    if (((env_acc_ctrl & DCMI_ENV_PHYSICAL) == 0) &&
-        (!dcmi_check_run_in_vm() && !dcmi_check_run_in_docker())) {
+    if (((env_acc_ctrl & DCMI_ENV_PHYSICAL) == 0) && (!dcmi_check_run_in_vm() && !dcmi_check_run_in_docker())) {
         goto env_not_permitted;
     }
 
@@ -316,7 +337,7 @@ int dcmi_acc_ctrl_check(unsigned int acc_ctrl)
 {
     int ret;
 
-    ret= dcmi_check_env(acc_ctrl);
+    ret = dcmi_check_env(acc_ctrl);
     if (ret != DCMI_OK) {
         return ret;
     }
@@ -329,7 +350,7 @@ int dcmi_acc_ctrl_check(unsigned int acc_ctrl)
     return DCMI_OK;
 }
 
-STATIC int dcmi_ckeck_chip_inf_sub_set_cmd_product(unsigned int main_cmd, unsigned int sub_cmd)
+STATIC int dcmi_check_chip_inf_sub_set_cmd_product(unsigned int main_cmd, unsigned int sub_cmd)
 {
     switch (sub_cmd) {
         case DSMI_CHIP_INF_SUB_CMD_SPOD_NODE_STATUS:
@@ -344,6 +365,14 @@ STATIC int dcmi_ckeck_chip_inf_sub_set_cmd_product(unsigned int main_cmd, unsign
     return DCMI_OK;
 }
 
+STATIC int dcmi_check_ex_computing_sub_cmd_product(unsigned int main_cmd, unsigned int sub_cmd)
+{
+    if (sub_cmd == DCMI_EX_COMPUTING_SUB_CMD_TOKEN && (!dcmi_board_chip_type_is_ascend_910b())) {
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+    return DCMI_OK;
+}
+
 int dcmi_set_device_info_permission_check(unsigned int main_cmd, unsigned int sub_cmd)
 {
     size_t index, table_size;
@@ -354,12 +383,13 @@ int dcmi_set_device_info_permission_check(unsigned int main_cmd, unsigned int su
         {DCMI_MAIN_CMD_CHIP_INF, DCMI_CHIP_INF_SUB_CMD_SPOD_NODE_STATUS, DCMI_ACC_ROOT | DCMI_ENV_NOT_NORMAL_DOCKER},
         {DCMI_MAIN_CMD_DEVICE_SHARE, DCMI_DEVICE_SHARE_SUB_CMD_COMMON, DCMI_ENV_PHY_ADMIN_DOCKER | DCMI_ACC_ROOT},
         {DCMI_MAIN_CMD_QOS, DCMI_QOS_SUB_MASTER_CONFIG, DCMI_ENV_PHY_ADMIN_DOCKER | DCMI_ACC_ROOT},
+        {DCMI_MAIN_CMD_QOS, DCMI_QOS_SUB_MATA_CONFIG, DCMI_ENV_PHY_ADMIN_DOCKER | DCMI_ACC_ROOT},
+        {DCMI_MAIN_CMD_UPGRADE, DCMI_UPGRADE_SUB_TYPE_SWPLUGIN_POLICY, DCMI_ENV_PHY_ADMIN_DOCKER | DCMI_ACC_ROOT},
     };
 
     table_size = sizeof(cmd_permission_table) / sizeof(cmd_permission_table[0]);
     for (index = 0; index < table_size; ++index) {
-        if ((main_cmd == cmd_permission_table[index].main_cmd) &&
-            (sub_cmd == cmd_permission_table[index].sub_cmd)) {
+        if ((main_cmd == cmd_permission_table[index].main_cmd) && (sub_cmd == cmd_permission_table[index].sub_cmd)) {
             return dcmi_acc_ctrl_check(cmd_permission_table[index].acc_ctrl);
         }
     }
@@ -381,7 +411,8 @@ int dcmi_cmd_product_support_check(unsigned int main_cmd, unsigned int sub_cmd)
         {DCMI_MAIN_CMD_HCCS, dcmi_check_hccs_cmd_permission},
         {DCMI_MAIN_CMD_SOC_INFO, dcmi_check_custom_op_cmd_permission},
         {DCMI_MAIN_CMD_LP, dcmi_check_lp_sub_cmd_permission},
-        {DCMI_MAIN_CMD_CHIP_INF, dcmi_ckeck_chip_inf_sub_set_cmd_product},
+        {DCMI_MAIN_CMD_CHIP_INF, dcmi_check_chip_inf_sub_set_cmd_product},
+        {DCMI_MAIN_CMD_EX_COMPUTING, dcmi_check_ex_computing_sub_cmd_product},
     };
 
     table_size = sizeof(cmd_product_table) / sizeof(cmd_product_table[0]);
@@ -429,7 +460,7 @@ int dcmi_check_permission_of_get_compatibility(int card_id, int device_id, enum 
     }
 
     // 入参检测
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
 #ifndef ENABLE_EQUIPMENT
         ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
         if (ret != DCMI_OK) {
@@ -466,7 +497,7 @@ int dcmi_check_vnpu_in_docker(int card_id, int device_id)
 {
     int ret;
     unsigned int env_flag = ENV_PHYSICAL;
-    struct dcmi_chip_info_v2 chip_info = { { 0 } };
+    struct dcmi_chip_info_v2 chip_info = {{0}};
 
     ret = dcmi_get_npu_chip_info(card_id, device_id, &chip_info);
     if (ret != DCMI_OK) {
@@ -485,7 +516,6 @@ int dcmi_check_vnpu_in_docker(int card_id, int device_id)
     }
     return DCMI_OK;
 }
-
 
 int dcmi_netdev_validity_check(int dev_id, const char *netdev_name, unsigned int netdev_name_len)
 {
@@ -522,17 +552,17 @@ int dcmi_netdev_validity_check(int dev_id, const char *netdev_name, unsigned int
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    ret = dcmiv2_get_device_pcie_slot_id(dev_id, &pcie_slot_id);
+    ret = dcmiv2_get_slot_id_by_dev_id(dev_id, &pcie_slot_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "Call dcmiv2_get_pcie_slot failed. (ret=%d)", ret);
+        gplog(LOG_ERR, "Call dcmiv2_get_slot_id_by_dev_id failed. (ret=%d)", ret);
         return ret;
-        }
-    
+    }
+
     if ((int)bond_id != pcie_slot_id) {
         gplog(LOG_ERR, "Bond id mismatch: input is '%s', expected 'bond%d'.", netdev_name, pcie_slot_id);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
-    
+
     return DCMI_OK;
 }
 

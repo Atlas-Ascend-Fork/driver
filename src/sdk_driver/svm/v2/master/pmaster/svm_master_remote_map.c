@@ -122,8 +122,10 @@ void devmm_get_sys_mem(void)
             mem_info->memsz[mem_info->config_index] = CONFIG_TXATU_MAX_LEN;
             mem_info->config_index++;
             if (mem_info->config_index >= DEVMM_MAX_TXATU) {
+#ifndef EMU_ST
                 devmm_drv_err("Out of range, cannot use shm. (index=%u; max=%u)\n", mem_info->config_index,
                               DEVMM_MAX_TXATU);
+#endif
                 ka_fs_filp_close(fp, NULL);
                 fp = NULL;
                 return;
@@ -1484,7 +1486,7 @@ static bool devmm_vma_is_pfn_map(ka_vm_area_struct_t *vma)
 }
 #endif
 
-static int devmm_pfn_is_io_mem(struct devmm_svm_process *svm_proc, u64 va, u64 total_num, bool *is_ram_mem)
+static bool devmm_pfn_is_io_mem(struct devmm_svm_process *svm_proc, u64 va, u64 total_num, bool *is_ram_mem)
 {
     ka_vm_area_struct_t *vma = NULL;
     u64 vaddr, aligned_va, pg_num, pfn, kpg_size;
@@ -1501,7 +1503,7 @@ static int devmm_pfn_is_io_mem(struct devmm_svm_process *svm_proc, u64 va, u64 t
     }
 
     for (vaddr = va, pg_num = 0; pg_num < total_num; vaddr += KA_MM_PAGE_SIZE, pg_num++) {
-        aligned_va = ka_base_round_down(vaddr, KA_MM_PAGE_SIZE);
+        aligned_va = ka_base_round_down(va, KA_MM_PAGE_SIZE);
         if (devmm_va_to_pfn(vma, aligned_va, &pfn, &kpg_size) != 0) {
             ka_task_up_read(ka_mm_get_mmap_sem(svm_proc->mm));
             return -ENOENT;
@@ -1548,6 +1550,7 @@ static int devmm_local_va_to_pages_list(struct devmm_svm_process *svm_proc, stru
     int ret;
 
     is_pfn_map = devmm_is_va_pfn_map(svm_proc, node->aligned_src_va);
+
     /* memory remap by remap_pfn_rang, get user page fast can not get page addr */
     if (is_pfn_map) {
         struct devmm_svm_heap *heap = devmm_svm_get_heap(svm_proc, node->aligned_src_va);
@@ -1749,10 +1752,12 @@ static void devmm_put_remote_page(struct devmm_svm_process *svm_proc, struct dev
 
     ret = devmm_chan_msg_send(&send_info, sizeof(struct devmm_chan_remote_unmap), 0);
     if (ret != 0) {
+#ifndef EMU_ST
         devmm_drv_warn("Send message failed. (src_va=0x%llx; size=%llu; dst_va=0x%llx; map_type=%u; proc_type=%u "
                        "devid=%u; ret=%d)\n",
                        send_info.src_va, node->aligned_size, send_info.dst_va, send_info.map_type, send_info.proc_type,
                        devids->devid, ret);
+#endif
     }
 }
 
@@ -2075,7 +2080,9 @@ static int devmm_check_map_para(struct devmm_devid *devids, struct devmm_memory_
 
     mem_type = devmm_get_remote_mem_type(attr, map_para->map_type);
     if (mem_type >= DEVMM_MAX_MEM_TYPE) {
+#ifndef EMU_ST
         devmm_drv_run_info("Current src_va doesn't support remote map. (src_va=0x%llx)\n", map_para->src_va);
+#endif
         return -EOPNOTSUPP;
     }
 
@@ -2096,14 +2103,6 @@ static int devmm_mem_remote_map_of_local_mem(struct devmm_svm_process *svm_proc,
     shm_sem = devmm_get_shm_sem(svm_proc, map_type);
     ka_task_down(shm_sem);
     shm_pro_node = devmm_get_shm_pro_node(svm_proc, map_type);
-#ifndef EMU_ST
-    if (shm_pro_node == NULL) {
-        ka_task_up(shm_sem);
-        devmm_drv_err("Shm pro node is null. (map_type=%u)\n", map_type);
-        return -ENOSYS;
-    }
-#endif
-
     result = devmm_judge_shm_node_overlap(&shm_pro_node->shm_head, map_para, devids);
     if (result == true) {
         ka_task_up(shm_sem);

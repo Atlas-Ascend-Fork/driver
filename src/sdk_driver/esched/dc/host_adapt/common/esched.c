@@ -3075,7 +3075,6 @@ STATIC int32_t sched_init_grp_thread(struct sched_grp_ctx *grp_ctx, u32 thread_n
 
     for (i = 0; i < thread_num; i++) {
         ka_task_mutex_init(&grp_ctx->thread_ctx[i].thread_mutex);
-        ka_task_spin_lock_init(&grp_ctx->thread_ctx[i].thread_finish_lock);
         grp_ctx->thread_ctx[i].grp_ctx = grp_ctx;
     }
 
@@ -3488,12 +3487,7 @@ STATIC void sched_clear_cur_non_sched_event(struct sched_proc_ctx *proc_ctx)
 
             /* thread status has been set to ready, but it not wait event again, so thread event is null */
             if (thread_ctx->event != NULL) {
-#ifdef CFG_FEATURE_STARS_V2
-                /* aicpu for non sched, need write 5b exception */
-                sched_thread_finish(thread_ctx, SCHED_TASK_FINISH_SCENE_PROC_EXIT);
-#else
                 sched_thread_finish(thread_ctx, SCHED_TASK_FINISH_SCENE_NORMAL_PROCESS_FREE);
-#endif
             }
             ka_base_atomic_set(&thread_ctx->status, SCHED_THREAD_STATUS_IDLE);
         }
@@ -4176,7 +4170,7 @@ STATIC int32_t sched_cpu_ctx_init(struct sched_cpu_ctx *cpu_ctx, u32 cpuid)
         return ret;
     }
 
-    /* alloc event resource enque to event_res que */
+    /* alloc event resouce enque to event_res que */
     event = (struct sched_event *)sched_vzalloc(sizeof(struct sched_event) * SCHED_CPU_EVENT_RES_NUM);
     if (event == NULL) {
         sched_err("Failed to vzalloc memory for variable event. "
@@ -4448,7 +4442,7 @@ STATIC int32_t sched_node_event_res_init(struct sched_numa_node *node)
         return ret;
     }
 
-    /* alloc event resource enque to event_res que */
+    /* alloc event resouce enque to event_res que */
     event = (struct sched_event *)sched_vzalloc(sizeof(struct sched_event) * SCHED_NODE_EVENT_RES_NUM);
     if (event == NULL) {
         sched_err("Failed to vzalloc memory for variable event. "

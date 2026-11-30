@@ -701,7 +701,7 @@ STATIC hdcError_t get_file_name(const struct filesock *fs, char *name, signed in
     uint32_t sppos = 0;
 
     (void)len;
-    while (*(fs->file + i) != '\0') {
+    while ((i < PATH_MAX) && (*(fs->file + i) != '\0')) {
         if (*(fs->file + i) == '/') {
             sppos = i + 1;
         }

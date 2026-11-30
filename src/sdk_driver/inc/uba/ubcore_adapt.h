@@ -49,12 +49,6 @@
 #define UBA_UBCORE_DEVID_SIZE UBCORE_DEVID_SIZE
 #define UBA_UBCORE_MAX_DEV_NAME UBCORE_MAX_DEV_NAME
 
-#define UBA_UBCORE_JFC_CI UBCORE_JFC_CI
-#define UBA_UBCORE_JFS_CI UBCORE_JFS_CI
-
-#define UBA_UBCORE_TRANSPORT_UB UBCORE_TRANSPORT_UB
-typedef enum ubcore_transport_type uba_ubcore_transport_type;
-
 typedef struct ubcore_eid_info uba_ubcore_eid_info;
 typedef struct ubcore_cg_object uba_ubcore_cg_object;
 typedef struct ubcore_token_id uba_ubcore_token_id;
@@ -228,12 +222,5 @@ uba_ubcore_jetty *uba_ubcore_create_jetty(enum uba_module_type module_type, uba_
                                           uba_ubcore_udata *udata);
 uba_ubcore_tjetty *uba_ubcore_import_jetty(enum uba_module_type module_type, uba_ubcore_device *dev,
                                            uba_ubcore_tjetty_cfg *cfg, uba_ubcore_udata *udata);
-void uba_ubcore_put_device(enum uba_module_type module_type, uba_ubcore_device *dev);
-int uba_ubcore_get_jfc_opt_by_id(enum uba_module_type module_type, uba_ubcore_device *dev, uint32_t jfc_id,
-                                 uint64_t opt, void *buf, uint32_t len);
-int uba_ubcore_get_jetty_opt_by_id(enum uba_module_type module_type, uba_ubcore_device *dev, uint32_t jetty_id,
-                                   uint64_t opt, void *buf, uint32_t len);
-uba_ubcore_device *uba_ubcore_get_device_by_eid(enum uba_module_type module_type, uba_ubcore_eid *eid,
-                                                uba_ubcore_transport_type type);
 
 #endif

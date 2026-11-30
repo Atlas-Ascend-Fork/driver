@@ -33,6 +33,7 @@
 #include "dms/dms_drv_internal.h"
 #include "dsmi_common_interface.h"
 #include "devmng_user_common.h"
+#include "user_cfg_public.h"
 #include "dms/dms_misc_interface.h"
 #ifdef DRV_HOST
 #include "devdrv_host_flush_cache.h"

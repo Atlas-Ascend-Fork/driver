@@ -106,8 +106,6 @@ drvError_t drvGetDevInfo(uint32_t devId, struct devdrv_device_info *info)
     info->die_id = dev_info.die_id;
     info->vector_core_num = dev_info.vector_core_num;
     info->vector_core_freq = (unsigned int)dev_info.vector_core_freq;
-    info->l2_num = dev_info.l2_num;
-    info->hbm_num = dev_info.hbm_num;
     info->addr_mode = dev_info.addr_mode;
     info->mainboard_id = dev_info.mainboard_id;
     info->product_type = dev_info.product_type;
@@ -476,15 +474,6 @@ drvError_t halGetDeviceInfo(uint32_t devId, int32_t moduleType, int32_t infoType
         case MODULE_TYPE_HCOM_CPU:
             ret = drv_get_hcom_cpu_info(devId, itype, value);
             break;
-
-        case MODULE_TYPE_L2BUFF:
-            ret = drv_get_l2_info(devId, itype, value);
-            break;
-
-        case MODULE_TYPE_MEMORY:
-            ret = drv_get_memory_info_ex(devId, itype, value);
-            break;
-
         default:
             DEVDRV_DRV_INFO("This version does not support this moduleType. (moduleType=%d)\n", mtype);
             return DRV_ERROR_INVALID_VALUE;

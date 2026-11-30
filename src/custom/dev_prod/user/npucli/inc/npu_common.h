@@ -20,33 +20,33 @@
 
 #ifdef __cplusplus
 #if __cplusplus
-extern "C"{
+extern "C" {
 #endif
 #endif /* __cplusplus */
 
-#define NPU_DEC_TO_STR_BASE         10
-#define NPU_HEX_TO_STR_BASE         16
-#define NPU_INVALID_VALUE           (-1)
-#define NPU_FLASH_BLOCK_NUM         32
-#define NPU_HEALTH_STATE_MAX_LEN    16
-#define NPU_ERROR_CODE_MAX_NUM      128
-#define NPU_MAX_CHIP_NUM_IN_CARD    16
-#define MAX_PROC_NUM                32
-#define MAX_CHIP_PROCESS_NUM        8
-#define MAX_PROCESS_NAME_LEN        16
-#define NPU_LANE_ID                 (-1)
-#define MAX_HCCS_PROFILING_TIME     1000
+#define NPU_DEC_TO_STR_BASE 10
+#define NPU_HEX_TO_STR_BASE 16
+#define NPU_INVALID_VALUE (-1)
+#define NPU_FLASH_BLOCK_NUM 32
+#define NPU_HEALTH_STATE_MAX_LEN 16
+#define NPU_ERROR_CODE_MAX_NUM 128
+#define NPU_MAX_CHIP_NUM_IN_CARD 16
+#define MAX_PROC_NUM 32
+#define MAX_CHIP_PROCESS_NUM 8
+#define MAX_PROCESS_NAME_LEN 16
+#define NPU_LANE_ID (-1)
+#define MAX_HCCS_PROFILING_TIME 1000
 
 #define LEAST_PARAMETER_NUM 2
-#define PARAM_START_INDEX   1
-#define PARAM_STEP          2
+#define PARAM_START_INDEX 1
+#define PARAM_STEP 2
 
 #define DEVICE_SHARE_MAIN_CMD (0x8001)
-#define DEVICE_SHARE_SUB_CMD   (0)
+#define DEVICE_SHARE_SUB_CMD (0)
 
-#define NPU_AMP_WORK_MODE       0
-#define NPU_SMP_WORK_MODE       1
-#define NPU_INVALID_WORK_MODE   0xff
+#define NPU_AMP_WORK_MODE 0
+#define NPU_SMP_WORK_MODE 1
+#define NPU_INVALID_WORK_MODE 0xff
 #define ASCEND_INSTALL_INFO "/etc/ascend_install.info"
 
 #define DCMI_VNPU_SVM_SUB_CMD 0
@@ -56,16 +56,27 @@ extern "C"{
 #define NPU_WATCH_DELAY_MAX_VALUE 100
 
 #define QUARTER_BUFF_LEN 64
-#define BOOT_STATUS_RETRY_TIME 120
+#define BOOT_STATUS_RETRY_TIME 200
 #define DCMI_ERR_CODE_SYSLOG_CONFIG_ILLEGAL 10
 
 #define NPU_PRODUCT_NAME_MAX_LEN 64
 
 #define CLOSE_NIC_NETWORK_RETRY_TIME 3
 
+#define QOS_MATA_MPAMID_MAX 127
+#define QOS_MATA_BW_HIGH_MAX 1638
+
 #define QOS_MASTER_MPAMID_MAX 127
 #define QOS_MASTER_QOS_MAX 7
 #define QOS_MASTER_MODE_MAX 2
+#define QOS_MASTER_BITMAP_CNT 4
+#define QOS_MASTER_BITMAP_VAR_LEN 16
+#define QOS_MASTER_INFO_PARAM_CNT 2
+#define QOS_CORE_INDEX_MIN 0
+#define QOS_CORE_INDEX_MAX 255
+#define QOS_CORE_INDEX_AIC_MAX 35
+#define QOS_CORE_INDEX_AIV_MAX 71
+#define QOS_CORE_INDEX_SDMA_MAX 31
 
 enum info_watch_type {
     POWER_TYPE = 0,
@@ -80,16 +91,25 @@ enum info_watch_type {
     WATCH_STYPE_BOTTOM
 };
 
-enum qos_cfg_para {
-    QOS_MASTER = 0,
-    QOS_MPAMID,
-    QOS_QOS,
-    QOS_BITMAP_0,
-    QOS_BITMAP_1,
-    QOS_BITMAP_2,
-    QOS_BITMAP_3,
-    QOS_MODE,
-    QOS_MAX
+enum qos_mata_cfg_para {
+    QOS_MATA_CONFIG_MPAMID = 0,
+    QOS_MATA_CONFIG_BW_HIGH,
+    QOS_MATA_CONFIG_BW_LOW,
+    QOS_MATA_CONFIG_HARDLIMIT,
+    QOS_MATA_CONFIG_NAME,
+    QOS_MATA_CONFIG_PARA_NUM_MAX
+};
+
+enum qos_master_cfg_para {
+    QOS_MASTER_CFG_MASTER = 0,
+    QOS_MASTER_CFG_MPAMID,
+    QOS_MASTER_CFG_QOS,
+    QOS_MASTER_CFG_BITMAP_0,
+    QOS_MASTER_CFG_BITMAP_1,
+    QOS_MASTER_CFG_BITMAP_2,
+    QOS_MASTER_CFG_BITMAP_3,
+    QOS_MASTER_CFG_MODE,
+    QOS_MASTER_CFG_PARA_NUM_MAX
 };
 
 enum qos_master_type {
@@ -145,6 +165,7 @@ enum npu_chip_type {
     NPU_CHIP_910B,
     NPU_CHIP_910_93,
     NPU_CHIP_950,
+    NPU_CHIP_MAX,
     NPU_CHIP_INVALID = 0xFF
 };
 
@@ -225,16 +246,46 @@ enum boot_sel_mode {
 };
 
 enum secverify_mode {
-    SEC_VERIFY_OFF = 0,                  // 关闭验证，不验签
-    HUAWEI_CERT,                         // 使用华为证书验签
-    CUSTOM_CERT,                         // 使用客户证书验签
-    HUAWEI_OR_CUSTOM_CERT,               // 使用华为或客户证书验签
-    COMMUNITY_CERT,                      // 使用社区证书验签
-    HUAWEI_OR_COMMUNITY_CERT,            // 使用华为或社区证书验签
-    CUSTOM_OR_COMMUNITY_CERT,            // 使用客户或社区证书验签
-    HUAWEI_OR_CUSTOM_OR_COMMUNITY_CERT,  // 使用华为或客户或社区证书验签
+    SEC_VERIFY_OFF = 0,                 // 关闭验证，不验签
+    HUAWEI_CERT,                        // 使用华为证书验签
+    CUSTOM_CERT,                        // 使用客户证书验签
+    HUAWEI_OR_CUSTOM_CERT,              // 使用华为或客户证书验签
+    COMMUNITY_CERT,                     // 使用社区证书验签
+    HUAWEI_OR_COMMUNITY_CERT,           // 使用华为或社区证书验签
+    CUSTOM_OR_COMMUNITY_CERT,           // 使用客户或社区证书验签
+    HUAWEI_OR_CUSTOM_OR_COMMUNITY_CERT, // 使用华为或客户或社区证书验签
     SEC_VERIFY_MODE_MAX,
 };
+
+enum ao_elabel_item_type {
+    AO_ELABEL_ITEM_ID_HEAD = 0x65,                  /* 电子标签版本号 */
+    AO_ELABEL_ITEM_ID_NPU_BOARD_TYPE = 0x66,        /* NPU分bin使用的ID */
+    AO_ELABEL_ITEM_ID_MAIN_BOARD_ID = 0x67,         /* 主板ID，AO区分标卡/模组 */
+    AO_ELABEL_ITEM_ID_BOARD_PRODUCT_NAME = 0x22,    /* 单板名称，继承老命令字 */
+    AO_ELABEL_ITEM_ID_BOARD_MODEL = 0x69,           /* 单板型号 */
+    AO_ELABEL_ITEM_ID_BOARD_MANUFACTURER = 0x6a,    /* 单板生产厂家 */
+    AO_ELABEL_ITEM_ID_BOARD_SERIAL_NUMBER = 0x23,   /* 单板序列号，继承 */
+    AO_ELABEL_ITEM_ID_BOARD_ID = 0x6c,              /* 单板ID，区分VRD固件 */
+    AO_ELABEL_ITEM_ID_PCB_ID_BOARD_HARD_VER = 0x6d, /* PCB版本编号 */
+    AO_ELABEL_ITEM_ID_BOM_ID = 0x6e,                /* BOM版本编号，区分VRD固件 */
+    AO_ELABEL_ITEM_ID_DESCRIPTION = 0x6f,           /* 单板描述 */
+    AO_ELABEL_ITEM_ID_MANUFACTURED = 0x21,          /* 生产日期，继承 */
+    AO_ELABEL_ITEM_ID_CLEI_CODE = 0x71,             /* 预留，遵循北美规范 */
+    AO_ELABEL_ITEM_ID_BOM = 0x72,                   /* 更精细粒度的item，销售编码 */
+    AO_ELABEL_ITEM_ID_PRODUCT_NAME = 0x31,          /* 产品名称，继承 */
+    AO_ELABEL_ITEM_ID_PRODUCT_MANUFACTURER = 0x74,  /* 产品厂家 */
+    AO_ELABEL_ITEM_ID_PRODUCT_SERIAL_NUMBER = 0x75, /* 产品序列号 */
+    AO_ELABEL_ITEM_ID_PRODUCT_PART = 0x76,          /* 产品编号 */
+    AO_ELABEL_ITEM_ID_ITEM = 0x77,                  /* 预留 */
+    AO_ELABEL_ITEM_ID_ISSUENUMBER = 0x78,           /* 预留 */
+    AO_ELABEL_ITEM_ID_EXPAND_INFO = 0x79,           /* 扩展域段 */
+    AO_ELABEL_ITEM_ID_INVALID,                      /* 非法值 */
+};
+
+typedef enum saturation_mode_e {
+    TRUNCATION = 0,
+    SATURATION = 1,
+} SATURATION_MODE;
 
 #define CMD_SPT_310 (CMD_SPT_MODEL | CMD_SPT_310_SOC | CMD_SPT_STATION | CMD_SPT_HILENS | CMD_SPT_310_CARD)
 #define CMD_SPT_310B (CMD_SPT_310B_SOC_DK | CMD_SPT_310B_SOC_STATION)
@@ -247,68 +298,69 @@ enum secverify_mode {
 #define CMD_SPT_EP (CMD_SPT_MODEL | CMD_SPT_STATION | CMD_SPT_HILENS | CMD_SPT_SERVER | CMD_SPT_CARD)
 #define CMD_SPT_SOC (CMD_SPT_310_SOC | CMD_SPT_310P_SOC | CMD_SPT_310B)
 #define CMD_SPT_ALL_SERVER (CMD_SPT_SERVER | CMD_SPT_910B_SERVER | CMD_SPT_910_93_SERVER)
-#define CMD_SPT_ALL (CMD_SPT_MODEL | CMD_SPT_SOC | CMD_SPT_STATION | CMD_SPT_HILENS | CMD_SPT_SERVER | CMD_SPT_CARD | \
-                     CMD_SPT_910B | CMD_SPT_310B | CMD_SPT_910_93 | CMD_SPT_950)
+#define CMD_SPT_ALL                                                                                                  \
+    (CMD_SPT_MODEL | CMD_SPT_SOC | CMD_SPT_STATION | CMD_SPT_HILENS | CMD_SPT_SERVER | CMD_SPT_CARD | CMD_SPT_910B | \
+     CMD_SPT_310B | CMD_SPT_910_93 | CMD_SPT_950)
 #define CMD_SPT_STATION_HILEN (CMD_SPT_STATION | CMD_SPT_HILENS)
 #define CMD_WIN_SPT_ALL (CMD_SPT_MODEL | CMD_SPT_310_CARD)
-#define CMD_SPT_MCU (CMD_SPT_CARD | CMD_SPT_STATION_HILEN | CMD_SPT_310P_SOC | CMD_SPT_310B_SOC_STATION | \
-                     CMD_SPT_910B | CMD_SPT_910_93)
+#define CMD_SPT_MCU \
+    (CMD_SPT_CARD | CMD_SPT_STATION_HILEN | CMD_SPT_310P_SOC | CMD_SPT_310B_SOC_STATION | CMD_SPT_910B | CMD_SPT_910_93)
 
 #define CMD_HW_SPT_CARD_CHIP (CMD_HW_SPT_CARD | CMD_HW_SPT_CHIP)
 #define CMD_ENV_SPT_ALL (CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_DOCKER | CMD_ENV_SPT_VM)
 #define CMD_ENV_SPT_ROOT (CMD_ENV_SPT_DOCKER | CMD_ENV_SPT_VM)
 
-#define CMD_SPT_MODEL_INDEX               0
-#define CMD_SPT_310_INDEX                 4
-#define CMD_SPT_310P_INDEX                6
-#define CMD_SPT_910_INDEX                 7
-#define CMD_SPT_310P_SOC_INDEX            8
-#define CMD_SPT_310B_SOC_INDEX            9
-#define CMD_SPT_910B_SERVER_INDEX         10
-#define CMD_SPT_910B_CARD_INDEX           11
-#define CMD_SPT_310B_SOC_DK_INDEX         12
-#define CMD_SPT_310B_SOC_STATION_INDEX    13
-#define CMD_SPT_910_93_SERVER_INDEX       14
-#define CMD_SPT_910_93_CARD_INDEX         15
-#define CMD_SPT_950_SERVER_INDEX       16
-#define CMD_SPT_950_SOC_INDEX          17
-#define CMD_SPT_950_CARD_INDEX         18
+#define CMD_SPT_MODEL_INDEX 0
+#define CMD_SPT_310_INDEX 4
+#define CMD_SPT_310P_INDEX 6
+#define CMD_SPT_910_INDEX 7
+#define CMD_SPT_310P_SOC_INDEX 8
+#define CMD_SPT_310B_SOC_INDEX 9
+#define CMD_SPT_910B_SERVER_INDEX 10
+#define CMD_SPT_910B_CARD_INDEX 11
+#define CMD_SPT_310B_SOC_DK_INDEX 12
+#define CMD_SPT_310B_SOC_STATION_INDEX 13
+#define CMD_SPT_910_93_SERVER_INDEX 14
+#define CMD_SPT_910_93_CARD_INDEX 15
+#define CMD_SPT_950_SERVER_INDEX 16
+#define CMD_SPT_950_SOC_INDEX 17
+#define CMD_SPT_950_CARD_INDEX 18
 
-#define NPU_CHIP_VENDER_ID     0x19e5
-#define NPU_310_DEVICE_ID      0xd100
-#define NPU_310P_DEVICE_ID     0xd500
-#define NPU_310B_DEVICE_ID     0xd105
-#define NPU_910_DEVICE_ID      0xd801
-#define NPU_910B_DEVICE_ID     0xd802
-#define NPU_910_93_DEVICE_ID     0xd803
-#define NPU_950_DEVICE_ID     0xd806
+#define NPU_CHIP_VENDER_ID 0x19e5
+#define NPU_310_DEVICE_ID 0xd100
+#define NPU_310P_DEVICE_ID 0xd500
+#define NPU_310B_DEVICE_ID 0xd105
+#define NPU_910_DEVICE_ID 0xd801
+#define NPU_910B_DEVICE_ID 0xd802
+#define NPU_910_93_DEVICE_ID 0xd803
+#define NPU_950_DEVICE_ID 0xd806
 
-#define NPU_PERMILLAGE_TRANS        0.001
-#define NPU_PERCENTAGE_TRANS        0.01
-#define NPU_DECIMAL_TRANS           0.1
+#define NPU_PERMILLAGE_TRANS 0.001
+#define NPU_PERCENTAGE_TRANS 0.01
+#define NPU_DECIMAL_TRANS 0.1
 
-#define BOARD_CONFIG_FILE   "/run/board_cfg.ini"
-#define BOARD_TYPE_KEY      "board_type="
-#define BOARD_TYPE_HILENS   "hilens"
+#define BOARD_CONFIG_FILE "/run/board_cfg.ini"
+#define BOARD_TYPE_KEY "board_type="
+#define BOARD_TYPE_HILENS "hilens"
 #define BOARD_INFO_LINE_LEN 256
 #define NPU_CFG_LINE_MAX_LEN 1024
 
 #define IIC_TEST_CASE 6
 
-#define NPU_INVALID_PCB_ID    0xFF
+#define NPU_INVALID_PCB_ID 0xFF
 
-#define NPU_V_PARAM_FLAG_INDEX      (NPU_MAX_LENTH - 1)
-#define NPU_V_PARAM_NUMBER_INDEX    (NPU_MAX_LENTH - 2)
+#define NPU_V_PARAM_FLAG_INDEX (NPU_MAX_LENTH - 1)
+#define NPU_V_PARAM_NUMBER_INDEX (NPU_MAX_LENTH - 2)
 
 #define MAX_IP_LEN 4
 #define MAX_IP_VALUE 255
 #define IP_AND_MASK_CNT 8
 
-#define VNPU_AICORE_1_NUMBER   1
-#define VNPU_AICORE_2_NUMBER   2
-#define VNPU_AICORE_4_NUMBER   4
-#define VNPU_AICORE_8_NUMBER   8
-#define VNPU_AICORE_16_NUMBER  16
+#define VNPU_AICORE_1_NUMBER 1
+#define VNPU_AICORE_2_NUMBER 2
+#define VNPU_AICORE_4_NUMBER 4
+#define VNPU_AICORE_8_NUMBER 8
+#define VNPU_AICORE_16_NUMBER 16
 #define MAP_SIZE 4096UL
 #define MAP_MASK (MAP_SIZE - 1)
 
@@ -318,12 +370,11 @@ enum secverify_mode {
 #define BAR_CFG_ON 1
 #define BAR_CFG_OFF 0
 #define BAR_CFG_SIZE 4096
-#define MIN_SLEEP_TIMES 200  /* 单位：ms */
+#define MIN_SLEEP_TIMES 200       /* 单位：ms */
+#define MAX_SLEEP_TIMES 604800000 /* 单位：ms */
 
-#define MAX_SLEEP_TIMES 604800000  /* 单位：ms */
-
-#define NIC_DOWN_ENABLE     1
-#define NIC_DOWN_DISABLE    0
+#define NIC_DOWN_ENABLE 1
+#define NIC_DOWN_DISABLE 0
 
 struct npu_device_health_info {
     char health_state[NPU_HEALTH_STATE_MAX_LEN];
@@ -361,6 +412,7 @@ struct npu_device_info {
     struct dcmi_pcie_info_all device_pcie_info;
     struct dcmi_ub_id_info device_ub_id_info;
     struct dcmi_board_info board_info;
+    struct dcmi_board_info_v2 board_info_ext;
 };
 
 struct npu_chip_info {
@@ -544,7 +596,30 @@ typedef enum npu_virgroup_id_range {
     VIRGROUP_MAX = 4,
 } NPU_VIRGROUP_ID;
 
+enum npu_memory_type {
+    NPU_MEMORY_DDR = 0,
+    NPU_MEMORY_DDR_HBM,
+    NPU_MEMORY_HBM,
+    NPU_MEMORY_MAX
+};
+
+enum npu_smi_version {
+    NPU_SMI_VERSION_1 = 1,
+    NPU_SMI_VERSION_2,
+    NPU_SMI_VERSION_MAX
+};
+
 #define NPU_INFO_PARAMETER_MIN_NUM 2
+
+struct npu_smi_param_permission {
+    char *cmd_name;
+    int cmd_permit_param;
+};
+
+#define NPU_PARA_D_PERMISSION 1
+#define NPU_PARA_S_PERMISSION 2
+#define NPU_PARA_F_PERMISSION 4
+#define NPU_PARA_M_PERMISSION 8
 
 // root权限检查
 int user_egid_check();
@@ -555,7 +630,7 @@ int check_file_path(const char *tmp_path);
 int get_file_length(const char *file, unsigned int *file_len);
 
 int get_file_data(const char *file, unsigned char *fileBuf, unsigned int bufLen, unsigned int offset,
-    unsigned int readLen);
+                  unsigned int readLen);
 
 int write_data_to_file(const char *file, const char *writeBuf, unsigned int bufLen, unsigned int writeLen);
 
@@ -612,7 +687,7 @@ int npu_check_is_has_pcie(void);
 
 int npu_check_is_has_mcu(void);
 
-int bytes_transform(unsigned long long  bytes, enum bytes_transforms_type flag, unsigned long long *result);
+int bytes_transform(unsigned long long bytes, enum bytes_transforms_type flag, unsigned long long *result);
 
 int npu_is_run_in_vm_or_docker(void);
 
@@ -672,11 +747,13 @@ int check_vnpu_docker_mode(void);
 
 int npu_get_elabel_pn_sn_items_info(int card_index, struct npu_all_info *npu_all_info);
 
-int npu_safe_exec_syscmd_without_output(char *cmdstring[]);
+int npu_safe_exec_syscmd_without_output(char *const cmdstring[]);
 
 int npu_get_driver_install_path(char *path, int len);
 
 int npu_get_key_manage_path(char *real_path, int len);
+
+bool is_key_manage_feature_list_supported(void);
 
 int npu_get_driver_install_path_rc(char *path, int len);
 
@@ -746,6 +823,14 @@ int set_destroy_vdev_param(struct npu_smi_operate_info *operate_info, const char
 
 bool is_a_x_910_93(int card_id);
 
+int npu_get_device_type(int dev_id, int device_id, enum dcmi_unit_type *device_type);
+
+int npu_get_card_list(int *device_list, int *device_cnt, int list_len);
+
+int npu_set_device_info(int dev_id, int device_id, enum dcmi_main_cmd main_cmd, unsigned int sub_cmd, const void *buf,
+                        unsigned int buf_size);
+
+int check_para_set_permission(struct npu_smi_operate_info *operate_info, unsigned int para_index);
 #ifdef __cplusplus
 #if __cplusplus
 }

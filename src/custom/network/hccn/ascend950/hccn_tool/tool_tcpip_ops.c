@@ -27,6 +27,7 @@
 #include "tool_log.h"
 #include "tool_shell_ops.h"
 #include "tool_udis.h"
+#include "tool_product.h"
 #include "tool_tcpip_ops.h"
 
 STATIC int tool_vnic_exec(struct command_context *ctx)
@@ -58,10 +59,10 @@ STATIC int tool_vnic_exec(struct command_context *ctx)
         ret != 0, hccn_err("dsmi_get_device_ip_address failed, ret:%d, logic_id:%d", ret, ctx->npu_info.logic_id), ret);
 
     pstr = inet_ntop(AF_INET, (void *)&ip_address, ip_addr, MAX_IPV4_LEN);
-    CHK_PRT_RETURN(pstr == NULL, hccn_err("ip[0x%x] transfer error", ((struct in_addr *)&ip_address)->s_addr), -EINVAL);
+    CHK_PRT_RETURN(pstr == NULL, hccn_err("ip[0x%x] transfer error", *(unsigned int *)ip_address.u_addr.ip4), -EINVAL);
 
     pstr = inet_ntop(AF_INET, (void *)&mask_address, netmask_addr, MAX_IPV4_LEN);
-    CHK_PRT_RETURN(pstr == NULL, hccn_err("netmask[0x%x] transfer error", ((struct in_addr *)&mask_address)->s_addr),
+    CHK_PRT_RETURN(pstr == NULL, hccn_err("netmask[0x%x] transfer error", *(unsigned int *)mask_address.u_addr.ip4),
                    -EINVAL);
 
     TOOL_PRINT_INFO("vnic ipaddr: %s", ip_addr);
@@ -87,8 +88,8 @@ STATIC void tool_vnic_print_help(struct command_context *ctx, unsigned int mode)
 
 STATIC struct sub_option_entry ping_opts_param[] = {
     {"-pkt", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {0, 65507}},
-    {"-src_address", ARG_TYPE_IP, parse_ip, MODE_TEST, MODE_TEST},
-    {"-dst_address", ARG_TYPE_IP, parse_ip, MODE_TEST, MODE_TEST},
+    {"-src_address", ARG_TYPE_IP, parse_ip, MODE_TEST, MODE_TEST, false, .range.int_range = {0, 0}},
+    {"-dst_address", ARG_TYPE_IP, parse_ip, MODE_TEST, MODE_TEST, false, .range.int_range = {0, 0}},
 };
 
 STATIC void get_ping_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
@@ -147,6 +148,11 @@ STATIC int tool_ping_exec(struct command_context *ctx)
     struct dsmi_info info = {0};
     int ret;
 
+    if (!tool_is_uboe_mainboard(ctx->npu_info.mainboard_id)) {
+        TOOL_PRINT_ERR("The command is not supported on this product.");
+        return TOOL_PUBLIC_ENV_UNSUPPORT;
+    }
+
     ctx->result = (char *)ping_outbuff;
     DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)ctx->cmd_args,
                    sizeof(struct ping_cmd_args), ctx->result, &size);
@@ -154,7 +160,7 @@ STATIC int tool_ping_exec(struct command_context *ctx)
     if (!is_valid_ping_args(ping_args)) {
         TOOL_PRINT_ERR("IP type matching failed: expected IPv4, got IPv6, src_address: %s dst_address: %s.",
                        ping_args->src_addr.str_ip, ping_args->dst_addr.str_ip);
-        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        return TOOL_PARAM_IP_INVALID_ERR;
     }
 
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_PING_INFO, &info);
@@ -170,7 +176,7 @@ STATIC int tool_ping_exec(struct command_context *ctx)
 
     if (strstr(ctx->result, MSG_TOO_LONG) != NULL || strstr(ctx->result, MSG_RECV_TIMEOUT) != NULL ||
         strstr(ctx->result, MSG_DEST_UNREACHABLE) != NULL) {
-        hccn_err("ping internal error.");
+        hccn_err("ping inner error.");
         return -EINVAL;
     }
 
@@ -195,7 +201,7 @@ STATIC void tool_ping_print_help(struct command_context *ctx, unsigned int mode)
     }
 }
 
-struct net_health_status_map g_net_health_status[] = {
+static struct net_health_status_map g_net_health_status[] = {
     {0x0, "Success"}, {0x1, "Socket fail"}, {0x2, "Receive timeout"}, {0x3, "Unreachable"},   {0x4, "Time exceeded"},
     {0x5, "Fault"},   {0x6, "Init"},        {0x7, "Thread error"},    {0x8, "Detect ip set"}, {0x9, "Unknown"}};
 
@@ -204,6 +210,10 @@ STATIC int tool_net_health_exec(struct command_context *ctx)
     int status_num = ARRAY_SIZE_COMPUTE(g_net_health_status);
     DSMI_NET_HEALTH_STATUS presult = RDFX_DETECT_INIT;
     int ret;
+
+    if (!tool_is_uboe_mainboard(ctx->npu_info.mainboard_id)) {
+        return TOOL_UNSUPPORT_BOARD;
+    }
 
     ret = tool_udis_get_net_health_exec(ctx, &presult);
     ret = (ret != 0) ? dsmi_get_network_health(ctx->npu_info.logic_id, &presult) : 0;
@@ -235,7 +245,7 @@ STATIC void tool_net_health_print_help(struct command_context *ctx, unsigned int
 }
 
 STATIC struct sub_option_entry netdetect_opts_param[] = {
-    {"-address", ARG_TYPE_IP, parse_ip, MODE_SET, MODE_SET},
+    {"-address", ARG_TYPE_IP, parse_ip, MODE_SET, MODE_SET, false, .range.int_range = {0, 0}},
 };
 
 STATIC void get_netdetect_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
@@ -278,7 +288,12 @@ STATIC int tool_get_netdetect(struct command_context *ctx)
     ret = tool_ipv4_int_to_str(ip, address, MAX_IPV4_LEN);
     CHK_PRT_RETURN(ret != 0, hccn_err("tool ipv4 int to str failed ret:%d", ret), ret);
 
-    TOOL_PRINT_INFO("netdetect addr: %s", address);
+    if (ip == 0 || ip == IP_BROADCAST) {
+        hccn_err("invalid netdetect ip from device, ip:0x%x", ip);
+        return TOOL_INVALID_RESULT;
+    }
+
+    TOOL_PRINT_INFO("netdetect address: %s", address);
 
     return 0;
 }
@@ -290,8 +305,8 @@ STATIC int tool_netdetect_write_conf(struct command_context *ctx)
 
     ret = tool_write_conf(ctx->slot_id, "netdetect", netdetect_args->address.str_ip);
     CHK_PRT_RETURN(
-        ret != 0, hccn_err("write cfg error, ret:%d slot_id:%d logic_id:%d", ret, ctx->slot_id, ctx->npu_info.logic_id),
-        TOOL_WRITE_CONF_ERR);
+        ret != 0,
+        hccn_err("write cfg error, ret:%d slot_id:%d logic_id:%d)", ret, ctx->slot_id, ctx->npu_info.logic_id), ret);
 
     return 0;
 }
@@ -303,16 +318,16 @@ int tool_set_netdetect(struct command_context *ctx)
     unsigned int size = 0;
     int ret;
 
-    LOG_PROMPT(ctx, "start to set net detect ip:%s, logic_id:%d", netdetect_args->address.str_ip,
-               ctx->npu_info.logic_id);
+    LOG_PROMPT(ctx, "start to set net detect ip, logic_id:%d", ctx->npu_info.logic_id);
 
     CHK_PRT_RETURN(
         !is_valid_ip(netdetect_args->address.str_ip, AF_INET),
-        TOOL_PRINT_ERR("IP type matching failed: expected IPv4, got IPv6, addr: %s", netdetect_args->address.str_ip),
-        -EINVAL);
+        hccn_err("IP type matching failed: expected IPv4, got IPv6, address: %s", netdetect_args->address.str_ip),
+        TOOL_PARAM_IP_INVALID_ERR);
 
     CHK_PRT_RETURN(netdetect_args->address.ip_addr == IP_BROADCAST,
-                   TOOL_PRINT_ERR("The IP address is invalid! addr: %s", netdetect_args->address.str_ip), -EINVAL);
+                   hccn_err("The IP address is invalid! address: %s", netdetect_args->address.str_ip),
+                   TOOL_PARAM_IP_INVALID_ERR);
 
     DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)ctx->cmd_args,
                    sizeof(struct netdetect_cmd_args), NULL, &size);
@@ -374,14 +389,14 @@ STATIC void tool_netdetect_print_help(struct command_context *ctx, unsigned int 
 }
 
 STATIC struct sub_option_entry traceroute_opts_param[] = {
-    {"-reset", ARG_TYPE_NONE, parse_none, MODE_TEST, 0},
+    {"-reset", ARG_TYPE_NONE, parse_none, MODE_TEST, 0, false, .range.int_range = {0, 0}},
     {"-m", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {1, 255}},
     {"-tos", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {0, 63}},
     {"-sport", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {0, 65535}},
-    {"-sip", ARG_TYPE_IP, parse_ip, MODE_TEST, 0},
+    {"-sip", ARG_TYPE_IP, parse_ip, MODE_TEST, 0, false, .range.int_range = {0, 0}},
     {"-w", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {1, 60}},
     {"-dport", ARG_TYPE_INT, parse_int, MODE_TEST, 0, true, .range.int_range = {0, 65535}},
-    {"-dip", ARG_TYPE_IP, parse_ip, MODE_TEST, 0},
+    {"-dip", ARG_TYPE_IP, parse_ip, MODE_TEST, 0, false, .range.int_range = {0, 0}},
 };
 
 STATIC void get_traceroute_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
@@ -440,7 +455,8 @@ STATIC int traceroute_assign(void *args, struct sub_option_entry *opt, value_uni
     }
 
 check_reset_flag:
-    CHK_PRT_RETURN(traceroute_args->reset_flag, TOOL_PRINT_ERR("Option %s conflicts with option -reset.", opt->name),
+    CHK_PRT_RETURN(traceroute_args->reset_flag,
+                   hccn_err("Invalid input: Option %s conflict with option -reset.", opt->name),
                    TOOL_PRIVATE_ARGS_CONFLICT_ERR);
     return 0;
 }
@@ -448,11 +464,19 @@ check_reset_flag:
 STATIC int tool_check_traceroute_args(struct command_context *ctx, struct traceroute_info *traceroute_args)
 {
     if ((!traceroute_args->reset_flag) && (ctx->sub_opt_mask & SUB_OPT_TRACEROUTE_DIP_MASK) == 0) {
-        TOOL_PRINT_ERR("Option -dip <dest_ip> is required but missing.");
-        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        hccn_err("Invalid input: Option -dip <dest_ip> is required but missing.");
+        return TOOL_PRIVATE_ARGS_MISMATCH_MODE_ERR;
     }
+
+    if (!traceroute_args->reset_flag) {
+        struct in_addr addr;
+        if (inet_pton(AF_INET, traceroute_args->dst_ip.str_ip, &addr) <= 0) {
+            return TOOL_PARAM_IP_INVALID_ERR;
+        }
+    }
+
     if (traceroute_args->reset_flag && (ctx->sub_opt_mask & (~SUB_OPT_TRACEROUTE_RESET_MASK)) != 0) {
-        TOOL_PRINT_ERR("Option -reset conflicts with previous options.");
+        hccn_err("Invalid input: Option -reset conflict with previous options.");
         return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
     }
     return 0;
@@ -504,7 +528,7 @@ STATIC int tool_traceroute_start(struct command_context *ctx, struct traceroute_
                    ret);
 
     if (troute_status == TRACEROUTE_STATUS_RUNNING) {
-        return TOOL_TROUTE_PROCESS_EXIST_ERR;
+        return TOOL_CMD_ALREADY_RUNNING;
     }
 
     if (troute_status == TRACEROUTE_STATUS_ERROR) {
@@ -571,6 +595,11 @@ STATIC int tool_traceroute_exec(struct command_context *ctx)
     struct traceroute_info *traceroute_args = (struct traceroute_info *)ctx->cmd_args;
     char *traceroute_output = NULL;
     int ret = 0;
+
+    if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
+        hccn_info("only server UBoE board support traceroute cmd. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
+        return TOOL_UNSUPPORT_BOARD;
+    }
 
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
@@ -642,78 +671,84 @@ STATIC void tool_traceroute_print_help(struct command_context *ctx, unsigned int
 }
 
 STATIC struct cmd_entry g_tcpip_cmds[] = {
-    {
-        "-vnic",
-        NULL,
-        MODE_GET,
-        NULL,
-        NULL,
-        tool_vnic_exec,
-        {DEV_NPU_ATTR},
-        tool_vnic_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-ping",
-        get_ping_sub_opts,
-        MODE_TEST,
-        alloc_ping_args_init,
-        ping_assign,
-        tool_ping_exec,
-        {DEV_NPU_ATTR},
-        tool_ping_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-dev_info",
-        NULL,
-        MODE_GET,
-        NULL,
-        NULL,
-        tool_info_exec,
-        {DEV_NPU_ATTR},
-        tool_info_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-net_health",
-        NULL,
-        MODE_GET,
-        NULL,
-        NULL,
-        tool_net_health_exec,
-        {DEV_NPU_ATTR},
-        tool_net_health_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-netdetect",
-        get_netdetect_sub_opts,
-        MODE_BOTH,
-        alloc_netdetect_args_init,
-        netdetect_assign,
-        tool_netdetect_exec,
-        {DEV_NPU_ATTR},
-        tool_netdetect_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-traceroute",
-        get_traceroute_sub_opts,
-        MODE_TEST,
-        alloc_traceroute_args_init,
-        traceroute_assign,
-        tool_traceroute_exec,
-        {DEV_DEV_ATTR},
-        tool_traceroute_print_help,
-        NULL,
-        0,
-    },
+    {"-vnic",
+     NULL,
+     MODE_GET,
+     NULL,
+     NULL,
+     tool_vnic_exec,
+     {DEV_NPU_ATTR},
+     tool_vnic_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-ping",
+     get_ping_sub_opts,
+     MODE_TEST,
+     alloc_ping_args_init,
+     ping_assign,
+     tool_ping_exec,
+     {DEV_NPU_ATTR},
+     tool_ping_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-dev_info",
+     NULL,
+     MODE_GET,
+     NULL,
+     NULL,
+     tool_info_exec,
+     {DEV_NPU_ATTR},
+     tool_info_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-net_health",
+     NULL,
+     MODE_GET,
+     NULL,
+     NULL,
+     tool_net_health_exec,
+     {DEV_NPU_ATTR},
+     tool_net_health_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-netdetect",
+     get_netdetect_sub_opts,
+     MODE_BOTH,
+     alloc_netdetect_args_init,
+     netdetect_assign,
+     tool_netdetect_exec,
+     {DEV_NPU_ATTR},
+     tool_netdetect_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-traceroute",
+     get_traceroute_sub_opts,
+     MODE_TEST,
+     alloc_traceroute_args_init,
+     traceroute_assign,
+     tool_traceroute_exec,
+     {DEV_DEV_ATTR},
+     tool_traceroute_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
 };
 
 void tool_get_tcpip_cmds(struct cmd_entry **cmds, unsigned int *count)

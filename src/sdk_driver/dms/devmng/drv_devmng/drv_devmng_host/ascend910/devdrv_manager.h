@@ -135,10 +135,6 @@ typedef enum {
 #define DEVMNG_AMP_MODE 0
 #define DEVMNG_SMP_MODE 1
 
-/* flag for pf or vf */
-#define DEVMNG_PF_DEV 1
-#define DEVMNG_VF_DEV 0
-
 int devdrv_manager_ipc_notify_create(void *context, unsigned long arg, void *notify_ioctl_info);
 int devdrv_manager_ipc_notify_open(void *context, unsigned long arg, void *notify_ioctl_info);
 int devdrv_manager_ipc_notify_close(void *context, void *notify_ioctl_info);

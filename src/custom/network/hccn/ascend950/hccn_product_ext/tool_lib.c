@@ -13,7 +13,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "ds_data.h"
-#include "tool_errcode.h"
+
+#include "hccn_err.h"
 #include "dsmi_inner_interface.h"
 #include "dsmi_common_interface.h"
 #include "tool_comm.h"
@@ -38,8 +39,8 @@ unsigned int tool_get_port_type(struct command_context *ctx)
     unsigned int board_type;
 
     board_type = tool_get_board_type(ctx);
-    return product_get_port_type(board_type, (unsigned int)ctx->dev_id,
-                                 (unsigned int)ctx->udie_id, (unsigned int)ctx->port_id);
+    return product_get_port_type(board_type, (unsigned int)ctx->dev_id, (unsigned int)ctx->udie_id,
+                                 (unsigned int)ctx->port_id);
 }
 
 bool tool_is_pcie_board(struct command_context *ctx)
@@ -66,7 +67,7 @@ bool tool_is_ascend950_A_K_0_8(struct command_context *ctx)
     }
 
     board_type = tool_get_board_type(ctx);
-    return (board_type == PRODUCT_950_SERVER_ARM_0_8);
+    return (board_type == PRODUCT_950_SERVER_ARM_0_8_UB || board_type == PRODUCT_950_SERVER_ARM_0_8_UBOE);
 }
 
 bool tool_is_ascend950_A_K_2_4(struct command_context *ctx)
@@ -74,7 +75,33 @@ bool tool_is_ascend950_A_K_2_4(struct command_context *ctx)
     unsigned int board_type;
 
     board_type = tool_get_board_type(ctx);
-    return (board_type == PRODUCT_950_SERVER_ARM_2_4);
+    return (board_type == PRODUCT_950_SERVER_ARM_2_4_UB || board_type == PRODUCT_950_SERVER_ARM_2_4_UBOE);
+}
+
+bool tool_is_ascend950_A_K_0_0(struct command_context *ctx)
+{
+    unsigned int board_type;
+
+    if (ctx == NULL) {
+        hccn_err("ctx is invalid.");
+        return false;
+    }
+
+    board_type = tool_get_board_type(ctx);
+    return (board_type == PRODUCT_950_SERVER_ARM_0_0_UB || board_type == PRODUCT_950_SERVER_ARM_0_0_UBOE);
+}
+
+bool tool_is_ascend950_pc16(struct command_context *ctx)
+{
+    unsigned int board_type;
+
+    if (ctx == NULL) {
+        hccn_err("ctx is invalid.");
+        return false;
+    }
+
+    board_type = tool_get_board_type(ctx);
+    return (board_type == PRODUCT_950_SERVER_ARM_PC16_UB || board_type == PRODUCT_950_SERVER_ARM_PC16_UBOE_OR_UBG);
 }
 
 int *tool_get_pcie_card_port_list(struct command_context *ctx)
@@ -110,25 +137,27 @@ int *tool_get_pcie_card_port_list(struct command_context *ctx)
     }
 }
 
-char* trim(char *str)
+char *trim(char *str, unsigned int str_len)
 {
-    if (!str) return str;
-    
+    if (!str || str_len == 0) {
+        return str;
+    }
+
     char *start = str;
-    char *end = str + strlen(str);
-    
+    char *end = str + str_len;
+
     // 跳过前导空白
-    while (isspace((unsigned char)*start) && start < end) {
+    while (start < end && isspace((unsigned char)*start)) {
         start++;
     }
-    
+
     // 跳过尾部空白
     while (end > start && isspace((unsigned char)*(end - 1))) {
         end--;
     }
-    
+
     *end = '\0';
-    
+
     if (start != str) {
         int ret = memmove_s(str, end - start + 1, start, end - start + 1);
         if (ret != EOK) {
@@ -136,7 +165,7 @@ char* trim(char *str)
             return NULL;
         }
     }
-    
+
     return str;
 }
 
@@ -193,4 +222,3 @@ bool tool_is_uboe_mainboard(unsigned int mainboard_id)
             return false;
     }
 }
-

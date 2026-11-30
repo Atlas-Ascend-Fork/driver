@@ -28,22 +28,22 @@ STATIC int udis_get_info_init(struct command_context *ctx, struct udis_dev_info 
 
     if (type == QUERY_PORT_TYPE) {
         name_len = strlen(name) + HCCN_NAME_PORT_TYPE_LEN;
-        CHK_PRT_RETURN(name_len >= HCCN_MAX_NAME_LEN,
-                       hccn_warn("udis_info->name will be out of range:%d, name:%s, name_len:%zu", HCCN_MAX_NAME_LEN,
-                                 name, name_len),
-                       ret);
+        CHK_PRT_RETURN(
+            name_len >= HCCN_MAX_NAME_LEN,
+            hccn_warn("udis_info->name will out of range:%d, name:%s, name_len:%zu", HCCN_MAX_NAME_LEN, name, name_len),
+            ret);
 
         ret = snprintf_s(get_info->name, HCCN_MAX_NAME_LEN, name_len, "%s_%d_%d", name, ctx->udie_id, ctx->port_id);
     } else if (type == QUERY_NPU_TYPE) {
         name_len = strlen(name);
-        CHK_PRT_RETURN(name_len >= HCCN_MAX_NAME_LEN,
-                       hccn_warn("udis_info->name will be out of range:%d, name:%s, name_len:%zu", HCCN_MAX_NAME_LEN,
-                                 name, name_len),
-                       ret);
+        CHK_PRT_RETURN(
+            name_len >= HCCN_MAX_NAME_LEN,
+            hccn_warn("udis_info->name will out of range:%d, name:%s, name_len:%zu", HCCN_MAX_NAME_LEN, name, name_len),
+            ret);
 
         ret = snprintf_s(get_info->name, HCCN_MAX_NAME_LEN, name_len, "%s", name);
     } else {
-        hccn_warn("query mode:%d is not supported", type);
+        hccn_warn("the query mode:%d not support", type);
         return -EINVAL;
     }
 

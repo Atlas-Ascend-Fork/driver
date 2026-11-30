@@ -75,7 +75,6 @@ struct trs_urma_stars_jetty {
     uint32_t pi;
     uint32_t id;
     uint32_t depth;
-    int jetty_id_type;
     enum udma_u_jetty_type jetty_type;
     bool wqe_sink_flag;
     bool jetty_pre_fill_flag;
@@ -269,7 +268,7 @@ int trs_create_jfs(urma_context_t *urma_ctx, urma_jfce_t *jfce, struct trs_urma_
 void trs_destroy_jfs(struct trs_urma_jfs *trs_jfs);
 int trs_create_jfr(urma_context_t *urma_ctx, urma_jfce_t *jfce, urma_token_t token, struct trs_urma_jfr *trs_jfr);
 void trs_destroy_jfr(struct trs_urma_jfr *trs_jfr);
-int trs_stars_jetty_init(struct trs_urma_stars_jetty *trs_jetty, struct trs_urma_proc_ctx *proc_ctx, int res_type,
+int trs_stars_jetty_init(struct trs_urma_stars_jetty *trs_jetty, struct trs_urma_proc_ctx *proc_ctx, uint32_t dev_id,
                          bool is_wqe_sink, bool is_2d_batch);
 void trs_stars_jetty_uninit(struct trs_urma_stars_jetty *trs_jetty, urma_context_t *urma_ctx, uint32_t dev_id);
 int trs_create_stars_jetty(urma_context_t *urma_ctx, urma_jfce_t *jfce, struct trs_urma_jfr *trs_jfr,

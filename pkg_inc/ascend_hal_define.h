@@ -215,8 +215,6 @@ typedef enum drv_subevent_id {
     DRV_SUBEVENT_HDC_CLOSE_LINK_MSG,
     DRV_SUBEVENT_DPA_RES_MAP_MSG = 224, /* dpa use ids 224~255 */
     DRV_SUBEVENT_DPA_RES_UNMAP_MSG,
-    DRV_SUBEVENT_DPA_RES_READ_MSG,
-    DRV_SUBEVENT_DPA_RES_WRITE_MSG,
     DRV_SUBEVENT_DPA_END_MSG = 255,
     DRV_SUBEVENT_MAX_MSG
 } DRV_SUBEVENT_ID;
@@ -731,9 +729,6 @@ typedef struct {
 #define MEM_HOST_AGENT_VAL 0X4
 #define MEM_RESERVE_VAL 0X5
 #define MEM_HOST_UVA_VAL 0X6
-#ifndef UVM_OPEN
-#define MEM_UVM_VAL 0x7
-#endif
 #define MEM_MAX_VAL 0X8
 #define MEM_SVM (MEM_SVM_VAL << MEM_VIRT_BIT)
 #define MEM_DEV (MEM_DEV_VAL << MEM_VIRT_BIT)
@@ -741,9 +736,6 @@ typedef struct {
 #define MEM_HOST_UVA (MEM_HOST_UVA_VAL << MEM_VIRT_BIT)
 #define MEM_DVPP (MEM_DVPP_VAL << MEM_VIRT_BIT)
 #define MEM_HOST_AGENT (MEM_HOST_AGENT_VAL << MEM_VIRT_BIT)
-#ifndef UVM_OPEN
-#define MEM_UVM (MEM_UVM_VAL << MEM_VIRT_BIT)
-#endif
 #define MEM_RESERVE (MEM_RESERVE_VAL << MEM_VIRT_BIT)
 /* phy mem type */
 #define MEM_PHY_BIT 14
@@ -783,14 +775,6 @@ typedef struct {
 /* device cp only, not support share(prefetch/register/ipc/p2p) and op(host ldst/memcpy/memset) */
 #define MEM_DEV_CP_ONLY_BIT 32
 #define MEM_DEV_CP_ONLY (0X1UL << MEM_DEV_CP_ONLY_BIT)
-/* process snapshot classification, only used by process resource backup/restore */
-#define MEM_SNAPSHOT_OPTIONAL_BIT 33U
-#define MEM_SNAPSHOT_REQUIRED_BIT 34U
-#define MEM_SNAPSHOT_OPTIONAL (1ULL << MEM_SNAPSHOT_OPTIONAL_BIT)
-#define MEM_SNAPSHOT_REQUIRED (1ULL << MEM_SNAPSHOT_REQUIRED_BIT)
-/* Confidential-computing private memory cannot be used by copy interfaces. */
-#define MEM_DEV_PRIVATE_BIT 35
-#define MEM_DEV_PRIVATE (0X1ULL << MEM_DEV_PRIVATE_BIT)
 /* align size 5 bits width 20-24bit */
 #define MEM_ALIGN_BIT 20
 #define MEM_ALIGN_SIZE(x) (1U << (((x) >> MEM_ALIGN_BIT) & 0x1FU))
@@ -838,8 +822,6 @@ typedef struct {
 #define MEM_RSV_TYPE_DEVICE_SHARE (0x1u << MEM_RSV_TYPE_DEVICE_SHARE_BIT)
 #define MEM_RSV_TYPE_REMOTE_MAP_BIT 9 /* this va only map remote addr, not create double page table */
 #define MEM_RSV_TYPE_REMOTE_MAP (0x1u << MEM_RSV_TYPE_REMOTE_MAP_BIT)
-#define MEM_RSV_TYPE_HOST_UVA_BIT 10 /* reserve host uva, only map host physical address */
-#define MEM_RSV_TYPE_HOST_UVA (0x1u << MEM_RSV_TYPE_HOST_UVA_BIT)
 
 #define DEVMM_MEMCPY_BATCH_MAX_COUNT 4096
 
@@ -855,25 +837,8 @@ enum ADVISE_MEM_TYPE {
     ADVISE_DEV_MEM = 1,
     ADVISE_ACCESS_READONLY = 2,
     ADVISE_ACCESS_READWRITE = 3,
-    ADVISE_SNAPSHOT_REQUIRED = 4,
     ADVISE_TYPE_MAX
 };
-
-#ifndef UVM_OPEN
-#define MEM_RANGE_INVALID_DEVICE_ID -2
-#define MEM_RANGE_CPU_DEVICE_ID -1
-enum DEVMM_MEM_RANGE_ATTRIBUTE {
-    MEM_RANGE_ATTR_READ_MOSTLY = 1,
-    MEM_RANGE_ATTR_PREFERRED_LOC = 2,
-    MEM_RANGE_ATTR_ACCESS_BY = 3,
-    MEM_RANGE_ATTR_PREFERRED_LOC_TYPE = 4,
-    MEM_RANGE_ATTR_PREFERRED_LOC_ID = 5,
-    MEM_RANGE_ATTR_LAST_PREFETCH_LOC = 6,
-    MEM_RANGE_ATTR_LAST_PREFETCH_LOC_TYPE = 7,
-    MEM_RANGE_ATTR_LAST_PREFETCH_LOC_ID = 8,
-    MEM_RANGE_ATTR_MAX
-};
-#endif
 
 enum MEMCPY_SUMBIT_TYPE {
     MEMCPY_SUMBIT_SYNC = 0,
@@ -1103,35 +1068,6 @@ struct drv_mem_location {
     uint32_t id; /* side is device: devid */
     enum drv_mem_side side;
 };
-
-#ifndef UVM_OPEN
-typedef enum {
-    DRV_UVM_LOCATION_TYPE_INVALID = 0,
-    DRV_UVM_LOCATION_TYPE_DEVICE,
-    DRV_UVM_LOCATION_TYPE_HOST,
-    DRV_UVM_LOCATION_TYPE_HOST_NUMA,
-} drv_uvm_location_type;
-
-struct drv_uvm_location {
-    drv_uvm_location_type type;
-    int id;
-};
-
-typedef enum {
-    READ_MOSTLY,
-    UNSET_READ_MOSTLY,
-    PREFER_LOCATION,
-    UNSET_PREFER_LOCATION,
-    ACCESS_BY_LOCATION,
-    UNSET_ACCESS_BY_LOCATION,
-} uvmMemAdviseType;
-#endif
-
-typedef enum {
-    SVM_NORMAL_MEM = 0,
-    SVM_POOL_MEM,
-    SVM_UVM_MEM
-} memSource;
 
 struct drv_mem_access_desc {
     drv_mem_access_type type;
@@ -1662,7 +1598,6 @@ typedef enum tagDrvFeature {
     FEATURE_APM_RES_MAP_REMOTE = 12,
     FEATURE_SVM_MEM_REGISTER_HOST_PINNED = 13,
     FEATURE_DMS_GET_BOARD_LOCATION = 14,
-    FEATURE_SVM_PROCESS_DEVICE_MEM_SNAPSHOT = 15,
     FEATURE_SVM_GET_ADDR_SEG = 16,
     FEATURE_MAX
 } drvFeature_t;

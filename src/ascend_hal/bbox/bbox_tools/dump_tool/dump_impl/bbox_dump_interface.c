@@ -46,7 +46,7 @@ STATIC bbox_status bbox_pcie_dump_data(u32 phy_id, u32 offset, u32 size, u8 *buf
                 return ret;
             }
             BBOX_ERR("Get data failed with %d. offset[0x%x], size[0x%x]", (int)ret, offset, size);
-            return BBOX_FAILURE;
+            return ret;
         }
     }
 
@@ -116,7 +116,7 @@ STATIC bbox_status bbox_read_sram_data(u32 phy_id, u32 offset, u32 size, u8 *buf
                 return ret;
             }
             BBOX_ERR("Get sram data failed with %d. offset[0x%x], size[0x%x]", (int)ret, offset, size);
-            return BBOX_FAILURE;
+            return ret;
         }
     }
 

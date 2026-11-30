@@ -18,21 +18,18 @@
 #define FEAT_BIT(feat_id) (1ULL << ((feat_id) % 64))
 
 static const u64 dms_features_cloud_v4[] = {
-    FEAT_BIT(DMS_RECAL_LPM_POWER),
+    0,
 };
 
 static const u64 dms_features_cloud_v5[] = {
-    FEAT_BIT(DMS_L2_BUFF_INFO) | FEAT_BIT(DMS_MEMORY_INFO),
+    0,
 };
 
 BEGIN_MODULE_FEATURE_DECLARATION(dms, DMS_FEATURE_MAX)
 MODULE_FEATURE_MAP(HISI_CLOUD_V4, dms_features_cloud_v4)
 MODULE_FEATURE_MAP(HISI_CLOUD_V5, dms_features_cloud_v5)
-MODULE_FEATURE_MAP(HISI_CLOUD_V6, dms_features_cloud_v5)
-MODULE_FEATURE_MAP(HISI_CLOUD_V7, dms_features_cloud_v5)
 MODULE_FEATURE_TABLE_END(dms)
 MODULE_FEATURE_DESCRIPTOR(dms, DMS_FEATURE_MAX)
-MODULE_FEATURE_HAS_FEATURE_DEF(dms)
 MODULE_FEATURE_INIT_BY_DEVID(dms)
 MODULE_FEATURE_URD_HANDLER(dms)
 MODULE_FEATURE_NOTIFIER(dms)

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #endif
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_fault_manage_intf.h"
 #include "dcmi_os_adapter.h"
 #include "dcmi_log.h"
@@ -56,19 +57,19 @@ STATIC int get_d_card_pcie(HDEVINFO dev_info, PSP_DEVINFO_DATA pdev_info_data)
 
     pdev_info_data->cbSize = sizeof(SP_DEVINFO_DATA);
     if (SetupDiGetDeviceRegistryProperty(dev_info, pdev_info_data, SPDRP_LOCATION_INFORMATION, &reg_data_type,
-        (BYTE*)desc_info, sizeof(desc_info), &size) == FALSE) {
+                                         (BYTE *)desc_info, sizeof(desc_info), &size) == FALSE) {
         gplog(LOG_ERR, "call SetupDiGetDeviceRegistryProperty for SPDRP_LOCATION_INFORMATION failed. err=%d",
-            GetLastError());
+              GetLastError());
         return DCMI_ERR_CODE_INNER_ERR;
     }
 
     /* CH PCI 总线 220、设备 0、功能 0
        PCI bus 179, device 0, function 0 */
     ret = swscanf_s(desc_info, L"%*s%*s%d%*s%d%*s%d", &g_pcie_node[g_pcie_node_cnt].bus_id,
-        &g_pcie_node[g_pcie_node_cnt].dev_id, &g_pcie_node[g_pcie_node_cnt].fun_id);
+                    &g_pcie_node[g_pcie_node_cnt].dev_id, &g_pcie_node[g_pcie_node_cnt].fun_id);
     if (ret != BDF_STR_CNT) {
         ret = swscanf_s(desc_info, L"%*s%*s%d%*s%*s%d%*s%*s%d", &g_pcie_node[g_pcie_node_cnt].bus_id,
-            &g_pcie_node[g_pcie_node_cnt].dev_id, &g_pcie_node[g_pcie_node_cnt].fun_id);
+                        &g_pcie_node[g_pcie_node_cnt].dev_id, &g_pcie_node[g_pcie_node_cnt].fun_id);
     }
 
     if (ret != BDF_STR_CNT) {
@@ -77,9 +78,8 @@ STATIC int get_d_card_pcie(HDEVINFO dev_info, PSP_DEVINFO_DATA pdev_info_data)
     }
 
     if (SetupDiGetDeviceRegistryProperty(dev_info, pdev_info_data, SPDRP_LOCATION_PATHS, &reg_data_type,
-        (BYTE*)desc_info, sizeof(desc_info), &size) == FALSE) {
-        gplog(LOG_ERR, "call SetupDiGetDeviceRegistryProperty for SPDRP_LOCATION_PATHS failed. err=%d",
-            GetLastError());
+                                         (BYTE *)desc_info, sizeof(desc_info), &size) == FALSE) {
+        gplog(LOG_ERR, "call SetupDiGetDeviceRegistryProperty for SPDRP_LOCATION_PATHS failed. err=%d", GetLastError());
         return DCMI_ERR_CODE_INNER_ERR;
     }
 
@@ -121,7 +121,7 @@ STATIC int dcmi_save_pcie_info(FILE **pci_file)
     dev_info_data.cbSize = sizeof(SP_DEVINFO_DATA);
     while (SetupDiEnumDeviceInfo(dev_info, dev_index, &dev_info_data)) {
         if (SetupDiGetDeviceRegistryProperty(dev_info, &dev_info_data, SPDRP_HARDWAREID, &reg_data_type,
-            (BYTE *)desc_info, sizeof(desc_info), &size) == FALSE) {
+                                             (BYTE *)desc_info, sizeof(desc_info), &size) == FALSE) {
             gplog(LOG_ERR, "call SetupDiGetDeviceRegistryProperty failed. err=%d", GetLastError());
             continue;
         }
@@ -146,9 +146,9 @@ STATIC int dcmi_save_pcie_info(FILE **pci_file)
         "/usr/bin/find /sys/devices/pci* 2>/dev/null -name \"[0-f][0-f][0-f][0-f]:[0-f][0-f]:[0-f][0-f].[0-f]\" | grep "
         "\"[0-f][0-f][0-f][0-f]:[0-f][0-f]:[0-f][0-f].[0-f]/[0-f][0-f][0-f][0-f]:[0-f][0-f]:[0-f][0-f].[0-f]\" | awk "
         "-F \"pci[0-f][0-f][0-f][0-f]:\" '{print $2}' | cut -d \"/\" -f 2-$NF";
-    char mat_string_vm[] =
-        "/usr/bin/find /sys/devices/ 2>/dev/null -name \"[0-f][0-f][0-f][0-f]:[0-f][0-f]:[0-f][0-f].[0-f]\""
-        "|grep \"pci[0-f][0-f][0-f][0-f]:\"";
+    char mat_string_vm
+        [] = "/usr/bin/find /sys/devices/ 2>/dev/null -name \"[0-f][0-f][0-f][0-f]:[0-f][0-f]:[0-f][0-f].[0-f]\""
+             "|grep \"pci[0-f][0-f][0-f][0-f]:\"";
 
     // 虚拟机、容器场景均调用mat_string_vm实现pcie设备查找，以适配虚拟机容器场景
     if (dcmi_check_run_in_vm() || dcmi_check_run_in_docker()) {
@@ -178,42 +178,44 @@ STATIC int dcmi_card_is_without_switch(void)
             return (g_board_details.board_id == DCMI_310_CARD_DMPB_BOARD_ID);
         case DCMI_CHIP_TYPE_D310P:
             return (g_board_details.board_id == DCMI_310P_1P_CARD_BOARD_ID ||
-                g_board_details.board_id == DCMI_310P_1P_CARD_BOARD_ID_V2 ||
-                g_board_details.board_id == DCMI_310P_1P_CARD_BOARD_ID_V3 ||
-                g_board_details.board_id == DCMI_310P_1P_XP_BOARD_ID ||
-                g_board_details.board_id == DCMI_310P_2P_CARD_BOARD_ID ||
-                g_board_details.board_id == DCMI_310P_2P_HP_CARD_BOARD_ID);
+                    g_board_details.board_id == DCMI_310P_1P_CARD_BOARD_ID_V2 ||
+                    g_board_details.board_id == DCMI_310P_1P_CARD_BOARD_ID_V3 ||
+                    g_board_details.board_id == DCMI_310P_1P_XP_BOARD_ID ||
+                    g_board_details.board_id == DCMI_310P_2P_CARD_BOARD_ID ||
+                    g_board_details.board_id == DCMI_310P_2P_HP_CARD_BOARD_ID);
         case DCMI_CHIP_TYPE_D910:
             return (g_board_details.board_id == DCMI_910_CARD_256T_A_BOARD_ID ||
-                g_board_details.board_id == DCMI_910_CARD_256T_B_BOARD_ID ||
-                g_board_details.board_id == DCMI_910_CARD_280T_B_BOARD_ID);
+                    g_board_details.board_id == DCMI_910_CARD_256T_B_BOARD_ID ||
+                    g_board_details.board_id == DCMI_910_CARD_280T_B_BOARD_ID);
         case DCMI_CHIP_TYPE_D910B:
             return (g_board_details.board_id == DCMI_A300T_A1_BIN1_350W_BOARD_ID ||
-                g_board_details.board_id == DCMI_A300T_A1_BIN2_BOARD_ID ||
-                g_board_details.board_id == DCMI_A300T_A1_BIN1_300W_BOARD_ID ||
-                g_board_details.board_id == DCMI_A300T_A1_BIN0_BOARD_ID ||
-                g_board_details.board_id == DCMI_A300I_A2_BIN2_BOARD_ID ||
-                g_board_details.board_id == DCMI_A300I_A2_BIN2_64G_BOARD_ID);
+                    g_board_details.board_id == DCMI_A300T_A1_BIN2_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A300T_A1_BIN1_300W_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A300T_A1_BIN0_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A300I_A2_BIN2_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A300I_A2_BIN2_64G_BOARD_ID);
         case DCMI_CHIP_TYPE_D910_93:
             return (g_board_details.board_id == DCMI_A900_A3_SUPERPOD_BIN1_BOARD_ID ||
-                g_board_details.board_id == DCMI_A900_A3_SUPERPOD_BIN2_BOARD_ID ||
-                g_board_details.board_id == DCMI_A900_A3_SUPERPOD_BIN3_BOARD_ID ||
-                g_board_details.board_id == DCMI_A3_560T_BIN1_BOARD_ID ||
-                g_board_details.board_id == DCMI_A3_ZQ_752T_BOARD_ID ||
-                g_board_details.board_id == DCMI_A3_ZQ_560T_BOARD_ID);
+                    g_board_details.board_id == DCMI_A900_A3_SUPERPOD_BIN2_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A900_A3_SUPERPOD_BIN3_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A3_560T_BIN1_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A3_560T_BIN2_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A3_ZQ_752T_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A3_ZQ_560T_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A3_ZQ_560T_BIN2_BOARD_ID);
         case DCMI_CHIP_TYPE_D950:
             return (g_board_details.board_id == DCMI_A900_A5_CARD_V100_BIN2_1_BOARD_ID ||
-                g_board_details.board_id == DCMI_A900_A5_CARD_V100_BIN2_2_BOARD_ID ||
-                g_board_details.board_id == DCMI_A900_A5_CARD_V100_BIN11_3_BOARD_ID);
+                    g_board_details.board_id == DCMI_A900_A5_CARD_V100_BIN2_2_BOARD_ID ||
+                    g_board_details.board_id == DCMI_A900_A5_CARD_V100_BIN11_3_BOARD_ID);
         default:
             return FALSE;
     }
 }
 
-
 #ifdef _WIN32
 STATIC int dcmi_get_pcie_before_info(char *msginfo, int msginfo_len, struct dcmi_card_pcie_info *card_pcie_info,
-    struct dcmi_pcie_pre_index pcie_pre_index, struct dcmi_device_id_info *device_id_info)
+                                     struct dcmi_pcie_pre_index pcie_pre_index,
+                                     struct dcmi_device_id_info *device_id_info)
 {
     int domain, bus_id, dev_id, fun_id, ret, i;
     ret = sscanf_s(card_pcie_info->d_chip_pcie_info, "%04x:%02x:%02x.%1x", &domain, &bus_id, &dev_id, &fun_id);
@@ -225,14 +227,14 @@ STATIC int dcmi_get_pcie_before_info(char *msginfo, int msginfo_len, struct dcmi
     for (i = 0; i < g_pcie_node_cnt; i++) {
         if ((bus_id == g_pcie_node[i].bus_id) && (dev_id == g_pcie_node[i].dev_id) &&
             (fun_id == g_pcie_node[i].fun_id)) {
-            ret = sprintf_s(card_pcie_info->root_pcie_info, MAX_PCIE_INFO_LENTH, "%04X:%02X:%02X.%1X",
-                0, g_pcie_node[i].pci_root, 0, 0);
+            ret = sprintf_s(card_pcie_info->root_pcie_info, MAX_PCIE_INFO_LENTH, "%04X:%02X:%02X.%1X", 0,
+                            g_pcie_node[i].pci_root, 0, 0);
             if (ret < 0) {
                 gplog(LOG_ERR, "call sprintf_s failed. ret=%d", ret);
                 return DCMI_ERR_CODE_SECURE_FUN_FAIL;
             }
-            ret = sprintf_s(card_pcie_info->switch_pcie_info, MAX_PCIE_INFO_LENTH, "%04X:%02X:%02X.%1X",
-                0, g_pcie_node[i].pci_root, 0, 0);
+            ret = sprintf_s(card_pcie_info->switch_pcie_info, MAX_PCIE_INFO_LENTH, "%04X:%02X:%02X.%1X", 0,
+                            g_pcie_node[i].pci_root, 0, 0);
             if (ret < 0) {
                 gplog(LOG_ERR, "call sprintf_s failed. ret=%d", ret);
                 return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -291,7 +293,8 @@ STATIC int dcmi_get_pcie_info_list(char *info, char **pci_info_list, int *list_l
 }
 
 STATIC int dcmi_get_pcie_before_info(char *msginfo, int msginfo_len, struct dcmi_card_pcie_info *card_pcie_info,
-    struct dcmi_pcie_pre_index pcie_pre_index, struct dcmi_device_id_info *device_id_info)
+                                     struct dcmi_pcie_pre_index pcie_pre_index,
+                                     struct dcmi_device_id_info *device_id_info)
 {
     char *pci_info_list[128] = {0}; // pcie的bus信息预留128个层级，提前申请栈上空间。
     int str_index = 0;
@@ -315,14 +318,14 @@ STATIC int dcmi_get_pcie_before_info(char *msginfo, int msginfo_len, struct dcmi
     if (str_index <= pcie_pre_index.pci_pre_index || str_index <= pcie_pre_index.switch_pre_index) {
         gplog(LOG_ERR, "Index out of bounds.");
         return DCMI_ERR_CODE_INNER_ERR;
-    }  // 防止数组访问越界
+    } // 防止数组访问越界
     ret = strcpy_s(card_pcie_info->root_pcie_info, MAX_PCIE_INFO_LENTH,
-        pci_info_list[str_index - pcie_pre_index.pci_pre_index - 1]);
+                   pci_info_list[str_index - pcie_pre_index.pci_pre_index - 1]);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call strcpy_s failed.%d.", ret);
     }
     ret = strcpy_s(card_pcie_info->switch_pcie_info, MAX_PCIE_INFO_LENTH,
-        pci_info_list[str_index - pcie_pre_index.switch_pre_index - 1]);
+                   pci_info_list[str_index - pcie_pre_index.switch_pre_index - 1]);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call strcpy_s failed.%d.", ret);
     }
@@ -336,7 +339,7 @@ STATIC int dcmi_get_pcie_before_info(char *msginfo, int msginfo_len, struct dcmi
 #endif
 
 STATIC int dcmi_get_pcie_info_inner(char *msginfo, int msginfo_len, struct dcmi_device_id_info *device_id_info,
-    struct dcmi_card_pcie_info *card_pcie_info)
+                                    struct dcmi_card_pcie_info *card_pcie_info)
 {
     int ret;
     int device_id_logic = device_id_info->device_id_logic;
@@ -348,15 +351,13 @@ STATIC int dcmi_get_pcie_info_inner(char *msginfo, int msginfo_len, struct dcmi_
 #endif
     if (ret != DCMI_OK) {
         gplog(LOG_INFO, "dsmi_get_pcie_info failed.%d. %s %d %s.", ret, "Get chip", device_id_logic,
-            "PCIE information failed");
+              "PCIE information failed");
         return dcmi_convert_error_code(ret);
     }
 
     ret = sprintf_s(card_pcie_info->d_chip_pcie_info, MAX_PCIE_INFO_LENTH - 1, "%04x:%02x:%02x.%1x",
-        card_pcie_info->pcie_info_curr.domain,
-        card_pcie_info->pcie_info_curr.bdf_busid,
-        card_pcie_info->pcie_info_curr.bdf_deviceid,
-        card_pcie_info->pcie_info_curr.bdf_funcid);
+                    card_pcie_info->pcie_info_curr.domain, card_pcie_info->pcie_info_curr.bdf_busid,
+                    card_pcie_info->pcie_info_curr.bdf_deviceid, card_pcie_info->pcie_info_curr.bdf_funcid);
     if (ret <= DCMI_OK) {
         gplog(LOG_ERR, "call sprintf_s failed.%d", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -391,9 +392,8 @@ STATIC int dcmi_get_pcie_info_inner(char *msginfo, int msginfo_len, struct dcmi_
     return DCMI_OK;
 }
 
-
-STATIC int dcmi_init_card_info_for_new(
-    int card_index, int card_id, struct dcmi_card_pcie_info *card_pcie_info, int logic_id, int chip_slot)
+STATIC int dcmi_init_card_info_for_new(int card_index, int card_id, struct dcmi_card_pcie_info *card_pcie_info,
+                                       int logic_id, int chip_slot)
 {
     int ret, device_id_curr;
     unsigned int device_phy_id;
@@ -428,21 +428,23 @@ STATIC int dcmi_init_card_info_for_new(
     }
 
     ret = memcpy_s(&g_board_details.card_info[card_index].pcie_info_pre[0], MAX_PCIE_INFO_LENTH,
-        &card_pcie_info->root_pcie_info[0], strlen(&card_pcie_info->root_pcie_info[0]) + 1);
+                   &card_pcie_info->root_pcie_info[0], strlen(&card_pcie_info->root_pcie_info[0]) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed.%d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
 
     ret = memcpy_s(&g_board_details.card_info[card_index].device_info[device_id_curr].chip_pcieinfo[0],
-        MAX_PCIE_INFO_LENTH, &card_pcie_info->d_chip_pcie_info[0], strlen(&card_pcie_info->d_chip_pcie_info[0]) + 1);
+                   MAX_PCIE_INFO_LENTH, &card_pcie_info->d_chip_pcie_info[0],
+                   strlen(&card_pcie_info->d_chip_pcie_info[0]) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed.%d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
     }
 
     ret = memcpy_s(&g_board_details.card_info[card_index].device_info[device_id_curr].switch_pcieinfo[0],
-        MAX_PCIE_INFO_LENTH, &card_pcie_info->switch_pcie_info[0], strlen(&card_pcie_info->switch_pcie_info[0]) + 1);
+                   MAX_PCIE_INFO_LENTH, &card_pcie_info->switch_pcie_info[0],
+                   strlen(&card_pcie_info->switch_pcie_info[0]) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed.%d.", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -451,8 +453,8 @@ STATIC int dcmi_init_card_info_for_new(
     return ret;
 }
 
-STATIC int dcmi_init_card_info_for_exist(
-    int card_index, struct dcmi_card_pcie_info *card_pcie_info, int logic_id, int chip_slot)
+STATIC int dcmi_init_card_info_for_exist(int card_index, struct dcmi_card_pcie_info *card_pcie_info, int logic_id,
+                                         int chip_slot)
 {
     int ret, device_id_curr;
     unsigned int device_phy_id;
@@ -472,16 +474,15 @@ STATIC int dcmi_init_card_info_for_exist(
     g_board_details.card_info[card_index].device_info[device_id_curr].phy_id = device_phy_id;
 
     ret = memcpy_s(&g_board_details.card_info[card_index].device_info[device_id_curr].chip_pcieinfo[0],
-        MAX_PCIE_INFO_LENTH,
-        &card_pcie_info->d_chip_pcie_info[0],
-        strlen(&card_pcie_info->d_chip_pcie_info[0]) + 1);
+                   MAX_PCIE_INFO_LENTH, &card_pcie_info->d_chip_pcie_info[0],
+                   strlen(&card_pcie_info->d_chip_pcie_info[0]) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed.%d.", ret);
     }
 
     ret = memcpy_s(&g_board_details.card_info[card_index].device_info[device_id_curr].switch_pcieinfo[0],
-        MAX_PCIE_INFO_LENTH, &card_pcie_info->switch_pcie_info[0],
-        strlen(&card_pcie_info->switch_pcie_info[0]) + 1);
+                   MAX_PCIE_INFO_LENTH, &card_pcie_info->switch_pcie_info[0],
+                   strlen(&card_pcie_info->switch_pcie_info[0]) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed.%d.", ret);
     }
@@ -489,13 +490,13 @@ STATIC int dcmi_init_card_info_for_exist(
     return ret;
 }
 
-STATIC void dcmi_init_card_info(
-    int card_id_curr, int bus_id, struct dcmi_card_pcie_info *card_pcie_info, int logic_id, int chip_slot)
+STATIC void dcmi_init_card_info(int card_id_curr, int bus_id, struct dcmi_card_pcie_info *card_pcie_info, int logic_id,
+                                int chip_slot)
 {
     int ret, tmp_card_id;
 
     tmp_card_id = card_id_curr;
-    if (tmp_card_id == DCMI_INVALID_CARD_ID) {  // 如果在当前的前一级中找不到，则另立门户
+    if (tmp_card_id == DCMI_INVALID_CARD_ID) { // 如果在当前的前一级中找不到，则另立门户
         tmp_card_id = g_board_details.card_count;
         g_board_details.card_count++;
         ret = dcmi_init_card_info_for_new(tmp_card_id, bus_id, card_pcie_info, logic_id, chip_slot);
@@ -586,10 +587,10 @@ int dcmi_trans_pcie_common_id(const char *bus_id_str, int common_len, int common
     char common_curr[DCMI_PCIE_ID_MIN_LEN] = {0};
     unsigned int tran_common = 0;
     if (common_len >= DCMI_PCIE_ID_MIN_LEN) {
-        gplog(LOG_ERR, "common_len exceeds buffer size. common_len: %d, buffer size: %d",
-            common_len, DCMI_PCIE_ID_MIN_LEN - 1);
+        gplog(LOG_ERR, "common_len exceeds buffer size. common_len: %d, buffer size: %d", common_len,
+              DCMI_PCIE_ID_MIN_LEN - 1);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
-    }  // 防止数组访问越界
+    } // 防止数组访问越界
     int ret = memcpy_s(&common_curr[0], DCMI_PCIE_ID_MIN_LEN, bus_id_str + common_pos, common_len);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed.%d.", ret);
@@ -658,19 +659,18 @@ STATIC void dcmi_get_bus_id_from_root_pcie_info(int device_id_logic, struct dcmi
 
     ret = dsmi_get_device_health(device_id_logic, &health);
     if (ret != DSMI_OK || health == DCMI_DEVICE_NOT_EXIST) {
-        gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_id_logic,
-            health, ret);
+        gplog(LOG_ERR, "dsmi_get_device_health error.(logic_id=%d, health=%u, ret=%d).", device_id_logic, health, ret);
         return;
     }
 
     ret = dsmi_get_board_info(device_id_logic, &board_info);
     if (ret != DSMI_OK) {
         if (ret != DSMI_ERR_RESOURCE_OCCUPIED) {
-                gplog(LOG_ERR, "dsmi_get_board_info failed.%d. %s %d %s.", ret, "get chip", device_id_logic,
-                    "board information failed. Reboot OS to repair if necessary");
-            }
-            return;
+            gplog(LOG_ERR, "dsmi_get_board_info failed.%d. %s %d %s.", ret, "get chip", device_id_logic,
+                  "board information failed. Reboot OS to repair if necessary");
         }
+        return;
+    }
 
     ret = dcmi_get_bus_id((const char *)card_pcie_info->root_pcie_info, &bus_id);
     if (ret != DCMI_OK) {
@@ -738,7 +738,7 @@ STATIC void dcmi_free_matched_pcie_info(char **matched_d_chip_pcie_info, int mat
 
 // 当前接口为static仅内部调用，card_pcie_info来源可控，不做重复检查以控制函数在50行内。后续使用需注意
 STATIC int dcmi_get_card_id_from_bus_id(const int *device_id_list, int device_count,
-    struct dcmi_card_pcie_info *card_pcie_info)
+                                        struct dcmi_card_pcie_info *card_pcie_info)
 {
     int ret, num_id;
     FILE *pci_file = NULL;
@@ -875,7 +875,7 @@ STATIC void dcmi_flush_pcie_device()
 int dcmi_init_for_card(const int *device_id_list, int device_count)
 {
     int ret;
-    struct dcmi_card_pcie_info card_pcie_info = { { 0 } };
+    struct dcmi_card_pcie_info card_pcie_info = {{0}};
     g_board_details.device_count = device_count;
     ret = dcmi_get_card_id_from_bus_id(device_id_list, device_count, &card_pcie_info);
     if (ret != DCMI_OK) {
@@ -884,8 +884,8 @@ int dcmi_init_for_card(const int *device_id_list, int device_count)
     }
     dcmi_flush_pcie_device();
     g_board_details.is_has_mcu = !(dcmi_board_chip_type_is_ascend_310p_200i_pro() ||
-        (dcmi_board_chip_type_is_ascend_950()) ||
-        (dcmi_board_chip_type_is_ascend_310() && !dcmi_is_in_phy_machine()));
+                                   (dcmi_board_chip_type_is_ascend_950()) ||
+                                   (dcmi_board_chip_type_is_ascend_310() && !dcmi_is_in_phy_machine()));
     g_board_details.is_has_npu = TRUE;
     g_board_details.mcu_access_chan = DCMI_MCU_ACCESS_BY_NPU;
     return DCMI_OK;

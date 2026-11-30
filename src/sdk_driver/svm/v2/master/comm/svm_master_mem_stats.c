@@ -140,11 +140,6 @@ int devmm_dev_mem_stats_procfs_show(ka_seq_file_t *seq, void *offset)
     u32 logic_id = (u32)(uintptr_t)ka_fs_get_seq_file_private(seq);
 
 #ifndef EMU_ST
-    if (logic_id >= SVM_MAX_AGENT_NUM) {
-        devmm_drv_warn("Invalid logic_id. (logic_id=%u)\n", logic_id);
-        return -EINVAL;
-    }
-
     if (devmm_thread_is_run_in_docker()) {
         return 0;
     }

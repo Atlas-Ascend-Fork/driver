@@ -169,9 +169,15 @@ void va_pcie_th_allocator_uninit(void)
     }
 }
 
-int va_pcie_th_alloc(u64 align, u64 size, u64 *va)
+int va_pcie_th_alloc(u32 devid, u64 align, u64 size, u64 *va)
 {
     struct va_pcie_th_allocator *allocator = va_get_pcie_th_allocator();
+
+    if (devid != svm_get_host_devid()) {
+        svm_err("Invalid devid. (devid=%u)\n", devid);
+        return DRV_ERROR_INVALID_VALUE;
+    }
+
     if (allocator->mga_inst == NULL) {
         int ret = va_pcie_th_allocator_init();
         if (ret != 0) {
@@ -182,9 +188,15 @@ int va_pcie_th_alloc(u64 align, u64 size, u64 *va)
     return mga_va_alloc(allocator->mga_inst, align, size, va);
 }
 
-int va_pcie_th_free(u64 va, u64 size, u64 align)
+int va_pcie_th_free(u32 devid, u64 va, u64 size, u64 align)
 {
     struct va_pcie_th_allocator *allocator = va_get_pcie_th_allocator();
+
+    if (devid != svm_get_host_devid()) {
+        svm_err("Invalid devid. (devid=%u)\n", devid);
+        return DRV_ERROR_INVALID_VALUE;
+    }
+
     if (allocator->mga_inst == NULL) {
         return DRV_ERROR_INVALID_VALUE;
     }

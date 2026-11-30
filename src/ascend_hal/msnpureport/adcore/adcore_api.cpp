@@ -332,37 +332,6 @@ int32_t AdxSendMsg(AdxCommConHandle handle, AdxString data, uint32_t len)
 }
 
 /**
- * @brief       : send message by communication handle with timeout
- * @param [in]  : handle         communication handle
- * @param [in]  : data           message data
- * @param [in]  : len            data length
- * @param [in]  : timeout        max wait time; unit: ms; 0 means block until sent
- * @return      : IDE_DAEMON_OK succeed; others failed
- */
-int32_t AdxSendMsgTimeout(AdxCommConHandle handle, AdxString data, uint32_t len, uint32_t timeout)
-{
-    if ((handle == nullptr) || (data == nullptr) || (timeout == 0U)) {
-        return AdxSendMsg(handle, data, len);
-    }
-
-    // timeout value shares the same flag convention with AdxCommOpt::Write/Read:
-    // values below COMM_OPT_TIMEOUT are reserved for block/nonblock modes.
-    const int32_t blockType = static_cast<int32_t>(
-        (timeout < static_cast<uint32_t>(COMM_OPT_TIMEOUT)) ? COMM_OPT_TIMEOUT : timeout);
-
-    std::unique_ptr<AdxCommOpt> opt(CreateAdxCommOpt(handle->type));
-    IDE_CTRL_VALUE_FAILED(opt != nullptr, return IDE_DAEMON_ERROR, "create hdc commopt exception");
-    bool ret = AdxCommOptManager::Instance().CommOptsRegister(opt);
-    IDE_CTRL_VALUE_FAILED(ret, return IDE_DAEMON_ERROR, "register hdc failed");
-
-    return (Adx::AdxMsgProto::SendMsgData(*handle, GetReqTypeByComponentType(handle->comp),
-                                          MsgStatus::MSG_STATUS_NONE_ERROR, static_cast<IdeSendBuffT>(data), len,
-                                          blockType) == IDE_DAEMON_NONE_ERROR) ?
-               IDE_DAEMON_OK :
-               IDE_DAEMON_ERROR;
-}
-
-/**
  * @brief          : receive message by communication handle
  * @param [in]     : handle         communication handle
  * @param [out]    : data           message data

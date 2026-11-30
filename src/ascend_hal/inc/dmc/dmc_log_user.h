@@ -22,7 +22,7 @@
 #include <stdio.h>
 
 #include "ascend_hal_define.h"
-#include "dlog_pub.h"
+#include "slog.h"
 #include "dmc_share_log.h"
 #include "securec.h"
 
@@ -48,6 +48,7 @@ DLLEXPORT const char *get_log_get_print_time(void);
 DLLEXPORT uint32_t get_log_level_shift(uint32_t level);
 DLLEXPORT void (*get_log_Print(void))(int32_t, int32_t, const char *, ...);
 DLLEXPORT const char *drv_log_get_module_str(enum devdrv_module_type module);
+DLLEXPORT int32_t drv_log_set_module_log_level(int32_t level, int32_t *module_ids, int32_t size);
 
 DLLEXPORT int halDsmiPrintf(const char *fmt, ...);
 DLLEXPORT int32_t halIsRunLog(void);
@@ -248,7 +249,6 @@ static inline int drv_hex_format_line(char *buf, size_t bufsz, const unsigned ch
         }                                                                                            \
     } while (0)
 
-int32_t drv_log_set_module_log_level(int32_t level, int32_t *module_ids, int32_t size);
 #define DRV_LOG_ERR(fmt, ...) DRV_ERR(HAL_MODULE_TYPE_LOG, fmt, ##__VA_ARGS__)
 #define DRV_LOG_WARN(fmt, ...) DRV_WARN(HAL_MODULE_TYPE_LOG, fmt, ##__VA_ARGS__)
 #define DRV_LOG_INFO(fmt, ...) DRV_INFO(HAL_MODULE_TYPE_LOG, fmt, ##__VA_ARGS__)

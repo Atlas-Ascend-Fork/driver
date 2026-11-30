@@ -300,14 +300,14 @@ drvError_t drvMemDeviceCloseInner(uint32_t devid, halDevCloseIn *in)
 }
 
 static int dev_reset_status[SVM_MAX_DEV_NUM] = {0};
-static int svm_proc_res_backup(halProcResBackupInfo *info)
+static int svm_proc_res_backup(void)
 {
     u32 devid;
     int ret = 0;
 
     for (devid = 0; devid < SVM_MAX_DEV_NUM; devid++) {
         if (dev_status[devid] != 0) {
-            ret = svm_criu_backup(devid, info);
+            ret = svm_criu_backup(devid);
             if (ret != 0) {
                 return ret;
             }
@@ -358,7 +358,7 @@ static int svm_close_user_res(void)
     return svm_close_user_dev_res(host_devid);
 }
 
-static int svm_proc_res_restore(halProcResRestoreInfo *info)
+static int svm_proc_res_restore(void)
 {
     u32 host_devid = svm_get_host_devid();
     u32 i;
@@ -368,7 +368,7 @@ static int svm_proc_res_restore(halProcResRestoreInfo *info)
     for (i = 0; i < SVM_MAX_DEV_NUM; i++) {
         u32 devid = (host_devid + i) % SVM_MAX_DEV_NUM;
         if (dev_status[devid] != 0) {
-            ret = svm_criu_restore(devid, info);
+            ret = svm_criu_restore(devid);
             if (ret != 0) {
                 return ret;
             }
@@ -382,8 +382,10 @@ drvError_t drvMemProcResBackup(halProcResBackupInfo *info)
 {
     int ret;
 
+    SVM_UNUSED(info);
+
     svm_occupy_pipeline();
-    ret = svm_proc_res_backup(info);
+    ret = svm_proc_res_backup();
     svm_release_pipeline();
 
     return (drvError_t)ret;
@@ -411,8 +413,10 @@ drvError_t drvMemProcResRestore(halProcResRestoreInfo *info)
 {
     int ret;
 
+    SVM_UNUSED(info);
+
     svm_occupy_pipeline();
-    ret = svm_proc_res_restore(info);
+    ret = svm_proc_res_restore();
     svm_release_pipeline();
 
     return (drvError_t)ret;

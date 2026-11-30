@@ -221,7 +221,7 @@ STATIC ka_dma_addr_t vdavinci_do_map_single(ka_device_t *dev, phys_addr_t paddr,
 
     ka_task_mutex_lock(&vdavinci->vdev.cache_lock);
     vm_dom = vdavinci->vdev.domain;
-    if (!vm_dom || ka_base_atomic_read(&vm_dom->status) != DOMAIN_PIN_STATUS_READY) {
+    if (!vm_dom || vm_dom->status != DOMAIN_PIN_STATUS_READY) {
         ka_task_mutex_unlock(&vdavinci->vdev.cache_lock);
         vascend_err(dev, "dma pool status invalid\n");
         return KA_DMA_MAPPING_ERROR;

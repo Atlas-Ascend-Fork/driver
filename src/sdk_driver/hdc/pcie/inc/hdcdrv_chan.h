@@ -64,6 +64,9 @@ struct hdcdrv_buf_desc {
     u32 dev_id;
     u32 fid; /* Only when the VM is not 0, the container is 0, and the physical machine is 0. */
     u32 pid;
+#ifdef CFG_FEATURE_MIRROR
+    int mem_id;
+#endif
 };
 
 struct hdcdrv_recv_buf_desc_list {
