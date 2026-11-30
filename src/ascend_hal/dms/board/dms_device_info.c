@@ -361,6 +361,7 @@ drvError_t DmsGetDevBootStatus(int phy_id, unsigned int *boot_status)
     ret = urd_usr_cmd(&cmd, &cmd_para);
 #ifdef CFG_FEATURE_NO_DEVICE_NO_ERR
     if (ret == DRV_ERROR_NO_DEVICE) {
+        *boot_status = DSMI_BOOT_STATUS_UNINIT;
         DMS_WARN("No such device. (phy_id=%d; ret=%d)\n", phy_id, ret);
         return DRV_ERROR_NONE;
     }

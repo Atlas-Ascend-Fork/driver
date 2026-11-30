@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <stdarg.h>
 
+extern "C" int run_boot_status_no_device_test(void);
+
 static int init_test(void)
 {
     /* Place the initialization function here. */
@@ -25,7 +27,7 @@ static int run_all_test(void)
     int ret = 0;
 
     printf("[UT] Testcase run start...\r\n");
-    /* Place test cases here. */
+    ret = run_boot_status_no_device_test();
 
     if (ret != 0) {
         printf("[UT] Testcase run failed. (ret=%d)\r\n", ret);
@@ -36,7 +38,7 @@ static int run_all_test(void)
     return ret;
 }
 
-int main(int arg_cnt, char* argv[])
+int main(int arg_cnt, char *argv[])
 {
     int ret = init_test();
     if (ret != 0) {
