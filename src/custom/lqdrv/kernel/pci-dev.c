@@ -54,10 +54,10 @@
 #define PCIE_OLD_DEVICE_ID 0X1260
 #define PCIE_NEW_DEVICE_ID 0xa526
 
-#define MEM_IO_CMD 100  /* 通用命令字定义 */
+#define MEM_IO_CMD 100 /* 通用命令字定义 */
 
-#define MEM_OFFSET_HCCS_OVERFLOW_FLAG       9 /* 溢出标志在内存中位置 */
-#define MEM_OFFSET_HCCS_STARTTIME_FLAG      6 /* 启动时间在内存中位置 */
+#define MEM_OFFSET_HCCS_OVERFLOW_FLAG 9  /* 溢出标志在内存中位置 */
+#define MEM_OFFSET_HCCS_STARTTIME_FLAG 6 /* 启动时间在内存中位置 */
 #define PCI_BAR_ID 0x4
 #define TOTAL_LEN (7 * 1025 * 256)
 #define EXIST_FAULT_OFFSET 3145728
@@ -71,13 +71,18 @@
 #define HCCS_MAINBOARD_FULL_CONFIG 0x1d
 #define HCCS_FILE_PATH "/var/log/hccs_file.log"
 #define RETAINED_FAULT_NUMS 50
-#define LQ_OVERFLOW_OFFSET  9
-#define FAULT_HEAD_OFFSET   4
+#define LQ_OVERFLOW_OFFSET 9
+#define FAULT_HEAD_OFFSET 4
+
+#define SHM_ALLOC_SIZE PAGE_ALIGN(SHM_SIZE)
+#define SHM_MAX_NODE_NUM ((SHM_ALLOC_SIZE - sizeof(SramDescCtlHeader)) / sizeof(SramFaultEventData))
+#define SRAM_MAX_NODE_NUM ((TOTAL_LEN - sizeof(SramDescCtlHeader)) / sizeof(SramFaultEventData))
+#define FAULT_NODE_MAX_NUM ((SHM_MAX_NODE_NUM) < (SRAM_MAX_NODE_NUM) ? (SHM_MAX_NODE_NUM) : (SRAM_MAX_NODE_NUM))
 
 #ifndef STATIC_SKIP
-    #define STATIC static
+#define STATIC static
 #else
-    #define STATIC
+#define STATIC
 #endif
 
 dev_t g_pci_devid = 0;
@@ -108,7 +113,6 @@ typedef struct PCI_MEM_INFO {
     unsigned int map_len;
 } PCI_MEM_INFO_STRU;
 
-
 PCI_MEM_INFO_STRU g_bmc_pci_mem;
 PCI_MEM_INFO_STRU g_exist_fault_mem;
 PCI_MEM_INFO_STRU g_bar_flag_mem;
@@ -120,7 +124,7 @@ struct pci_dev_info {
     struct mutex lock;
     void __iomem *bar_mem_addr;
     unsigned long bar_mem_len; /* 长度为0 说明bar无效 */
-    uint32_t bus;                           /* 这条 PCI 总线的总线编号 */
+    uint32_t bus;              /* 这条 PCI 总线的总线编号 */
     uint32_t device;
     uint32_t function;
     uint32_t irq_num;
@@ -128,7 +132,7 @@ struct pci_dev_info {
 
 struct pci_dev_info g_tn30_info = {0};
 
-SramDescCtlHeader g_fault_event_head = { 0 };
+SramDescCtlHeader g_fault_event_head = {0};
 STATIC EventMapping mapping[] = EVENT_MAPPING_INITIALIZER;
 FaultEventNodeTable *g_kernel_event_table = NULL;
 struct pci_dev_info *g_tcpci_info = NULL;
@@ -139,7 +143,16 @@ struct mutex g_kernel_table_mutex;
 struct mutex shared_mem_mutex;
 struct mutex kernel_fault_mem_lock;
 
-STATIC long comn_ioctl(__attribute__ ((unused)) struct file *file, uint32_t cmd, unsigned long arg)
+STATIC inline int is_valid_node_num(unsigned int node_num)
+{
+    if (node_num == 0 || node_num > FAULT_NODE_MAX_NUM) {
+        printk(KA_KERN_ERR "[lqdcmi]invalid nodeNum %u\n", node_num);
+        return 0;
+    }
+    return 1;
+}
+
+STATIC long comn_ioctl(__attribute__((unused)) struct file *file, uint32_t cmd, unsigned long arg)
 {
     int ret = 0;
     struct pci_dev_info *pcidev;
@@ -159,9 +172,9 @@ STATIC long comn_ioctl(__attribute__ ((unused)) struct file *file, uint32_t cmd,
 }
 
 struct shared_memory {
-    void *mem;               // 用于存储物理内存的指针
-    size_t size;             // 内存大小
-    struct list_head list;   // 链表节点，用于全局存储
+    void *mem;             // 用于存储物理内存的指针
+    size_t size;           // 内存大小
+    struct list_head list; // 链表节点，用于全局存储
 };
 
 STATIC KA_LIST_HEAD(shared_mem_list);
@@ -175,9 +188,9 @@ struct devdrv_info *(*devdrv_manager_get_devdrv_info_ptr)(u32 dev_id);
 
 STATIC int get_main_board_id(void)
 {
-    u32 dev_id = 0;  // 假设我们要查询的设备 ID
+    u32 dev_id = 0; // 假设我们要查询的设备 ID
     struct devdrv_info *info;
-    devdrv_manager_get_devdrv_info_ptr = (struct devdrv_info *(*)(u32))__symbol_get("devdrv_manager_get_devdrv_info");
+    devdrv_manager_get_devdrv_info_ptr = (struct devdrv_info * (*)(u32)) __symbol_get("devdrv_manager_get_devdrv_info");
     if (!devdrv_manager_get_devdrv_info_ptr) {
         return -ENOENT;
     }
@@ -198,7 +211,7 @@ STATIC int get_main_board_id(void)
 // 创建每个进程独立的共享内存
 STATIC void *create_shared_memory(size_t size)
 {
-    void *memory = kmalloc(size, KA_GFP_KERNEL);  // 为每个进程分配独立内存
+    void *memory = kmalloc(size, KA_GFP_KERNEL); // 为每个进程分配独立内存
     if (!memory) {
         printk(KA_KERN_ERR "[lqdcmi]Failed to allocate memory\n");
         return NULL;
@@ -212,6 +225,12 @@ STATIC int shared_memory_mmap(struct file *file, struct vm_area_struct *vma)
     struct shared_memory *shm = file->private_data;
     unsigned long pfn;
     int ret = 0;
+    size_t size = vma->vm_end - vma->vm_start;
+
+    /* 防止用户态传入超过实际内存大小的size，避免出现sigbus。*/
+    if (size > PAGE_ALIGN(SHM_SIZE)) {
+        return -EINVAL;
+    }
 
     ka_task_mutex_lock(&shared_mem_mutex);
 
@@ -230,7 +249,7 @@ STATIC int shared_memory_mmap(struct file *file, struct vm_area_struct *vma)
         }
 
         // 分配共享内存区域
-        shm->mem = create_shared_memory(SHM_SIZE);
+        shm->mem = create_shared_memory(PAGE_ALIGN(SHM_SIZE));
         if (!shm->mem) {
             ka_mm_kfree(shm);
             ret = -ENOMEM;
@@ -238,7 +257,7 @@ STATIC int shared_memory_mmap(struct file *file, struct vm_area_struct *vma)
         }
 
         // 初始化共享内存内容
-        ret = memset_s(shm->mem, SHM_SIZE, 0, SHM_SIZE);
+        ret = memset_s(shm->mem, PAGE_ALIGN(SHM_SIZE), 0, PAGE_ALIGN(SHM_SIZE));
         if (ret != 0) {
             printk(KA_KERN_ERR "[lqdcmi]shared_memory_mmap memset_s fail\n");
             ka_mm_kfree(shm->mem);
@@ -248,7 +267,7 @@ STATIC int shared_memory_mmap(struct file *file, struct vm_area_struct *vma)
         }
 
         shm->size = SHM_SIZE;
-        file->private_data = shm;  // 将共享内存结构体与文件关联
+        file->private_data = shm; // 将共享内存结构体与文件关联
         list_add(&shm->list, &shared_mem_list);
 
         g_proc_id++;
@@ -259,7 +278,7 @@ STATIC int shared_memory_mmap(struct file *file, struct vm_area_struct *vma)
     pfn = ka_mm_virt_to_phys(shm->mem) >> KA_MM_PAGE_SHIFT;
 
     // 将内核的共享内存映射到用户空间
-    ret =  ka_mm_remap_pfn_range(vma, vma->vm_start, pfn, shm->size, vma->vm_page_prot);
+    ret = ka_mm_remap_pfn_range(vma, vma->vm_start, pfn, PAGE_ALIGN(size), vma->vm_page_prot);
 
 out:
     ka_task_mutex_unlock(&shared_mem_mutex);
@@ -279,7 +298,7 @@ STATIC int shared_memory_release(struct inode *inode, struct file *file)
 
         // 释放共享内存
         if (shm->mem) {
-            ka_mm_kfree(shm->mem);  // 释放内存
+            ka_mm_kfree(shm->mem); // 释放内存
         }
 
         // 释放共享内存结构体
@@ -292,51 +311,77 @@ STATIC int shared_memory_release(struct inode *inode, struct file *file)
     ka_task_mutex_unlock(&shared_mem_mutex);
     return 0;
 }
+STATIC inline int is_out_of_nodenum_range(int val, unsigned int node_num)
+{
+    if ((unsigned int)val >= node_num || val < 0) {
+        return 1;
+    }
+    return 0;
+}
 
 STATIC int write_shared_memory(SramFaultEventData *sd)
 {
     struct shared_memory *shm;
     unsigned int i;
     unsigned int *node_data;
+    unsigned int node_num = g_fault_event_head.nodeNum;
+    int ret = 0;
+    int queue_idx = 0;
+
+    if (node_num == 0 || node_num > SHM_MAX_NODE_NUM) {
+        printk(KA_KERN_ERR "[lqdcmi] Invalid nodeNum %u\n", node_num);
+        return -1;
+    }
 
     ka_task_mutex_lock(&shared_mem_mutex);
     if (list_empty(&shared_mem_list)) {
         ka_task_mutex_unlock(&shared_mem_mutex);
-        return -1;  // 列表为空
+        return -1; // 列表为空
     }
-    ka_list_for_each_entry(shm, &shared_mem_list, list) {
+    ka_list_for_each_entry(shm, &shared_mem_list, list)
+    {
         if (shm->mem) {
-            int head = ka_mm_readl(shm->mem);  // 从共享内存的偏移 0 处获取头部
-            int tail = ka_mm_readl(shm->mem + sizeof(int));   // 从共享内存的偏移 4 处获取尾部
+            int head = ka_mm_readl(shm->mem);               // 从共享内存的偏移 0 处获取头部
+            int tail = ka_mm_readl(shm->mem + sizeof(int)); // 从共享内存的偏移 4 处获取尾部
+
+            // shm->mem 被mmap到了用户态，tail和head值可能被篡改过，需要校验。
+            if (is_out_of_nodenum_range(tail, node_num) || is_out_of_nodenum_range(head, node_num)) {
+                printk(KA_KERN_ERR "[lqdcmi]Queue[%d] tail or head is out of range\n", queue_idx);
+                ret = -1;
+                queue_idx++;
+                continue;
+            }
+
             // 检查队列是否满
-            if ((tail + 1) % g_fault_event_head.nodeNum == head) {
-                printk(KA_KERN_ERR "[lqdcmi]Queue is full, cannot write to shared memory\n");
-                ka_task_mutex_unlock(&shared_mem_mutex);
-                return -1;  // 队列已满
+            if ((tail + 1) % node_num == head) {
+                printk(KA_KERN_ERR "[lqdcmi]Queue[%d] is full, cannot write to shared memory\n", queue_idx);
+                ret = -1; // 队列已满
+                queue_idx++;
+                continue;
             }
 
             // 将 SramFaultEventData 转换为 unsigned int 数组并写入共享内存
-            node_data = (unsigned int *)sd;  // 将 SramFaultEventData 转换为 unsigned int 数组
+            node_data = (unsigned int *)sd; // 将 SramFaultEventData 转换为 unsigned int 数组
             for (i = 0; i < sizeof(SramFaultEventData) / sizeof(unsigned int); i++) {
-                ka_mm_writel(node_data[i],
-                    shm->mem + sizeof(SramFaultEventData) + tail * sizeof(SramFaultEventData) + i * sizeof(unsigned int));
+                ka_mm_writel(node_data[i], shm->mem + sizeof(SramFaultEventData) + tail * sizeof(SramFaultEventData) +
+                                               i * sizeof(unsigned int));
             }
 
             // 更新尾部计数
-            tail = (tail + 1) % g_fault_event_head.nodeNum;  // 循环更新尾指针
+            tail = (tail + 1) % node_num;               // 循环更新尾指针
             ka_mm_writel(tail, shm->mem + sizeof(int)); // 更新尾指针
         } else {
-            printk(KA_KERN_ERR "[lqdcmi]not have mem\n");
-            ka_task_mutex_unlock(&shared_mem_mutex);
-            return -1;
+            printk(KA_KERN_ERR "[lqdcmi]Queue[%d] shm->mem is NULL\n", queue_idx);
+            ret = -1;
         }
+        queue_idx++;
     }
     ka_task_mutex_unlock(&shared_mem_mutex);
 
-    return 0;
+    return ret;
 }
 
-STATIC int pcidev_release(struct inode *pinode, struct file* pfile)
+STATIC int pcidev_release(struct inode *pinode, struct file *pfile)
 {
     shared_memory_release(pinode, pfile);
     return 0;
@@ -361,7 +406,9 @@ STATIC struct pci_device_id g_tc_pci_tbl[] = {
         .subdevice = KA_PCI_ANY_ID,
     },
 
-    { 0, }, /* terminate list */
+    {
+        0,
+    }, /* terminate list */
 };
 
 STATIC void copy_fault_from_mem(void)
@@ -388,10 +435,15 @@ STATIC void copy_fault_from_mem(void)
 
     if (lqoverflow_flag != 0) {
         ka_mm_memset_io(g_exist_fault_mem.pmap_addr, 0, g_exist_fault_mem.map_len);
-        ka_mm_writel(0, g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * LQ_OVERFLOW_OFFSET); // 将标志位0写入寄存器中，表示溢出已经处理完成。
+        // 将标志位0写入寄存器中，表示溢出已经处理完成。
+        ka_mm_writel(0, g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * LQ_OVERFLOW_OFFSET);
         update_mem_by_map();
 
         num = g_fault_event_head.nodeNum;
+        if (!is_valid_node_num(num)) {
+            printk(KA_KERN_ERR "[lqdcmi]invalid nodeNum = %u\n", num);
+            return;
+        }
         head = g_fault_event_head.nodeHead;
         tail = g_fault_event_head.nodeTail;
         diff = (tail - head + num) % num;
@@ -399,7 +451,8 @@ STATIC void copy_fault_from_mem(void)
         if (diff < RETAINED_FAULT_NUMS) {
             steps = RETAINED_FAULT_NUMS - diff;
             head = (head - steps + num) % num;
-            ka_mm_writel(head, g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * FAULT_HEAD_OFFSET); // 更新头节点位置地址偏移
+            // 更新头节点位置地址偏移
+            ka_mm_writel(head, g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * FAULT_HEAD_OFFSET);
         }
     }
 
@@ -468,7 +521,7 @@ struct file_operations g_pcidev_fops = {
 
 STATIC struct cdev tc_pci_cdev = {
     .owner = KA_THIS_MODULE,
-    .ops   = &g_pcidev_fops,
+    .ops = &g_pcidev_fops,
 };
 
 STATIC int show_bar_map(struct pci_dev *pdev)
@@ -591,17 +644,17 @@ STATIC int tc_pci_map(void)
     unsigned long resource_flag = 0;
     unsigned int bar_reg_base = 0;
     unsigned long bar_cpu_base_add;
-    unsigned int bar_cpu_add_len  = 0;
+    unsigned int bar_cpu_add_len = 0;
 
     unsigned long bar_exist_fault_add;
-    unsigned int bar_exist_fault_add_len  = 0;
+    unsigned int bar_exist_fault_add_len = 0;
 
     unsigned long bar_flag_add;
-    unsigned int bar_flag_add_len  = 0;
+    unsigned int bar_flag_add_len = 0;
     unsigned long base_addr;
-    unsigned int base_addr_len  = 0;
+    unsigned int base_addr_len = 0;
 
-    dev  = pci_get_device(PCIE_TC_VENDOR_ID, g_device_id, NULL);
+    dev = pci_get_device(PCIE_TC_VENDOR_ID, g_device_id, NULL);
     if (NULL == dev) {
         printk(KA_KERN_ERR "[lqdcmi]find TC PCI device fail\n");
         return -EINVAL;
@@ -623,19 +676,20 @@ STATIC int tc_pci_map(void)
     /*
      *  内核态获取 bar 空间全量内存信息
      *  memcpy --> bar空间信息 --> g_memmap_info[4096]  -----> 疑问1 ：?? memcpy 方式导致内核卡死
-     *  用户态获取队列内容信息 --> ioctl --> cmd_info --> 解析 g_memmap_info --> 封装队列信息 --> outbuffer --> copy_to_user()
+     *  用户态获取队列内容信息 --> ioctl --> cmd_info --> 解析 g_memmap_info --> 封装队列信息 --> outbuffer -->
+     * copy_to_user()
      *
      * iotctl 接口 --> 用户态获取虚拟地址信息
      *             --> 获取队列信息
      *             --> 维护一张全局变量表(table)，用户态只读
      */
-    bar_cpu_base_add = base_addr + sizeof(unsigned char) * CPU_BAR_BASE_OFFSET;  // 得到CPU bar0的基地址
+    bar_cpu_base_add = base_addr + sizeof(unsigned char) * CPU_BAR_BASE_OFFSET; // 得到CPU bar0的基地址
     printk(KA_KERN_INFO "[lqdcmi]after bar0_cpu_base_add=%lx\n", bar_cpu_base_add);
 
-    bar_exist_fault_add = base_addr + sizeof(unsigned char) * EXIST_FAULT_OFFSET ;  // 得到原有存在的故障信息的基地址
+    bar_exist_fault_add = base_addr + sizeof(unsigned char) * EXIST_FAULT_OFFSET; // 得到原有存在的故障信息的基地址
     printk(KA_KERN_INFO "[lqdcmi]after bar_exist_fault_add=%lx\n", bar_exist_fault_add);
 
-    bar_flag_add = base_addr + sizeof(unsigned char) * EXIST_FAULT_FLAG_OFFSET ;  // 得到flag存储地址
+    bar_flag_add = base_addr + sizeof(unsigned char) * EXIST_FAULT_FLAG_OFFSET; // 得到flag存储地址
     printk(KA_KERN_INFO "[lqdcmi]after bar_flag_add=%lx\n", bar_flag_add);
 
     bar_cpu_add_len = TOTAL_LEN;
@@ -645,27 +699,29 @@ STATIC int tc_pci_map(void)
     g_bmc_pci_mem.pmap_addr = (unsigned long *)ka_mm_ioremap(bar_cpu_base_add, bar_cpu_add_len);
     g_bmc_pci_mem.map_len = TOTAL_LEN;
     if (g_bmc_pci_mem.pmap_addr == NULL) {
-        printk(KA_KERN_ERR "[lqdcmi]ka_mm_ioremap BAR[4] reg base[0x%ux], size[0x%ux] failed\n", bar_reg_base, bar_cpu_add_len);
+        printk(KA_KERN_ERR "[lqdcmi]ka_mm_ioremap BAR[4] reg base[0x%ux], size[0x%ux] failed\n", bar_reg_base,
+               bar_cpu_add_len);
         return -ENOMEM;
     }
 
     g_exist_fault_mem.pmap_addr = (unsigned long *)ka_mm_ioremap(bar_exist_fault_add, bar_exist_fault_add_len);
     g_exist_fault_mem.map_len = bar_exist_fault_add_len;
     if (g_exist_fault_mem.pmap_addr == NULL) {
-        printk(KA_KERN_ERR "[lqdcmi]ka_mm_ioremap BAR[4] reg base[0x%ux], size[0x%ux] failed\n",
-               bar_reg_base, bar_exist_fault_add_len);
+        printk(KA_KERN_ERR "[lqdcmi]ka_mm_ioremap BAR[4] reg base[0x%ux], size[0x%ux] failed\n", bar_reg_base,
+               bar_exist_fault_add_len);
         goto fault_err;
     }
 
     g_bar_flag_mem.pmap_addr = (unsigned long *)ka_mm_ioremap(bar_flag_add, bar_flag_add_len);
     g_bar_flag_mem.map_len = bar_flag_add_len;
     if (g_bar_flag_mem.pmap_addr == NULL) {
-        printk(KA_KERN_ERR "[lqdcmi]ka_mm_ioremap BAR[4] reg base[0x%ux], size[0x%ux] failed\n", bar_reg_base, bar_flag_add_len);
+        printk(KA_KERN_ERR "[lqdcmi]ka_mm_ioremap BAR[4] reg base[0x%ux], size[0x%ux] failed\n", bar_reg_base,
+               bar_flag_add_len);
         goto bar_err;
     }
 
-    printk(KA_KERN_INFO "[lqdcmi]bmc_bar_addr:0x%lx , len:0x%x , virtual_add:%p\n", bar_cpu_base_add,
-           TOTAL_LEN, (void *)g_bmc_pci_mem.pmap_addr);
+    printk(KA_KERN_INFO "[lqdcmi]bmc_bar_addr:0x%lx , len:0x%x , virtual_add:%p\n", bar_cpu_base_add, TOTAL_LEN,
+           (void *)g_bmc_pci_mem.pmap_addr);
     tc_pci_dev_info_init(dev);
     if (show_bar_map(dev) != 0) {
         return -ENOMEM;
@@ -685,9 +741,9 @@ STATIC int tc_pci_enable(void)
 {
     struct pci_dev *dev = NULL;
 
-    dev = pci_get_device(PCIE_TC_VENDOR_ID, PCIE_OLD_DEVICE_ID, NULL);  // 寻找deviceid为1260的设备
+    dev = pci_get_device(PCIE_TC_VENDOR_ID, PCIE_OLD_DEVICE_ID, NULL); // 寻找deviceid为1260的设备
     if (dev == NULL) {
-        dev = pci_get_device(PCIE_TC_VENDOR_ID, PCIE_NEW_DEVICE_ID, NULL);  // 寻找deviceid为a526的设备
+        dev = pci_get_device(PCIE_TC_VENDOR_ID, PCIE_NEW_DEVICE_ID, NULL); // 寻找deviceid为a526的设备
         if (dev == NULL) {
             printk(KA_KERN_ERR "[lqdcmi]find TC PCI device fail\n");
             return -EINVAL;
@@ -706,8 +762,8 @@ STATIC int tc_pci_enable(void)
 }
 
 /*
-* pcie设备初始化流程，1630侧busid分配，枚举由bios完成，启动时已建链，此处的初始化流程仅给pcie控制器使能，保证可读可写
-*/
+ * pcie设备初始化流程，1630侧busid分配，枚举由bios完成，启动时已建链，此处的初始化流程仅给pcie控制器使能，保证可读可写
+ */
 STATIC int pci_init(void)
 {
     int res = tc_pci_enable();
@@ -751,10 +807,10 @@ void update_mem_by_map(void)
         /* 解析头部 */
         g_fault_event_head.version = ka_mm_readl(g_tcpci_info->bar_mem_addr);
         g_fault_event_head.length = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int));
-        g_fault_event_head.nodeSize = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 2); // 2表示偏移变量位置
-        g_fault_event_head.nodeNum = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 3); // 3表示偏移变量位置
-        g_fault_event_head.nodeHead = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 4); // 4表示偏移变量位置
-        g_fault_event_head.nodeTail = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 5); // 5表示偏移变量位置
+        g_fault_event_head.nodeSize = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 2); // offset 2
+        g_fault_event_head.nodeNum = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 3);  // offset 3
+        g_fault_event_head.nodeHead = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 4); // offset 4
+        g_fault_event_head.nodeTail = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(unsigned int) * 5); // offset 5
     }
 
     ka_task_mutex_unlock(&kernel_fault_mem_lock);
@@ -773,14 +829,14 @@ STATIC int get_node_info(SramFaultEventData *node_info, unsigned int index)
 
         // 按照4字节读
         node_info->head.msgId = ka_mm_readl(g_hccs_virt_addr + sizeof(SramDescCtlHeader) +
-                                    sizeof(SramFaultEventData) * index);
+                                            sizeof(SramFaultEventData) * index);
         node_info->head.devId = ka_mm_readl(g_hccs_virt_addr + sizeof(SramDescCtlHeader) +
-                                    sizeof(SramFaultEventData) * index + sizeof(unsigned int));
+                                            sizeof(SramFaultEventData) * index + sizeof(unsigned int));
 
         /* 读 info 信息, 240 表示 data 总大小为 240 Byte */
         for (i = 0; i < 240; i++) {
             node_info->data[i] = readb(g_hccs_virt_addr + sizeof(SramDescCtlHeader) +
-                                    sizeof(SramFaultEventData) * index + sizeof(SramFaultEventHead) + i);
+                                       sizeof(SramFaultEventData) * index + sizeof(SramFaultEventHead) + i);
         }
     } else {
         if (g_tcpci_info == NULL || g_tcpci_info->bar_mem_addr == NULL) {
@@ -791,14 +847,14 @@ STATIC int get_node_info(SramFaultEventData *node_info, unsigned int index)
 
         // 按照4字节读
         node_info->head.msgId = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(SramDescCtlHeader) +
-                                    sizeof(SramFaultEventData) * index);
+                                            sizeof(SramFaultEventData) * index);
         node_info->head.devId = ka_mm_readl(g_tcpci_info->bar_mem_addr + sizeof(SramDescCtlHeader) +
-                                    sizeof(SramFaultEventData) * index + sizeof(unsigned int));
+                                            sizeof(SramFaultEventData) * index + sizeof(unsigned int));
 
         /* 读 info 信息, 240 表示 data 总大小为 240 Byte */
         for (i = 0; i < 240; i++) {
             node_info->data[i] = readb(g_tcpci_info->bar_mem_addr + sizeof(SramDescCtlHeader) +
-                                    sizeof(SramFaultEventData) * index + sizeof(SramFaultEventHead) + i);
+                                       sizeof(SramFaultEventData) * index + sizeof(SramFaultEventHead) + i);
         }
     }
     ka_task_mutex_unlock(&kernel_fault_mem_lock);
@@ -806,9 +862,8 @@ STATIC int get_node_info(SramFaultEventData *node_info, unsigned int index)
     return 0;
 }
 
-STATIC void HandleFault(LqDcmiEvent *event, FaultEventNodeTable *currFault,
-                        ChipFaultInfo *currChipFault, PortFaultInfo *currPortFault,
-                        unsigned int alarmType)
+STATIC void HandleFault(LqDcmiEvent *event, FaultEventNodeTable *currFault, ChipFaultInfo *currChipFault,
+                        PortFaultInfo *currPortFault, unsigned int alarmType)
 {
     currFault->alarmFlag = 1;
     currFault->chipId = event->switchChipid;
@@ -827,9 +882,8 @@ STATIC void HandleFault(LqDcmiEvent *event, FaultEventNodeTable *currFault,
     }
 }
 
-STATIC void HandleRecovery(LqDcmiEvent *event, FaultEventNodeTable *currFault,
-                           ChipFaultInfo *currChipFault, PortFaultInfo *currPortFault,
-                           unsigned int alarmType)
+STATIC void HandleRecovery(LqDcmiEvent *event, FaultEventNodeTable *currFault, ChipFaultInfo *currChipFault,
+                           PortFaultInfo *currPortFault, unsigned int alarmType)
 {
     unsigned int ret = 0;
     int flag = 0;
@@ -838,8 +892,8 @@ STATIC void HandleRecovery(LqDcmiEvent *event, FaultEventNodeTable *currFault,
     if (alarmType == CHIP_ALARM) {
         currChipFault->alarmFlag = 0;
         if (!IsPortNodeInfoZero(currChipFault->chipNodeInfo)) {
-            ret = memset_s(&currChipFault->chipNodeInfo, sizeof(currChipFault->chipNodeInfo),
-                0, sizeof(currChipFault->chipNodeInfo));
+            ret = memset_s(&currChipFault->chipNodeInfo, sizeof(currChipFault->chipNodeInfo), 0,
+                           sizeof(currChipFault->chipNodeInfo));
             if (ret != 0) {
                 printk(KA_KERN_ERR "[lqdcmi]HandleRecovery memset_s fail\n");
                 return;
@@ -848,8 +902,8 @@ STATIC void HandleRecovery(LqDcmiEvent *event, FaultEventNodeTable *currFault,
     } else if (alarmType == PORT_ALARM && currPortFault != NULL) {
         currPortFault->alarmFlag = 0;
         if (!IsPortNodeInfoZero(currPortFault->portNodeInfo)) {
-            ret = memset_s(&currPortFault->portNodeInfo, sizeof(currPortFault->portNodeInfo),
-                0, sizeof(currPortFault->portNodeInfo));
+            ret = memset_s(&currPortFault->portNodeInfo, sizeof(currPortFault->portNodeInfo), 0,
+                           sizeof(currPortFault->portNodeInfo));
             if (ret != 0) {
                 printk(KA_KERN_ERR "[lqdcmi]HandleRecovery memset_s fail\n");
                 return;
@@ -906,15 +960,13 @@ STATIC int write_start_time_in_file(unsigned long startTimeMs)
     vfs_llseek(g_hccs_file, offset, SEEK_SET);
 
     // 写入数据
-    bytes_written = kernel_write(g_hccs_file, &startTimeMs,
-                                 sizeof(unsigned long), &g_hccs_file->f_pos);
+    bytes_written = kernel_write(g_hccs_file, &startTimeMs, sizeof(unsigned long), &g_hccs_file->f_pos);
     if (bytes_written != sizeof(unsigned long)) {
         printk(KA_KERN_ERR "Failed to write element to g_hccs_file\n");
         return -1;
     }
     return 0;
 }
-
 
 STATIC void write_overflow_flag_in_file(unsigned int overflowflag)
 {
@@ -930,8 +982,7 @@ STATIC void write_overflow_flag_in_file(unsigned int overflowflag)
     }
 
     // 写入数据
-    bytes_written = kernel_write(g_hccs_file, &overflowflag,
-                                 sizeof(unsigned int), &g_hccs_file->f_pos);
+    bytes_written = kernel_write(g_hccs_file, &overflowflag, sizeof(unsigned int), &g_hccs_file->f_pos);
     if (bytes_written != sizeof(unsigned int)) {
         printk(KA_KERN_ERR "[lqdcmi]Failed to write element to g_hccs_file\n");
     }
@@ -955,8 +1006,8 @@ STATIC int write_fault_info_in_file(unsigned int index)
     vfs_llseek(g_hccs_file, offset, SEEK_SET);
 
     // 写入数据
-    bytes_written = kernel_write(g_hccs_file, &g_kernel_event_table[index],
-                                 sizeof(g_kernel_event_table[index]), &g_hccs_file->f_pos);
+    bytes_written = kernel_write(g_hccs_file, &g_kernel_event_table[index], sizeof(g_kernel_event_table[index]),
+                                 &g_hccs_file->f_pos);
     if (bytes_written != sizeof(g_kernel_event_table[index])) {
         printk(KA_KERN_ERR "Failed to write element %d to g_hccs_file\n", index);
         filp_close(g_hccs_file, NULL);
@@ -968,7 +1019,7 @@ STATIC int write_fault_info_in_file(unsigned int index)
     return 0;
 }
 
-STATIC int read_head_from_file(unsigned int* head)
+STATIC int read_head_from_file(unsigned int *head)
 {
     unsigned int offset;
     ssize_t bytes_read;
@@ -976,10 +1027,10 @@ STATIC int read_head_from_file(unsigned int* head)
 
     offset = index * sizeof(FaultEventNodeTable);
 
-        // 移动文件指针到指定偏移量
+    // 移动文件指针到指定偏移量
     vfs_llseek(g_hccs_file, offset, SEEK_SET);
 
-        // 读取数据
+    // 读取数据
     bytes_read = kernel_read(g_hccs_file, head, sizeof(unsigned int), &g_hccs_file->f_pos);
     if (bytes_read != sizeof(unsigned int)) {
         printk(KA_KERN_ERR "Failed to read element %d from g_hccs_file\n", index);
@@ -989,7 +1040,7 @@ STATIC int read_head_from_file(unsigned int* head)
     return 0;
 }
 
-STATIC int read_start_time_from_file(unsigned long* starttime)
+STATIC int read_start_time_from_file(unsigned long *starttime)
 {
     unsigned int offset;
     ssize_t bytes_read;
@@ -998,10 +1049,10 @@ STATIC int read_start_time_from_file(unsigned long* starttime)
 
     offset = index * sizeof(FaultEventNodeTable);
 
-        // 移动文件指针到指定偏移量
+    // 移动文件指针到指定偏移量
     vfs_llseek(g_hccs_file, offset, SEEK_SET);
 
-        // 读取数据
+    // 读取数据
     bytes_read = kernel_read(g_hccs_file, starttime, sizeof(unsigned long), &g_hccs_file->f_pos);
     if (bytes_read != sizeof(unsigned long)) {
         printk(KA_KERN_ERR "Failed to read element %d from g_hccs_file\n", index);
@@ -1011,7 +1062,7 @@ STATIC int read_start_time_from_file(unsigned long* starttime)
     return 0;
 }
 
-STATIC void read_overflow_flag_from_file(unsigned int* overflowflag)
+STATIC void read_overflow_flag_from_file(unsigned int *overflowflag)
 {
     unsigned int offset;
     ssize_t bytes_read;
@@ -1184,6 +1235,12 @@ STATIC void copy_fault_from_file(void)
         update_mem_by_map();
 
         num = g_fault_event_head.nodeNum;
+        if (!is_valid_node_num(num)) {
+            printk(KA_KERN_ERR "[lqdcmi]invalid nodeNum = %u\n", num);
+            filp_close(g_hccs_file, NULL);
+            g_hccs_file = NULL;
+            return;
+        }
         head = g_fault_event_head.nodeHead;
         tail = g_fault_event_head.nodeTail;
         diff = (tail - head + num) % num;
@@ -1316,13 +1373,13 @@ STATIC void EventHandler(LqDcmiEvent *event)
     PortFaultInfo *currPortFault;
 
     ka_task_mutex_lock(&g_kernel_table_mutex);
-    if (find_index_by_sub_type(mapping, sizeof(mapping)/sizeof(mapping[0]), event->subType) == INDEX_NOT_FOUND) {
+    if (find_index_by_sub_type(mapping, sizeof(mapping) / sizeof(mapping[0]), event->subType) == INDEX_NOT_FOUND) {
         printk(KA_KERN_ERR "[lqdcmi]EventHandler index is not found\n");
         ka_task_mutex_unlock(&g_kernel_table_mutex);
         return;
     }
 
-    index = find_index_by_sub_type(mapping, sizeof(mapping)/sizeof(mapping[0]), event->subType);
+    index = find_index_by_sub_type(mapping, sizeof(mapping) / sizeof(mapping[0]), event->subType);
     assertion = event->assertion;
     chipId = event->switchChipid;
     portId = event->switchPortid;
@@ -1353,7 +1410,7 @@ STATIC void EventHandler(LqDcmiEvent *event)
             return;
         }
     } else {
-        FaultEventNodeTable* g_fault_info_mem = (FaultEventNodeTable*)(g_exist_fault_mem.pmap_addr);
+        FaultEventNodeTable *g_fault_info_mem = (FaultEventNodeTable *)(g_exist_fault_mem.pmap_addr);
         FaultEventNodeTable *userFault = &g_fault_info_mem[index];
         ChipFaultInfo *userChipFault = &userFault->chipFaultInfo[chipId];
         PortFaultInfo *userPortFault = (portId == INVALID_PORTID) ? NULL : &userChipFault->portFaultInfo[portId];
@@ -1374,8 +1431,14 @@ int initTable(void)
     unsigned int tail;
     LqDcmiEvent *event;
     SramFaultEventData sd = {0};
+    unsigned int node_num;
 
     update_mem_by_map();
+    node_num = g_fault_event_head.nodeNum;
+    if (!is_valid_node_num(node_num)) {
+        printk(KA_KERN_ERR "[lqdcmi] Invalid nodeNum %u\n", node_num);
+        return 0;
+    }
 
     if (isHccsMode()) {
         head = g_hccs_head;
@@ -1394,15 +1457,15 @@ int initTable(void)
             return -1;
         }
 
-        if (get_node_info(&sd, head % g_fault_event_head.nodeNum) != 0) {
+        if (get_node_info(&sd, head % node_num) != 0) {
             printk(KA_KERN_ERR "[lqdcmi]get fault failed at head=%u, tail=%u\n", head, tail);
             return -1;
         }
 
-        event = (LqDcmiEvent *) (sd.data);
+        event = (LqDcmiEvent *)(sd.data);
         EventHandler(event);
         (void)write_shared_memory(&sd);
-        head = (head + 1) % g_fault_event_head.nodeNum;
+        head = (head + 1) % node_num;
 
         if (isHccsMode()) {
             g_hccs_head = head;
@@ -1564,7 +1627,7 @@ STATIC int __init pcidev_init(void)
     int res;
 
     printk(KA_KERN_ERR "[lqdcmi]pcidev version 2024.06\n");
-    g_kernel_event_table = (FaultEventNodeTable*)kmalloc(sizeof(FaultEventNodeTable) * CAPACITY, KA_GFP_KERNEL);
+    g_kernel_event_table = (FaultEventNodeTable *)kmalloc(sizeof(FaultEventNodeTable) * CAPACITY, KA_GFP_KERNEL);
     if (g_kernel_event_table == NULL) {
         printk(KA_KERN_ERR "[lqdcmi]g_kernel_event_table kmalloc fail\n");
         return -1;
@@ -1644,7 +1707,6 @@ STATIC void __exit pcidev_exit(void)
             ka_mm_iounmap((void *)(g_exist_fault_mem.pmap_addr));
             g_exist_fault_mem.pmap_addr = NULL;
         }
-
 
         if (g_bar_flag_mem.pmap_addr != NULL) {
             ka_mm_iounmap((void *)(g_bar_flag_mem.pmap_addr));
