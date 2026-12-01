@@ -21,14 +21,17 @@
 #include "tool_param.h"
 
 // TOOL_PRINT_INFO会自动在打印后加换行，所以这里另起打印宏
-#define PRINT(fmt, ...) do { fprintf(stdout, fmt, ##__VA_ARGS__); } while (0)
+#define PRINT(fmt, ...)                      \
+    do {                                     \
+        fprintf(stdout, fmt, ##__VA_ARGS__); \
+    } while (0)
 
 static struct table_t g_table[TABLE_MAX];
-static void *g_table_data;          // malloc_table后会在这里记录data
-static void *g_table_temp;          // 当前数据指针
-static unsigned int g_table_index;  // 当前元素指针
-static unsigned int g_table_row;    // 当前列表行数
-static unsigned int g_table_size;   // 当前列表体积(一行)
+static void *g_table_data;         // malloc_table后会在这里记录data
+static void *g_table_temp;         // 当前数据指针
+static unsigned int g_table_index; // 当前元素指针
+static unsigned int g_table_row;   // 当前列表行数
+static unsigned int g_table_size;  // 当前列表体积(一行)
 
 /** 清理表格数据，会在init_table/malloc_table时自动调用 */
 void clean_table(void)
@@ -338,7 +341,8 @@ int table_flush_length(void *input, unsigned int row, unsigned int size)
 {
     int i, j;
     unsigned int left = row * size;
-    unsigned int step, offset = 0;
+    unsigned int offset = 0;
+    int step;
     struct table_value_t value = {0};
 
     // 首先识别表头长度
@@ -350,7 +354,7 @@ int table_flush_length(void *input, unsigned int row, unsigned int size)
         for (j = 0; g_table[j].name; j++) {
             step = table_load_in_data(j, input + offset, left - offset, &value);
             if (step < 0) {
-                hccn_err("check table length failed. (row=%d; col=%d; offset=%d; ret=%d)", i, j, offset, step);
+                hccn_err("check table length failed. (row=%d; col=%d; offset=%u; ret=%d)", i, j, offset, step);
                 return step;
             }
             g_table[j].len = max(g_table[j].len, table_get_len(j, &value));
@@ -415,7 +419,7 @@ void prepare_table_pack(int size, ...)
     int i;
     void *p1 = va_arg(va, void *);
     void *lastp = p1;
-    void *p = p1;  // 若列数为1导致循环0次执行，p 退化为 p1，424行offset算出0，避免未初始化使用
+    void *p = p1; // 若列数为1导致循环0次执行，p 退化为 p1，424行offset算出0，避免未初始化使用
     for (i = 0; g_table[i + 1].name && (i + 1 < TABLE_MAX); i++) {
         p = va_arg(va, void *);
         g_table[i].offset = (size + p - lastp) % size;

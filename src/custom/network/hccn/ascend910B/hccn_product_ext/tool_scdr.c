@@ -556,11 +556,11 @@ STATIC int tool_print_cdr_reg_info_last_row(struct scdr_reg_info *reg_info, unsi
     }
 
     while (*value_index < reg_info->nums) {
-        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_INFO_MARGIN + strlen(addr), "0x%-10x | ", *address);
+        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_BUF_LEN - strlen(addr), "0x%-10x | ", *address);
         if (ret < 0) {
             return ret;
         }
-        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_INFO_MARGIN + strlen(value), "0x%-10x | ",
+        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_BUF_LEN - strlen(value), "0x%-10x | ",
                         reg_info->value[*value_index]);
         if (ret < 0) {
             return ret;
@@ -570,11 +570,11 @@ STATIC int tool_print_cdr_reg_info_last_row(struct scdr_reg_info *reg_info, unsi
     }
     while (*value_index < (num_rows * MAX_SHOW_REG_INFO_COL_NUM)) {
         // 画剩余的边框
-        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_INFO_MARGIN + strlen(addr), "%-12s | ", null_str);
+        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_BUF_LEN - strlen(addr), "%-12s | ", null_str);
         if (ret < 0) {
             return ret;
         }
-        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_INFO_MARGIN + strlen(value), "%-12s | ", null_str);
+        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_BUF_LEN - strlen(value), "%-12s | ", null_str);
         if (ret < 0) {
             return ret;
         }
@@ -614,11 +614,11 @@ STATIC int tool_show_cdr_reg_info(struct scdr_reg_info *reg_info)
             return ret;
         }
         for (col = 0; col < MAX_SHOW_REG_INFO_COL_NUM; ++col) {
-            ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_INFO_MARGIN + strlen(addr), "0x%-10x | ", address);
+            ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_BUF_LEN - strlen(addr), "0x%-10x | ", address);
             if (ret < 0) {
                 return ret;
             }
-            ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_INFO_MARGIN + strlen(value), "0x%-10x | ",
+            ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_BUF_LEN - strlen(value), "0x%-10x | ",
                             reg_info->value[value_index]);
             if (ret < 0) {
                 return ret;

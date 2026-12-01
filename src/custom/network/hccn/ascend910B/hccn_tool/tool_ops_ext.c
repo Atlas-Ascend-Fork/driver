@@ -37,7 +37,7 @@ STATIC int tool_set_roce_port_custom_mode(int logic_id, int argc, char **argv)
 {
     int ret;
     unsigned int roce_port;
- 
+
     if (argc == ARGC_ID_2) {
         if ((strlen(argv[1]) > DSMI_MAX_UDP_PORT_LEN) || (strlen(argv[1]) < DSMI_MIN_UDP_PORT_LEN) ||
             check_str_is_num(argv[1], strlen(argv[1]))) {
@@ -45,13 +45,14 @@ STATIC int tool_set_roce_port_custom_mode(int logic_id, int argc, char **argv)
             return UDA_PARAM_INVALID_ERR;
         }
         roce_port = (unsigned int)strtol(argv[1], NULL, NUMBER_BASE);
-    } else if (argc == ARGC_ID_6) { // 基于ip对配置udp端口号属于custom模式的特殊形式，基于ip对配置udp端口号不触发模式切换
+    } else if (argc == ARGC_ID_6) {
+        // 基于ip对配置udp端口号属于custom模式的特殊形式，基于ip对配置udp端口号不触发模式切换
         return tool_update_roce_port_ippair(logic_id, argc, argv, IPPAIR_SET);
     } else {
         roce_err("Invalid option.");
         return UDA_PARAM_OP_NOT_SUPPORT_ERR;
     }
- 
+
     LOG_CONFIG("start to set roce_port of logic_id[%d]", logic_id);
     ret = dsmi_set_roce_port(logic_id, 0, roce_port);
     if (ret) {
@@ -60,20 +61,20 @@ STATIC int tool_set_roce_port_custom_mode(int logic_id, int argc, char **argv)
             return UDA_TOOL_CONF_FILE_NOT_EXIST_ERR;
         }
     }
- 
+
     return dsmi_analysis_dsmi_ret_to_uda(ret);
 }
- 
+
 STATIC int tool_set_roce_port_auto_mode(int logic_id, int argc, char **argv)
 {
     int ret;
     unsigned int roce_port;
- 
+
     if (argc != ARGC_ID_1) {
         roce_err("Invalid option.");
         return UDA_PARAM_OP_NOT_SUPPORT_ERR;
     }
- 
+
     roce_port = 0;
     LOG_CONFIG("start to set roce_port of logic_id[%d]", logic_id);
     ret = dsmi_set_roce_port(logic_id, 0, roce_port);
@@ -83,10 +84,10 @@ STATIC int tool_set_roce_port_auto_mode(int logic_id, int argc, char **argv)
             return UDA_TOOL_CONF_FILE_NOT_EXIST_ERR;
         }
     }
- 
+
     return dsmi_analysis_dsmi_ret_to_uda(ret);
 }
- 
+
 int tool_set_roce_port(int logic_id, int phy_id, int argc, char **argv, struct tool_param *param)
 {
     int ret = 0, i, port_mode = -1;
@@ -98,7 +99,7 @@ int tool_set_roce_port(int logic_id, int phy_id, int argc, char **argv, struct t
         {"multi_qp", UDP_PORT_MULTI_QP},
 #endif
     };
- 
+
     if (argc < ONE_VALUE || argc > SIX_VALUE) {
         roce_err("err argc[%d]", argc);
         return UDA_PARAM_CMD_COUNT_ERR;
@@ -134,14 +135,14 @@ int tool_set_roce_port(int logic_id, int phy_id, int argc, char **argv, struct t
             roce_err("Invalid option.");
             break;
     }
- 
+
     return ret;
 }
 
 int tool_roce_port_store_conf(int argc, char **argv, struct tool_param *param)
 {
     int ret = UDA_SUCCESS;
-    char str[PARAM_COUNT_THREE] = { 0 };
+    char str[PARAM_COUNT_THREE] = {0};
 
 #ifdef CFG_SOC_PLATFORM_CLOUD_V2
     // 如果是auto/custom模式清除旧配置
@@ -205,7 +206,7 @@ int tool_roce_port_cmd_execute(int argc, char **argv, struct tool_param *param)
     if (!strncmp(argv[0], "-d", strlen(argv[0]) + 1)) {
         return tool_update_roce_port_ippair(logic_id, argc_tmp, argv_tmp, IPPAIR_DEL);
     }
- 
+
     if (!strncmp(argv[0], "-c", strlen(argv[0]) + 1)) {
         return tool_clear_roce_port_ippair(logic_id, argc_tmp);
     }
@@ -214,7 +215,7 @@ int tool_roce_port_cmd_execute(int argc, char **argv, struct tool_param *param)
     return UDA_PARAM_OP_NOT_SUPPORT_ERR;
 }
 
-STATIC struct ds_rdma_hw_stats *tool_alloc_hw_stats(const char * const *names, int num_counters)
+STATIC struct ds_rdma_hw_stats *tool_alloc_hw_stats(const char *const *names, int num_counters)
 {
     struct ds_rdma_hw_stats *stats = NULL;
 
@@ -230,7 +231,7 @@ STATIC struct ds_rdma_hw_stats *tool_alloc_hw_stats(const char * const *names, i
     return stats;
 }
 
-STATIC void tool_display_rdma_hw_stat(int phy_id, const struct ds_rdma_hw_stats * stats)
+STATIC void tool_display_rdma_hw_stat(int phy_id, const struct ds_rdma_hw_stats *stats)
 {
     int i;
 
@@ -244,21 +245,9 @@ int tool_hw_stats_cmd_execute(int argc, char **argv, struct tool_param *param)
     struct ds_rdma_hw_stats *rdma_hw_stats = NULL;
     int ret;
 
-    static const char * const g_ds_roce_hw_stats_name[] = {
-        "pd_alloc",
-        "pd_dealloc",
-        "mr_alloc",
-        "mr_dealloc",
-        "cq_alloc",
-        "cq_dealloc",
-        "qp_alloc",
-        "qp_dealloc",
-        "pd_active",
-        "mr_active",
-        "cq_active",
-        "qp_active",
-        "aeqe",
-        "ceqe",
+    static const char *const g_ds_roce_hw_stats_name[] = {
+        "pd_alloc",   "pd_dealloc", "mr_alloc",  "mr_dealloc", "cq_alloc",  "cq_dealloc", "qp_alloc",
+        "qp_dealloc", "pd_active",  "mr_active", "cq_active",  "qp_active", "aeqe",       "ceqe",
     };
 
     if (argc != ONE_VALUE) {
@@ -343,7 +332,7 @@ STATIC int tool_print_udhcpc_info(struct udhcpc_param param, struct tool_param *
     ret = dsmi_acquire_dhcp_ip(p_param->logic_id, 0, &param, udhcpc_info, buf_size);
     if (ret != 0) {
         roce_err("dsmi acquire dhcp ip failed. (phy_id=%d; is_ipv6=%d; ret=%d)", p_param->phy_id,
-            p_param->inet_protocol_type, ret);
+                 p_param->inet_protocol_type, ret);
         LOG_SET_CONFIG("acquire dhcp run failed. (phy_id=%d)", p_param->phy_id);
         ret = dsmi_analysis_dsmi_ret_to_uda(ret);
         goto out;
@@ -376,9 +365,9 @@ out:
 STATIC int tool_acquire_dhcp_ip(struct tool_param *p_param, int argc, char **argv)
 {
     static struct udhcpc_parse_param udhcpc_param_arr[] = {
-        { "timeout", parse_timeout_param },
-        { "quit", parse_quit_param },
-        { NULL, NULL },
+        {"timeout", parse_timeout_param},
+        {"quit", parse_quit_param},
+        {NULL, NULL},
     };
     struct udhcpc_param param = {DEFAULT_UDHCPC_TIMEOUT, 0, true, p_param->inet_protocol_type};
     struct udhcpc_parse_param *param_info = NULL;
@@ -427,7 +416,7 @@ STATIC int tool_release_dhcp_ip(struct tool_param *p_param, int argc, char **arg
     ret = dsmi_release_dhcp_ip(p_param->logic_id, 0, &param, info, UDHCPC_OUTBUFF_LEN);
     if (ret) {
         roce_err("dsmi release dhcp ip failed. (phy_id=%d; is_ipv6=%d; ret=%d)", p_param->phy_id,
-            p_param->inet_protocol_type, ret);
+                 p_param->inet_protocol_type, ret);
         return dsmi_analysis_dsmi_ret_to_uda(ret);
     }
 
@@ -441,13 +430,13 @@ static int add_udhcpc_conf(struct tool_param *param)
 {
     int ret;
     char inbuf[UDHCPC_QUIT_INBUFF_LEN] = {0};
- 
+
     ret = sprintf_s(inbuf, UDHCPC_QUIT_INBUFF_LEN, "%s", "on");
     if (ret <= 0) {
         roce_err("udhcpc info cmd sprintf failed!");
         return UDA_TOOL_NO_MEM_ERR;
     }
- 
+
     if (param->inet_protocol_type == IPV6_PROTOCOL) {
         ret = cfg_write_conf(param->phy_id, "udhcpc_ipv6_enable", inbuf);
         if (ret) {
@@ -463,10 +452,10 @@ static int add_udhcpc_conf(struct tool_param *param)
                             and user configurations cannot be persisted.");
         }
     }
-    
+
     return ret;
 }
- 
+
 static int del_udhcpc_conf(struct tool_param *param)
 {
     int ret = 0;
@@ -483,7 +472,7 @@ static int del_udhcpc_conf(struct tool_param *param)
             return ret;
         }
     }
- 
+
     return 0;
 }
 
@@ -576,7 +565,7 @@ STATIC int tool_ipv6_to_str(unsigned char *ipv6, char *str, int num)
 
     (void)memcpy_s(addr.s6_addr, MAX_IPV6_NUM, ipv6, num);
 
-    const char* result = inet_ntop(AF_INET6, ipv6, str, INET6_ADDRSTRLEN);
+    const char *result = inet_ntop(AF_INET6, ipv6, str, INET6_ADDRSTRLEN);
     if (result == NULL) {
         roce_err("Error in converting IPv6 address, ipv6 = %s, addr.s6_addr = %s\n", ipv6, addr.s6_addr);
         return UDA_TOOL_INNER_PARAM_ERR;
@@ -814,7 +803,7 @@ int tool_cfg_route_ipv6_recovery(struct tool_param *param)
     struct ds_ipv6_route_table_value ip_param = {0};
     char address[MAX_IPV6_LEN] = "";
     char netmask[MAX_IPV6_LEN] = "";
- 
+
     ret = cfg_read_conf(param->phy_id, "udhcpc_ipv6_enable", address, sizeof(address));
     if (ret == 0) {
         roce_info("[IPv6]Udhcpc ipv6 enable, do not need recover route cfg, phy_id:[%d]", param->phy_id);
@@ -868,7 +857,7 @@ int tool_gateway_cmd_execute(int argc, char **argv, struct tool_param *param)
         roce_err("err argc[%d]", argc);
         return UDA_PARAM_CMD_COUNT_ERR;
     }
-    
+
     is_gateway_on_eth = is_ATLAS_900_A3_SUPERPOD(param->mainboard_id);
 
     if (is_ipv6_cmd(&argc, &argv)) {
@@ -933,8 +922,8 @@ static int param_parse_int(int argc, char **argv, struct arg_parse_t *parse_list
             res = strtol(argv[index + 1], &end_str, 0);
             if (res < parse_list[i].min_value || res > parse_list[i].max_value || *end_str != '\0') {
                 // 参数值不在范围内
-                roce_err("invalid value, [%s] should be [%d~%d], now is [%s]\n",
-                    parse_list[i].name, parse_list[i].min_value, parse_list[i].max_value, argv[index + 1]);
+                roce_err("invalid value, [%s] should be [%d~%d], now is [%s]\n", parse_list[i].name,
+                         parse_list[i].min_value, parse_list[i].max_value, argv[index + 1]);
                 return UDA_PARAM_INVALID_ERR;
             }
             parse_list[i].mode = ARG_ALRE;
@@ -1001,9 +990,9 @@ int tool_bandwidth_cmd_execute(int argc, char **argv, struct tool_param *param)
     }
 
     TOOL_PRINT_INFO("Bandwidth TX: %5u.%02u MB/sec", bandwidth_info.tx_bandwidth / PERCENTAGE_BASE,
-        bandwidth_info.tx_bandwidth % PERCENTAGE_BASE);
+                    bandwidth_info.tx_bandwidth % PERCENTAGE_BASE);
     TOOL_PRINT_INFO("Bandwidth RX: %5u.%02u MB/sec", bandwidth_info.rx_bandwidth / PERCENTAGE_BASE,
-        bandwidth_info.rx_bandwidth % PERCENTAGE_BASE);
+                    bandwidth_info.rx_bandwidth % PERCENTAGE_BASE);
     return 0;
 
 invalid_params:
@@ -1074,8 +1063,7 @@ int tool_loopback_board_type_check(struct tool_param *param)
                                 "that are using the network port. Please ensure that all other programs "
                                 "are stopped before proceeding with this command.\n"
                                 "Are you sure you want to continue?");
-    } else if (board_type == A_K_BOARD_TYPE || board_type == PCIe_BOARD_TYPE ||
-               board_type == PoD_BUSINESS_BOARD_TYPE) {
+    } else if (board_type == A_K_BOARD_TYPE || board_type == PCIe_BOARD_TYPE || board_type == PoD_BUSINESS_BOARD_TYPE) {
         ret = tool_double_check("[WARNING] Running this command may cause errors to other programs "
                                 "that are using the network port. Please ensure that all other programs "
                                 "are stopped before proceeding with this command.\n"
@@ -1083,7 +1071,7 @@ int tool_loopback_board_type_check(struct tool_param *param)
     } else {
         return UDA_TOOL_CMD_UNSUPPORT_ON_PRODUCT_ERR;
     }
-    
+
     if (ret) {
         roce_err("hccn tool command aborts by user. (optical loopback)");
     }
@@ -1135,7 +1123,7 @@ int tool_set_optical_loopback(int argc, char **argv, struct tool_param *param)
     if (ret) {
         return ret;
     }
-    
+
     // 如果是天成，需要得到转换后的logic_id，否则使用原有的logic_id
     if (is_ATLAS_900_A3_SUPERPOD(param->mainboard_id) == true) {
         logic_id_convert = ATLAS_900_A3_SUPERPOD_logic_id_convert(param->phy_id);
@@ -1167,7 +1155,7 @@ int tool_cfg_ip_udhcpc_recovery(struct tool_param *param)
     char udhcpc_quit[UDHCPC_QUIT_INBUFF_LEN] = {0};
     char info[UDHCPC_OUTBUFF_LEN] = {0};
     struct udhcpc_param dhcp_param = {DEFAULT_UDHCPC_TIMEOUT, 1, true, 0};
- 
+
     ret = cfg_read_conf(param->phy_id, "udhcpc_enable", udhcpc_enable, sizeof(udhcpc_enable));
     if (ret != 0) {
         if (ret == UDA_TOOL_SYS_RD_FILE_NOT_FOUND) { // 当配置文件中没有找到这个配置时，返回成功，跳过配置
@@ -1178,19 +1166,18 @@ int tool_cfg_ip_udhcpc_recovery(struct tool_param *param)
             return ret;
         }
     }
- 
+
     ret = dsmi_acquire_dhcp_ip(param->logic_id, 0, &dhcp_param, info, UDHCPC_OUTBUFF_LEN);
     if (ret != UDA_EXE_SUCCESS) {
-        roce_err("dsmi_acquire_dhcp_ip error[%d], phy_id[%d], status[%s]",
-                 ret, param->phy_id, "on");
+        roce_err("dsmi_acquire_dhcp_ip error[%d], phy_id[%d], status[%s]", ret, param->phy_id, "on");
     }
- 
+
     roce_info("udhcpc info need recover cfg. (phy_id=%d)", param->phy_id);
     LOG_SET_CONFIG("start to set udhcpc ip of phy_id [%d]", param->phy_id);
- 
+
     return dsmi_analysis_dsmi_ret_to_uda(ret);
 }
- 
+
 int tool_cfg_ip_ipv6_udhcpc_recovery(struct tool_param *param)
 {
     int ret;
@@ -1199,7 +1186,7 @@ int tool_cfg_ip_ipv6_udhcpc_recovery(struct tool_param *param)
     char udhcpc_quit[UDHCPC_QUIT_INBUFF_LEN] = {0};
     char info[UDHCPC_OUTBUFF_LEN] = {0};
     struct udhcpc_param dhcp_param = {DEFAULT_UDHCPC_TIMEOUT, 1, true, 0};
- 
+
     ret = cfg_read_conf(param->phy_id, "udhcpc_ipv6_enable", udhcpc_enable, sizeof(udhcpc_enable));
     if (ret != 0) {
         if (ret == UDA_TOOL_SYS_RD_FILE_NOT_FOUND) { // 当配置文件中没有找到这个配置时，返回成功，跳过配置
@@ -1211,19 +1198,18 @@ int tool_cfg_ip_ipv6_udhcpc_recovery(struct tool_param *param)
         }
     }
     dhcp_param.is_ipv6 = IPV6_PROTOCOL;
- 
+
     ret = dsmi_acquire_dhcp_ip(param->logic_id, 0, &dhcp_param, info, UDHCPC_OUTBUFF_LEN);
     if (ret != UDA_EXE_SUCCESS) {
-        roce_err("dsmi_acquire_dhcp_ip error[%d], phy_id[%d], status[%s]",
-                 ret, param->phy_id, "on");
+        roce_err("dsmi_acquire_dhcp_ip error[%d], phy_id[%d], status[%s]", ret, param->phy_id, "on");
     }
- 
+
     roce_info("udhcpc info need recover cfg. (phy_id=%d)", param->phy_id);
     LOG_SET_CONFIG("start to set ipv6 udhcpc ip of phy_id [%d]", param->phy_id);
 
     return dsmi_analysis_dsmi_ret_to_uda(ret);
 }
- 
+
 int tool_get_ipaddr_from_device(struct tool_param *param, char *ip_addr, char *netmask_addr, int ipv4_len)
 {
     int ret;
@@ -1232,7 +1218,7 @@ int tool_get_ipaddr_from_device(struct tool_param *param, char *ip_addr, char *n
     ip_addr_t ip_address;
     ip_addr_t mask_address;
     const char *pstr = NULL;
- 
+
     ip_address.ip_type = IPADDR_TYPE_V4;
     mask_address.ip_type = IPADDR_TYPE_V4;
     ret = dsmi_get_device_ip_address(param->logic_id, port_type, port_id, &ip_address, &mask_address);
@@ -1241,19 +1227,19 @@ int tool_get_ipaddr_from_device(struct tool_param *param, char *ip_addr, char *n
         ret = (ret == DRV_ERROR_NO_DEVICE) ? UDA_TOOL_GATEWAY_NO_IP_CONF_ERR : UDA_DSMI_EXE_ERR;
         return ret;
     }
- 
+
     pstr = inet_ntop(AF_INET, (void *)&ip_address, ip_addr, ipv4_len);
     if (pstr == NULL) {
         roce_err("Ip_address transfer error");
         return UDA_TOOL_NO_MEM_ERR;
     }
- 
+
     pstr = inet_ntop(AF_INET, (void *)&mask_address, netmask_addr, ipv4_len);
     if (pstr == NULL) {
         roce_err("Netmask transfer error");
         return UDA_TOOL_NO_MEM_ERR;
     }
- 
+
     return UDA_EXE_SUCCESS;
 }
 
@@ -1262,13 +1248,13 @@ int tool_cfg_ip_recovery_bond(struct tool_param *param)
     int ret;
     char address[MAX_IP_LEN] = "";
     char netmask[MAX_IP_LEN] = "";
- 
+
     ret = cfg_read_conf(param->phy_id, "bond_address", address, sizeof(address));
     if (ret != 0) {
         roce_info("ip bond address do not need recover. (cfg=%d, phy_id=%d)", ret, param->phy_id);
         return 0;
     }
- 
+
     ret = cfg_read_conf(param->phy_id, "bond_netmask", netmask, sizeof(netmask));
     if (ret != 0) {
         roce_info("bond_netmask do not need recover. (cfg=%d, phy_id=%d)", ret, param->phy_id);
@@ -1282,7 +1268,7 @@ int tool_cfg_ip_recovery_bond(struct tool_param *param)
             return ret;
         }
     }
- 
+
     return 0;
 }
 
@@ -1296,7 +1282,7 @@ int tool_get_device_ipaddr(struct tool_param *param)
     int port_type = DSMI_ROCE_PORT;
     struct tool_ip_value ip_values[MAX_PORT_COUNT];
     struct tool_ip_character ip_characters[MAX_PORT_COUNT];
- 
+
     if (param->option_mode == UDA_OPT_BOND_CMD) {
         port_type = DSMI_BOND_PORT;
     } else if (param->option_mode == UDA_OPT_EMPTY_CMD) {
@@ -1310,8 +1296,8 @@ int tool_get_device_ipaddr(struct tool_param *param)
     for (port_index = 0; port_index < port_count && port_index < MAX_PORT_COUNT; port_index++) {
         ip_values[port_index].address->ip_type = IPADDR_TYPE_V4;
         ip_values[port_index].netmask->ip_type = IPADDR_TYPE_V4;
-        ret = dsmi_get_device_ip_address(param->logic_id, port_type, port_id,
-                                         ip_values[port_index].address, ip_values[port_index].netmask);
+        ret = dsmi_get_device_ip_address(param->logic_id, port_type, port_id, ip_values[port_index].address,
+                                         ip_values[port_index].netmask);
         if (ret != 0) {
             roce_err("dsmi_get_device_ip_address fail. (ret=%d, logic_id=%d)", ret, param->logic_id);
             ret = (ret == DRV_ERROR_NO_DEVICE) ? UDA_DSMI_IPCONF_NOT_PRESET_ERR : UDA_DSMI_EXE_ERR;
@@ -1321,20 +1307,19 @@ int tool_get_device_ipaddr(struct tool_param *param)
         pstr = inet_ntop(AF_INET, (void *)ip_values[port_index].address, ip_characters[port_index].address,
                          sizeof(ip_characters[port_index].address));
         if (pstr == NULL) {
-            roce_err("ip transfer error. (ip=0x%x)",
-                ((struct in_addr *)ip_values[port_index].address)->s_addr);
+            roce_err("ip transfer error. (ip=0x%x)", ((struct in_addr *)ip_values[port_index].address)->s_addr);
             return UDA_TOOL_NO_MEM_ERR;
         }
- 
+
         pstr = inet_ntop(AF_INET, (void *)ip_values[port_index].netmask, ip_characters[port_index].netmask,
                          sizeof(ip_characters[port_index].netmask));
         if (pstr == NULL) {
             roce_err("netmask transfer error. (netmask=0x%x)",
-                ((struct in_addr *)ip_values[port_index].netmask)->s_addr);
+                     ((struct in_addr *)ip_values[port_index].netmask)->s_addr);
             return UDA_TOOL_NO_MEM_ERR;
         }
- 
-        DSMI_PRINT_INFO("ipaddr:%s",  ip_characters[port_index].address);
+
+        DSMI_PRINT_INFO("ipaddr:%s", ip_characters[port_index].address);
         DSMI_PRINT_INFO("netmask:%s", ip_characters[port_index].netmask);
     }
     return ret;
@@ -1346,8 +1331,8 @@ int tool_check_mtu(const char *mtu_str, unsigned int *mtu_size, unsigned int mac
     char *tmp_ptr = NULL;
 
     if (mtu_str == NULL || mtu_size == NULL) {
-        roce_err("The mtu_str is NULL[%d] or mtu_size is NULL[%d]. (1 for true)",
-                 (mtu_str == NULL), (mtu_size == NULL));
+        roce_err("The mtu_str is NULL[%d] or mtu_size is NULL[%d]. (1 for true)", (mtu_str == NULL),
+                 (mtu_size == NULL));
         return UDA_PARAM_INVALID_ERR;
     }
 
@@ -1370,7 +1355,8 @@ int tool_check_mtu(const char *mtu_str, unsigned int *mtu_size, unsigned int mac
     }
 
     if (mac_type == MAC_TYPE_ETH && *mtu_size < TOOL_MIN_MTU_SIZE_IPV6) {
-        ret = tool_double_check("[WARNING] The minimum limit of mtu in IPv6 protocol is 1280 bytes. "
+        ret = tool_double_check(
+            "[WARNING] The minimum limit of mtu in IPv6 protocol is 1280 bytes. "
             "If the mtu is configured to be less than 1280, "
             "it will result in the loss of IPv6 addresses and the inability to use the IPv6 protocol.\n"
             "Are you sure you want to continue?");
@@ -1384,8 +1370,7 @@ int tool_check_mtu(const char *mtu_str, unsigned int *mtu_size, unsigned int mac
 }
 
 // 以下为910的桩点函数，在910B及以后版本由ext内的函数做重载
-STUB_WEAK int tool_update_roce_port_ippair(int logic_id, int argc, char **argv,
-    enum tool_ippair_op_type op)
+STUB_WEAK int tool_update_roce_port_ippair(int logic_id, int argc, char **argv, enum tool_ippair_op_type op)
 {
     if (op == IPPAIR_SET) {
         return UDA_PARAM_CMD_COUNT_ERR;
@@ -1414,7 +1399,7 @@ bool check_udhcpc_write_hccn_conf(struct tool_param *param, int is_ipv6)
 {
     int ret;
     char udhcpc_flag[UDHCPC_QUIT_INBUFF_LEN] = {0};
- 
+
     if (is_ipv6 == 0) {
         ret = cfg_read_conf(param->phy_id, "udhcpc_enable", udhcpc_flag, sizeof(udhcpc_flag));
         if (ret == 0) {
@@ -1428,7 +1413,7 @@ bool check_udhcpc_write_hccn_conf(struct tool_param *param, int is_ipv6)
             return true;
         }
     }
- 
+
     return false;
 }
 
@@ -1454,24 +1439,24 @@ STATIC int tool_set_lldp_portId(int argc, char **argv, struct tool_param *param)
     int logic_id;
     int ret;
     char inbuf[LLDP_TYPE_INBUFF_LEN] = {0};
- 
+
     if (argc != ARGC_ID_2) {
         roce_err("Err argc. (argc=%d)", argc);
         return UDA_PARAM_CMD_COUNT_ERR;
     }
     logic_id = param->logic_id;
- 
+
     ret = sprintf_s(inbuf, LLDP_TYPE_INBUFF_LEN, "%s", argv[1]);
     if (ret <= 0) {
         roce_err("lldp type cmd sprintf failed!");
         return UDA_TOOL_NO_MEM_ERR;
     }
- 
+
     if (strncmp(argv[0], "subtype", strlen("subtype") + 1)) {
         roce_err("Invalid option.");
         return UDA_PARAM_OP_NOT_SUPPORT_ERR;
     }
- 
+
     if (!strncmp(argv[1], "mac", strlen("mac") + 1)) {
         ret = dsmi_set_lldp_port_id(logic_id, LLDP_SET_MAC);
         if (ret) {
@@ -1498,14 +1483,14 @@ STATIC int tool_set_lldp_portId(int argc, char **argv, struct tool_param *param)
         roce_err("Invalid operation.)");
         return UDA_PARAM_INVALID_ERR;
     }
- 
+
     return 0;
 }
- 
+
 int tool_local_lldp_cmd_execute(int argc, char **argv, struct tool_param *param)
 {
     int ret;
- 
+
     if (argc == 0) {
         roce_err("err argc. (argc=%d)", argc);
         return UDA_PARAM_CMD_COUNT_ERR;
@@ -1528,17 +1513,17 @@ int tool_local_lldp_cmd_execute(int argc, char **argv, struct tool_param *param)
         roce_err("Invalid option.");
         return UDA_PARAM_OP_NOT_SUPPORT_ERR;
     }
- 
+
     return 0;
 }
- 
+
 int tool_cfg_lldp_portid_recovery(struct tool_param *param)
 {
     char port_type[LLDP_TYPE_INBUFF_LEN] = "";
     char *tmp_ptr = NULL;
     int ret;
     char *argv[2];
- 
+
     ret = cfg_read_conf(param->phy_id, "lldp_portid_type", port_type, sizeof(port_type));
     if (ret) {
         if (ret == UDA_TOOL_SYS_RD_FILE_NOT_FOUND) {
@@ -1593,8 +1578,8 @@ static int recovery_check_param_data(int argc, char **argv, struct tool_param *p
     return 0;
 }
 
-STATIC int recovery_cfg_comm_func(struct tool_param *param, recovery_cmd_t *cmd_list, int len,
-    char *cmd_list_desc, bool rely_to_first)
+STATIC int recovery_cfg_comm_func(struct tool_param *param, recovery_cmd_t *cmd_list, int len, char *cmd_list_desc,
+                                  bool rely_to_first)
 {
     int op_index, error_flag = 0, ret;
     for (op_index = 0; op_index < len; op_index++) {
@@ -1602,8 +1587,8 @@ STATIC int recovery_cfg_comm_func(struct tool_param *param, recovery_cmd_t *cmd_
         if (ret != 0) {
             roce_err("The recovery of the %s configuration file has failed. (ret=%d; phy_id=%d; op_index=%d)",
                      cmd_list_desc, ret, param->phy_id, op_index);
-            LOG_CONFIG("Failed to restore the %s configuration. (phy_id=%d)",
-                cmd_list[op_index].recovery_cmd_value, param->phy_id);
+            LOG_CONFIG("Failed to restore the %s configuration. (phy_id=%d)", cmd_list[op_index].recovery_cmd_value,
+                       param->phy_id);
             error_flag += 1;
 
             // 当首个配置恢复失败时，依赖他的其他配置也都失败，不再继续执行
@@ -1669,15 +1654,15 @@ STATIC int get_cooperative_cmd_param(int *co_need_recovery_flag, struct tool_par
         return ret;
     }
     if (co_param->logic_id >= TOOL_HOST_LOGIC_ID_MAX || co_param->logic_id < 0) {
-        roce_err("Invalid logic id when get cooperative cmd param. (ret=%d; phy_id=%d; logic_id=%d)",
-            ret, co_param->phy_id, co_param->logic_id);
+        roce_err("Invalid logic id when get cooperative cmd param. (ret=%d; phy_id=%d; logic_id=%d)", ret,
+                 co_param->phy_id, co_param->logic_id);
         ret = UDA_MAJOR_CMD_DEV_ID_ERR;
         return ret;
     }
     ret = tool_check_dev_health(co_param->logic_id);
     if (ret) {
-        roce_err("Check dev health fail when get cooperative cmd param. (ret=%d; phy_id=%d; logic_id=%d)",
-            ret, co_param->phy_id, co_param->logic_id);
+        roce_err("Check dev health fail when get cooperative cmd param. (ret=%d; phy_id=%d; logic_id=%d)", ret,
+                 co_param->phy_id, co_param->logic_id);
         return ret;
     }
     if (ret == 0) {
@@ -1712,7 +1697,7 @@ int recovery_process_cfg_cmd(struct tool_param *param)
     g_recovering = 1;
     LOG_CONFIG("start to recover config of phy_id[%d]", param->phy_id);
 
-    #ifdef CFG_SOC_PLATFORM_CLOUD_V2
+#ifdef CFG_SOC_PLATFORM_CLOUD_V2
     // 恢复host info时并检验权限
     ret = tool_cfg_host_info_recovery(param);
     if (ret) {
@@ -1722,14 +1707,14 @@ int recovery_process_cfg_cmd(struct tool_param *param)
             return ret;
         }
     }
-    #else
+#else
     // 910A检查非root
     ret = hccn_check_usr_identify();
     if (ret) {
         roce_err("Check usr identify failed. (ret=%d; phy_id=%d)", ret, param->phy_id);
         return ret == -EACCES ? UDA_TOOL_SYS_NOT_ACCESS : ret;
     }
-    #endif
+#endif
 
     error_flag += recovery_com_cfg_cmd(param);
     error_flag += recovery_cooperative_cfg_cmd(param); // 恢复从die需下发到主die上的特殊配置
@@ -1855,7 +1840,7 @@ int tool_cfg_cmd_recovery_info_get(struct tool_param *param)
         roce_err("tool_check_dev_health fail! (ret=%d; logic_id=%d)", ret, param->logic_id);
         return ret;
     }
-    
+
     ret = dsmi_get_phyid_from_logicid(param->logic_id, (unsigned int *)(void *)&param->phy_id);
     if (ret != 0) {
         roce_err("dsmi_get_phyid_from_logicid fail! (ret=%d; logic_id=%d)", ret, param->logic_id);
@@ -1867,7 +1852,7 @@ int tool_cfg_cmd_recovery_info_get(struct tool_param *param)
         roce_err("dsmi_get_mainboard_id fail! (ret=%d; phy_id=%d)", ret, param->phy_id);
         return ret;
     }
-    
+
     return 0;
 }
 
@@ -1920,10 +1905,10 @@ int tool_cfg_cmd_recovery_all(int argc, char **argv, struct tool_param *param)
         roce_err("tool cfg cmd recovery all fail! (err_count=%d)", err_count);
         return UDA_DSMI_EXE_ERR;
     }
-    
+
     return 0;
 }
- 
+
 STATIC int tool_eth_test_str2char(const char *eth_str, char *mode)
 {
     int i;
@@ -1931,29 +1916,29 @@ STATIC int tool_eth_test_str2char(const char *eth_str, char *mode)
     static const char *eth_mode_str[] = {
         "offline",
     };
- 
+
     for (i = 0; i < ETH_SELF_TEST_MODE_TYPE_MAX; i++) {
         if (strncmp(eth_str, eth_mode_str[i], strlen(eth_mode_str[i]) + 1) == 0) {
             *mode = (char)i;
             return 0;
         }
     }
- 
+
     roce_err("check mode para err.");
     return UDA_PARAM_OP_NOT_SUPPORT_ERR;
 }
- 
+
 STATIC int tool_get_eth_test_info(int argc, char **argv, struct tool_param *param)
 {
     int ret;
     char mode;
- 
+
     ret = tool_eth_test_str2char(argv[0], &mode);
     if (ret != 0) {
         roce_err("invalid eth_test mode.");
         return ret;
     }
- 
+
     ret = tool_double_check("[WARNING]Running this command may cause errors to other programs "
                             "that are using the network port. Please ensure that all other programs "
                             "are stopped before proceeding with this command.\n"
@@ -1961,7 +1946,7 @@ STATIC int tool_get_eth_test_info(int argc, char **argv, struct tool_param *para
     if (ret) {
         return ret;
     }
- 
+
     ret = dsmi_get_eth_test_info(param->logic_id, mode);
     if (ret != 0) {
         roce_err("dsmi get eth_test failed. ret[%d] logic_id[%d]", ret, param->logic_id);
@@ -1972,17 +1957,17 @@ STATIC int tool_get_eth_test_info(int argc, char **argv, struct tool_param *para
     }
     return ret;
 }
- 
+
 int tool_eth_test_cmd_execute(int argc, char **argv, struct tool_param *param)
 {
     char **argv_tmp = argv + 1;
     int argc_tmp = argc - 1, ret;
- 
+
     if (argc != TWO_VALUE) {
         roce_err("err argc[%d]", argc);
         return UDA_PARAM_CMD_COUNT_ERR;
     }
- 
+
     if (!strncmp(argv[0], "-g", strlen("-g") + 1)) {
         param->get_cmd_flag = true;
         ret = tool_get_eth_test_info(argc_tmp, argv_tmp, param);
@@ -1994,12 +1979,12 @@ int tool_eth_test_cmd_execute(int argc, char **argv, struct tool_param *param)
         roce_err("eth_test info cmd invalid operation.");
         return UDA_PARAM_OP_NOT_SUPPORT_ERR;
     }
- 
+
     return ret;
 }
 
-void tool_show_additional_dr4_optical_snr_info(struct ds_optical_info *info, const int offset,
-    bool host_support, bool media_support)
+void tool_show_additional_dr4_optical_snr_info(struct ds_optical_info *info, const int offset, bool host_support,
+                                               bool media_support)
 {
     if (host_support) {
         for (int i = 0; i < XSFP_SHOW_SNR_LEN; i++) {
@@ -2013,11 +1998,11 @@ void tool_show_additional_dr4_optical_snr_info(struct ds_optical_info *info, con
 
     if (media_support) {
         TOOL_PRINT_INFO("Media SNR Lane0      : %.4f dB",
-            ((offset == 0) ? (info->additional_info.media_snr[MEDIA_LANE0])
-                : info->additional_info.media_snr[MEDIA_LANE2]));
+                        ((offset == 0) ? (info->additional_info.media_snr[MEDIA_LANE0]) :
+                                         info->additional_info.media_snr[MEDIA_LANE2]));
         TOOL_PRINT_INFO("Media SNR Lane1      : %.4f dB",
-            ((offset == 0) ? (info->additional_info.media_snr[MEDIA_LANE1])
-                : info->additional_info.media_snr[MEDIA_LANE3]));
+                        ((offset == 0) ? (info->additional_info.media_snr[MEDIA_LANE1]) :
+                                         info->additional_info.media_snr[MEDIA_LANE3]));
         TOOL_PRINT_INFO("Media SNR Lane2      : NA");
         TOOL_PRINT_INFO("Media SNR Lane3      : NA");
     } else {
@@ -2047,8 +2032,8 @@ STATIC int tool_show_dump_optical_page_info(struct ds_optical_register_info *inf
             return ret;
         }
         for (int col = 0; col < SHOW_ONE_ROW; col++) {
-            ret = sprintf_s(value + strlen(value), TOOL_DUMP_REG_MARGIN + strlen(value), " %02x", \
-                info->page_info[value_index]);
+            ret = sprintf_s(value + strlen(value), DUMP_PAGE_LEN - strlen(value), " %02x",
+                            info->page_info[value_index]);
             if (ret < 0) {
                 roce_err("sprintf_s cmd fail. ret[%d]", ret);
                 return ret;
@@ -2111,13 +2096,13 @@ static int execute_dump_page_cmd(int argc, char **argv, struct tool_param *param
 
     ret = dsmi_dump_optical_info_cmd(logic_id, 0, &info);
     if (ret) {
-        roce_err("Dsmi dump optical info fail. (ret=%d; logic_id=%d; mode=%u; master_flag=%u)",
-            ret, logic_id, info.mode, info.master_flag);
+        roce_err("Dsmi dump optical info fail. (ret=%d; logic_id=%d; mode=%u; master_flag=%u)", ret, logic_id,
+                 info.mode, info.master_flag);
         return dsmi_analysis_dsmi_ret_to_uda(ret);
     }
     if (info.result) {
-        roce_err("Tool dump optical info fail. (result=%u; logic_id=%d; mode=%u; master_flag=%u)",
-            info.result, logic_id, info.mode, info.master_flag);
+        roce_err("Tool dump optical info fail. (result=%u; logic_id=%d; mode=%u; master_flag=%u)", info.result,
+                 logic_id, info.mode, info.master_flag);
         return tool_dump_optical_info_ret_convert(info.result);
     }
 
@@ -2146,14 +2131,14 @@ static execute_dump_slog_cmd(int argc, char **argv, struct tool_param *param)
 
     ret = dsmi_dump_optical_info_cmd(logic_id, 0, &info);
     if (ret) {
-        roce_err("Dsmi dump optical info fail. (ret=%d; logic_id=%d; mode=%u; master_flag=%u)",
-            ret, logic_id, info.mode, info.master_flag);
+        roce_err("Dsmi dump optical info fail. (ret=%d; logic_id=%d; mode=%u; master_flag=%u)", ret, logic_id,
+                 info.mode, info.master_flag);
         return dsmi_analysis_dsmi_ret_to_uda(ret);
     }
 
     if (info.result) {
-        roce_err("Tool dump optical info fail. (result=%u; logic_id=%d; mode=%u; master_flag=%u)",
-            info.result, logic_id, info.mode, info.master_flag);
+        roce_err("Tool dump optical info fail. (result=%u; logic_id=%d; mode=%u; master_flag=%u)", info.result,
+                 logic_id, info.mode, info.master_flag);
         return tool_dump_optical_info_ret_convert(info.result);
     }
 
@@ -2184,13 +2169,13 @@ int tool_dump_optical_info(int argc, char **argv, struct tool_param *param)
 int double_check_before_optical_operation(struct tool_param *param, int mode)
 {
     int ret, board_type;
- 
+
     ret = tool_get_board_type(param, &board_type);
     if (ret) {
         roce_err("hccn tool get board type failed. (ret=%d)", ret);
         return UDA_DSMI_EXE_ERR;
     }
-    
+
     // A+X 天成存在两个device共用一个光模块情况，需要提示对同组的影响
     if (board_type == A_X_BOARD_TYPE || board_type == SUPERPOD_900_BOARD_TYPE) {
         // 软/硬复位、关光、切低功耗，需要提示网络中断
@@ -2218,10 +2203,10 @@ int double_check_before_optical_operation(struct tool_param *param, int mode)
         roce_err("hccn tool command aborts by user. (set optical mode)");
         return ret;
     }
- 
+
     return 0;
 }
- 
+
 static int tool_set_optical_mode_parse(int argc, char **argv, struct ds_optical_mode_info *data)
 {
     // 命令格式检查
@@ -2239,8 +2224,7 @@ static int tool_set_optical_mode_parse(int argc, char **argv, struct ds_optical_
             return UDA_PARAM_OP_NOT_SUPPORT_ERR;
         }
     } else if (argc == ARGC_NUM_2) {
-        if (!strncmp(argv[0], "tx_disable", strlen("tx_disable") + 1) &&
-            !strncmp(argv[1], "all", strlen("all") + 1)) {
+        if (!strncmp(argv[0], "tx_disable", strlen("tx_disable") + 1) && !strncmp(argv[1], "all", strlen("all") + 1)) {
             data->mode = CMD_DISABLE_TX;
         } else if (!strncmp(argv[0], "tx_enable", strlen("tx_enable") + 1) &&
                    !strncmp(argv[1], "all", strlen("all") + 1)) {
@@ -2255,7 +2239,7 @@ static int tool_set_optical_mode_parse(int argc, char **argv, struct ds_optical_
     }
     return 0;
 }
- 
+
 static int tool_set_optical_mode_error_convert(int ret, int logic_id, int mode)
 {
     if (ret == 0) {
@@ -2263,7 +2247,7 @@ static int tool_set_optical_mode_error_convert(int ret, int logic_id, int mode)
     }
 
     roce_err("dsmi set optical mode fail. (ret=%d; logic_id=%d; mode=%d)", ret, logic_id, mode);
- 
+
     if (ret == OPTICAL_SET_MODE_UNSUPPORT) { // 不支持的光模块类型（铜缆）
         return UDA_DSMI_CMD_UPSUPPORT_ON_OPTICAL_ERR;
     } else if (ret == OPTICAL_NOT_INIT) { // 光模块初始化未完成
@@ -2280,7 +2264,7 @@ static int tool_set_optical_mode_error_convert(int ret, int logic_id, int mode)
         return UDA_DSMI_EXE_ERR;
     }
 }
- 
+
 int tool_set_optical_mode(int argc, char **argv, struct tool_param *param)
 {
     int ret, logic_id_convert;
