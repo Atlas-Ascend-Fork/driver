@@ -45,7 +45,7 @@ STATIC int tool_ip_set_delete_ip_route_item(FILE *fp, const char *line_buf, int 
         return UDA_TOOL_PARSE_CONF_FILE_ERR;
     }
     via_ip = inet_addr(via_ip_s);
-    if (via_ip < 0) {
+    if (via_ip == INADDR_NONE) {
         roce_err("inet_addr via_ip_s INADDR_NONE.");
         return UDA_TOOL_PARSE_CONF_FILE_ERR;
     }
