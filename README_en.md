@@ -87,6 +87,7 @@ Key directory structure is as follows:
 │   │   ├── dev_prod                               # Device customization management directory
 │   │   ├── include                                # Common header file export directory
 │   │   ├── lqdrv                                  # Lingqu PCIe fault detection
+│   │   ├── nda                                    # NDA (NPU Direct Adapter) network passthrough adaptation layer
 │   │   ├── ndr                                    # NPU RDMA passthrough feature
 │   │   ├── network                                # DCMI network interface implementation
 │   │   ├── ops_debug                              # Operator debugging directory

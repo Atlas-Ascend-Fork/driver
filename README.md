@@ -87,6 +87,7 @@ Driver 在 CANN 软件栈的位置参考[昇腾社区](https://www.hiascend.com/
 │   │   ├── dev_prod                               # 设备定制管理目录
 │   │   ├── include                                # 公共头文件导出目录
 │   │   ├── lqdrv                                  # 灵渠PCIe故障检测
+│   │   ├── nda                                    # NDA（NPU Direct Adapter）网络直通适配层
 │   │   ├── ndr                                    # NPU RDMA直通特性
 │   │   ├── network                                # DCMI网络接口实现
 │   │   ├── ops_debug                              # 算子诊断目录

@@ -405,7 +405,7 @@ if (ret) {
 
 **函数原型<a name="section782265716308"></a>**
 
-**int dcmiv2\_set\_device\_info\(int dev\_id, enum dcmi\_main\_cmd main\_cmd, unsigned int sub\_cmd, void \*buf, unsigned int \*size\)**
+**int dcmiv2\_set\_device\_info\(int dev\_id, enum dcmi\_main\_cmd main\_cmd, unsigned int sub\_cmd, const void \*buf, unsigned int buf\_size\)**
 
 **功能说明<a name="section19822105710305"></a>**
 

@@ -12,6 +12,7 @@ examples目录下提供了一系列Driver接口样例，包括设备管理、DCM
 |dcmi|[0_configure_manager](./dcmi/dcmi/0_configure_manager/)|本样例展示了从DCMI初始化到用户配置，设备共享状态配置等。|
 |dcmi|[1_query_npuinfo](./dcmi/dcmi/1_query_npuinfo/)|本样例展示了DCMI查询PCIE信息，Board信息，Flash信息等。|
 |dcmi|[2_chip_reset](./dcmi/dcmi/2_chip_reset/)|本样例展示了DCMI复位：通过PCIE标准热复位流程复位昇腾AI处理器，包含带内和带外复位模式。|
+|resmng|[developer_demo](./resmng/uvm/developer_demo/)|本样例展示了UVM（Unified Virtual Memory）的基本使用方法，包括内存申请释放、缺页中断、属性设置、内存预取、内存初始化、内存属性查询与内存拷贝等流程。|
 
 ## 环境准备
 
