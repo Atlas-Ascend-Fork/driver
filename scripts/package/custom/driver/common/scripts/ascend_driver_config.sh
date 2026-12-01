@@ -73,9 +73,10 @@ get_install_param() {
 }
 
 init_install_param() {
+    local _rc_d
     # Detect miniRC or device environment
     if [ -e "/proc/cmdline" ];then
-        local _rc_d=`cat /proc/cmdline | grep boardid=004`
+        _rc_d=`cat /proc/cmdline | grep boardid=004`
         if [[ $? -eq 0 && "${_rc_d}X" != "X" ]];then
             ENV_IS_RC=Y
             TARGET_DIR=/usr/local/Ascend

@@ -976,7 +976,7 @@ STATIC void write_overflow_flag_in_file(unsigned int overflowflag)
     offset = HCCS_OVERFLOW_FLAG_OFFSET * sizeof(FaultEventNodeTable);
 
     // 移动文件指针到指定偏移量
-    if (vfs_llseek(g_hccs_file, offset, SEEK_SET) != 0) {
+    if (vfs_llseek(g_hccs_file, offset, SEEK_SET) < 0) {
         printk(KA_KERN_ERR "[lqdcmi]Failed to seek g_hccs_file\n");
         return;
     }
@@ -1070,7 +1070,7 @@ STATIC void read_overflow_flag_from_file(unsigned int *overflowflag)
     offset = index * sizeof(FaultEventNodeTable);
 
     // 移动文件指针到指定偏移量
-    if (vfs_llseek(g_hccs_file, offset, SEEK_SET) != 0) {
+    if (vfs_llseek(g_hccs_file, offset, SEEK_SET) < 0) {
         printk(KA_KERN_ERR "[lqdcmi]Failed to seek to element %d in g_hccs_file\n", index);
         return;
     }
@@ -1112,7 +1112,7 @@ STATIC void clear_fault_info_file_part(void)
         offset = index * sizeof(FaultEventNodeTable);
 
         // 移动文件指针到指定偏移量
-        if (vfs_llseek(g_hccs_file, offset, SEEK_SET) != 0) {
+        if (vfs_llseek(g_hccs_file, offset, SEEK_SET) < 0) {
             printk(KA_KERN_ERR "[lqdcmi]Failed to seek to element %d in g_hccs_file\n", index);
             continue;
         }
