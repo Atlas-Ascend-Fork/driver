@@ -287,7 +287,7 @@ static int _trs_char_dev_open(uint32_t v_dev_id, int *fd, const char *intf_modul
 
     arg.device_id = (int)v_dev_id;
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, intf_module_name);
-    if (ret < 0) {
+    if (ret != EOK) {
         trs_err("Strcpy_s failed. (v_dev_id=%u).\n", v_dev_id);
         return ret;
     }
@@ -335,7 +335,7 @@ static int _trs_char_dev_close(uint32_t v_dev_id, int fd, const char *intf_modul
 
     arg.device_id = (int32_t)v_dev_id;
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, intf_module_name);
-    if (ret < 0) {
+    if (ret != EOK) {
         trs_warn("Strcpy_s warn. (v_dev_id=%u).\n", v_dev_id);
         return ret;
     }

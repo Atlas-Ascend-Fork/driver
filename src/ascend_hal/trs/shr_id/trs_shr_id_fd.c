@@ -88,7 +88,7 @@ static int shrid_ioctl_open(void)
     bool retry = false;
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_INTF_MODULE_TRS_SHR_ID);
-    if (ret < 0) {
+    if (ret != EOK) {
         trs_err("strcpy_s failed, ret(%d).\n", ret);
         return -1;
     }

@@ -86,7 +86,7 @@ STATIC int buff_pool_dev_open(void)
     int ret;
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_XSMEM_SUB_MODULE_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         buff_err("Failed to invoke the strcpy_s. (ret=%d).\n", ret);
         return fd;
     }
@@ -115,7 +115,7 @@ STATIC void buff_pool_dev_close(void)
     int32_t ret;
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_XSMEM_SUB_MODULE_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         buff_err("Failed to invoke the strcpy_s. (ret=%d).\n", ret);
         return;
     }

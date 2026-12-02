@@ -453,7 +453,7 @@ static int32_t esched_ex_dev_open(unsigned int dev_id, int fd)
     }
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_ESCHED_SUB_MODULE_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         sched_err("Failed to invoke the strcpy_s. (ret=%d).\n", ret);
         return ret;
     }
@@ -479,7 +479,7 @@ static void esched_ex_dev_close(unsigned int dev_id, int fd)
     }
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_ESCHED_SUB_MODULE_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         sched_err("Failed to invoke the strcpy_s. (ret=%d).\n", ret);
         return;
     }

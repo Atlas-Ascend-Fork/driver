@@ -48,7 +48,7 @@ static int svm_mmap_char_dev_open(int *fd)
 
     arg.device_id = 0;
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, SVM_MMAP_CHAR_DEV_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         svm_err("Strcpy_s failed. (ret=%d)\n", ret);
         return DRV_ERROR_INNER_ERR;
     }
@@ -79,7 +79,7 @@ static int svm_mmap_char_dev_close(int fd)
 
     arg.device_id = 0;
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, SVM_MMAP_CHAR_DEV_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         svm_err("Strcpy_s failed. (ret=%d)\n", ret);
         return DRV_ERROR_INNER_ERR;
     }

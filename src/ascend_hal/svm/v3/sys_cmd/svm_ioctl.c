@@ -66,7 +66,7 @@ static int svm_char_dev_open(u32 udevid, int *fd)
 
     arg.device_id = (int)udevid;
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, SVM_CHAR_DEV_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         svm_err("Strcpy_s failed. (udevid=%u; ret=%d)\n", udevid, ret);
         return DRV_ERROR_INNER_ERR;
     }
@@ -106,7 +106,7 @@ static int svm_char_dev_close(u32 udevid, int fd)
 
     arg.device_id = (int)udevid;
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, SVM_CHAR_DEV_NAME);
-    if (ret < 0) {
+    if (ret != EOK) {
         svm_err("Strcpy_s failed. (udevid=%u; ret=%d)\n", udevid, ret);
         return DRV_ERROR_INNER_ERR;
     }

@@ -68,7 +68,7 @@ STATIC int devmng_ioctl_open(int fd)
     }
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_INTF_MODULE_DEVMNG);
-    if (ret < 0) {
+    if (ret != EOK) {
         DEVDRV_DRV_ERR("strcpy_s failed, ret(%d).\n", ret);
         return ret;
     }
@@ -98,7 +98,7 @@ STATIC void devmng_ioctl_close(int fd)
     }
 
     ret = strcpy_s(arg.module_name, DAVINIC_MODULE_NAME_MAX, DAVINCI_INTF_MODULE_DEVMNG);
-    if (ret < 0) {
+    if (ret != EOK) {
         return;
     }
 
