@@ -293,13 +293,18 @@ static void res_hw_sq_detail_show(struct trs_core_ts_inst *ts_inst, u32 id, ka_s
 static int trs_hw_cq_stat_to_string(struct trs_cq_ctx *cq_ctx, char *buff, u32 buff_len)
 {
     int len = 0;
+    int ret;
 
     len = sprintf_s(buff, buff_len, "    chan %d, logic_cqid %d\n", cq_ctx->chan_id, cq_ctx->logic_cqid);
     if (len < 0) {
         return len;
     }
-    len += sprintf_s(buff + len, buff_len - len, "    stat: rx %llu rx_enque %llu drop %llu logic_enque_invalid %llu\n",
-                     cq_ctx->stat.rx, cq_ctx->stat.rx_enque, cq_ctx->stat.rx_drop, cq_ctx->stat.rx_enque_fail);
+    ret = sprintf_s(buff + len, buff_len - len, "    stat: rx %llu rx_enque %llu drop %llu logic_enque_invalid %llu\n",
+                    cq_ctx->stat.rx, cq_ctx->stat.rx_enque, cq_ctx->stat.rx_drop, cq_ctx->stat.rx_enque_fail);
+    if (ret < 0) {
+        return ret;
+    }
+    len += ret;
     return len;
 }
 
