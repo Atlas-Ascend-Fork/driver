@@ -37,6 +37,7 @@ STATIC int devdrv_manager_online_save_devids(ka_kfifo_t *pkfifo, u32 dev_id)
         return -ENOMEM;
     }
     ka_base_kfifo_in(pkfifo, &dev_id, FIFO_CELL_SIZE);
+    devid_upgrade_flag = 1;
     ka_task_spin_unlock_bh(&devdrv_online_fifo_lock);
 
     return 0;
@@ -82,7 +83,6 @@ void devdrv_manager_online_devid_update(u32 dev_id)
     if (ret) {
         devdrv_drv_err("devdrv_save_devid failed, ret = %d.\n", ret);
     }
-    devid_upgrade_flag = 1;
     ka_task_wake_up_interruptible(&devid_upgrade_waitq);
 }
 
@@ -105,6 +105,7 @@ int devdrv_manager_online_get_devids(ka_file_t *filep, unsigned int cmd, unsigne
 
     i = 0;
     ka_task_spin_lock_bh(&devdrv_online_fifo_lock);
+    devid_upgrade_flag = 0;
     while (ka_base_kfifo_len(&devdrv_devid_kfifo) >= FIFO_CELL_SIZE) {
         if (ka_base_kfifo_out(&devdrv_devid_kfifo, &dev_id, FIFO_CELL_SIZE) && (i < ASCEND_PDEV_MAX_NUM)) {
             dev_ids[i++] = dev_id;
@@ -124,7 +125,6 @@ int devdrv_manager_online_get_devids(ka_file_t *filep, unsigned int cmd, unsigne
         }
         return -EFAULT;
     }
-    devid_upgrade_flag = 0;
 
     return 0;
 }
