@@ -145,11 +145,12 @@ struct dms_dev_data_view {
         }                                                   \
     } while (0)
 #else
-#define dms_fault_mng_event(assertion, fmt, ...)                                                  \
-    do {                                                                                          \
-        u64 ts = ka_system_local_clock();                                                         \
-        u64 rem_nsec = do_div(ts, 1000000000);                                                    \
-        drv_slog_event("fault_manager", "[%5lu.%06lu] " fmt, ts, rem_nsec / 1000, ##__VA_ARGS__); \
+#define dms_fault_mng_event(assertion, fmt, ...)                                       \
+    do {                                                                               \
+        u64 ts = ka_system_local_clock();                                              \
+        u64 rem_nsec = do_div(ts, 1000000000);                                         \
+        drv_slog_event("fault_manager", "[%5llu.%06llu] " fmt, (unsigned long long)ts, \
+                       (unsigned long long)(rem_nsec / 1000), ##__VA_ARGS__);          \
     } while (0)
 #endif
 #define dms_fmng_event(args...) (void)ka_dfx_printk(KA_KERN_NOTICE "[fault_manager] " args)
