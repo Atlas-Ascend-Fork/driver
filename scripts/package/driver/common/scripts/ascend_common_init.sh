@@ -43,13 +43,13 @@ check_cpu_cfg_validity() {
         return 1
     fi
 
-    if [ "$check_type" == "unlimit_aicpu" ];then
+    if [ "$check_type" = "unlimit_aicpu" ];then
         if [ $ctrl_cpu_num -lt 1 ];then
             echo "cpu cfg is not valid"
             return 1
         fi
     else
-        if [[ $ctrl_cpu_num -lt 1 || $aicpu_num -lt 1 ]];then
+        if [ $ctrl_cpu_num -lt 1 ] || [ $aicpu_num -lt 1 ];then
             echo "cpu cfg is not valid"
             return 1
         fi
@@ -186,7 +186,7 @@ set_cgroup_cpuset() {
         if [ $? -eq 0 ];then
             set_dev_cpuset $flash_ctrl_cpu_num $flash_data_cpu_num $flash_aicpu_num $flash_comcpu_num $num $actual_cpu_num $flash_ctrl_cpu_offset $flash_data_cpu_offset $flash_aicpu_offset $flash_comcpu_offset
         else
-            if [ "$default_cpu_adapt_way" == "ctrl_cpu_data_cpu_static" ];then
+            if [ "$default_cpu_adapt_way" = "ctrl_cpu_data_cpu_static" ];then
                 dts_ctrl_cpu_num=1
                 dts_data_cpu_num=2
                 dts_aicpu_num=`expr $actual_cpu_num - $dts_ctrl_cpu_num - $dts_data_cpu_num`
@@ -196,7 +196,7 @@ set_cgroup_cpuset() {
                 if [ $? -eq 0 ];then
                     set_dev_cpuset $dts_ctrl_cpu_num $dts_data_cpu_num $dts_aicpu_num 0 $num $actual_cpu_num 0 0 0 0
                 else
-                    if [ "$default_cpu_adapt_way" == "ctrl_cpu_static" ];then
+                    if [ "$default_cpu_adapt_way" = "ctrl_cpu_static" ];then
                         dts_ctrl_cpu_num=1
                         dts_data_cpu_num=0
                         dts_aicpu_num=`expr $actual_cpu_num - $dts_ctrl_cpu_num - $dts_data_cpu_num`
