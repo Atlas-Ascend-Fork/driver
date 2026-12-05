@@ -87,6 +87,12 @@ def adjust_xml(xml_file, xml_it_file):
         sys.exit(-1)
     tree = ET.parse(xml_file)
     root_node = tree.getroot()
+
+    # 将原 XML文件中的 dkms节点 release_type 改为 release
+    for elem in root_node.iter():
+        if elem.attrib.get('type') == 'dkms':
+            elem.attrib['release_type'] = 'release'
+
     it_root_node = ET.parse(xml_it_file).getroot()
     tag = it_root_node.tag
     attrib = it_root_node.attrib

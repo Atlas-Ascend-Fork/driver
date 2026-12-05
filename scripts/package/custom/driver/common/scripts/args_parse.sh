@@ -85,7 +85,7 @@ checkDebugMode() {
         if [ $? = 0 ]; then
             drvEcho "[INFO]Installation in VM env!"
         fi
-        isMilanDriver=$(echo $device_bdf | grep -E "d802|d803|d500")
+        isMilanDriver=$(echo $device_bdf | grep -E "d802|d803|d806|d500")
         if [ -z "$isMilanDriver" ]; then
             drvEcho "[ERROR]This product does not support debug install type!"
             exit 1
@@ -196,6 +196,13 @@ get_feature_config() {
     if [ "$config"x = "y"x ];then
         feature_ver_compatible_check=y
         log "[INFO]set feature_ver_compatible_check=y"
+    fi
+
+    config=$(cat "$sourcedir"/script/feature.conf | grep FEATURE_HD_CONNECT_IS_UB | awk -F'=' '{print $2}')
+    log "[INFO]FEATURE_HD_CONNECT_IS_UB is : $config"
+    if [ "$config"x = "y"x ];then
+        feature_hd_connect_is_ub=y
+        log "[INFO]set feature_hd_connect_is_ub=y"
     fi
 
     return 0

@@ -17,7 +17,7 @@ isCloud() {
     fi
 }
 
-is_hot_reset_success()
+is_pci_link_success()
 {
     local bdf
     local pci_dev_path="/sys/bus/pci/devices"
@@ -35,6 +35,50 @@ is_hot_reset_success()
     done
 
     return 0
+}
+
+is_ub_link_success()
+{
+    local dev_num=""
+    local timeout=900
+    local start_time=$(date +%s)
+
+    while true; do
+        dev_num=$(cat /proc/uda/namespace_node 2>/dev/null | grep -oP 'dev_num\s*\K\d+' | head -1)
+        if [ -n "$dev_num" ] && [[ "$dev_num" =~ ^[0-9]+$ ]] && [ "$dev_num" -gt 0 ]; then
+            log "[info]is_ub_link_success: step1, runtime=${elapsed}s."
+            break
+        fi
+
+        local now=$(date +%s)
+        local elapsed=$((now - start_time))
+        
+        if [ $elapsed -ge $timeout ]; then
+            log "[WRAN] Wait for dev_num timeout (${timeout}s)"
+            return 1
+        fi
+        sleep 1
+    done
+    
+    local online_davinci_num=$(timeout 10s "${Driver_Install_Path_Param}"/driver/tools/upgrade-tool --mini_devices 2>/dev/null | grep "mini_devices" | head -1 | awk -F [,] '{print NF}')
+    log "[info]is_ub_link_success: step2, online_davinci_num=${online_davinci_num}."
+
+    if [ "${online_davinci_num}" != "${dev_num}" ];then
+        log "[WRAN]online_davinci_num=${online_davinci_num}, dev_num=${dev_num}."
+        return 1
+    else
+        log "[info]ub link success, dev_num=${dev_num}."
+    fi
+    return 0
+}
+
+is_hot_reset_success()
+{
+    if [ "$connect_type" == "pcie" ]; then
+        is_pci_link_success
+    else
+        is_ub_link_success
+    fi
 }
 
 modprobe_host_kos() {
@@ -126,7 +170,7 @@ driver_ko_install_manually() {
                 hotreset_status="unknown"
             else
                 ko_insert_time=$(date +%s)
-                if (($ko_insert_time - $cur_time > 200)); then
+                if (( ko_insert_time - cur_time > 200 )) && [[ "$connect_type" == "pcie" ]]; then
                     drvEcho "[WARNING]Device startup timeout"
                     hotreset_status="unknown"
                 else

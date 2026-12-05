@@ -785,7 +785,7 @@
         "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -800,7 +800,7 @@
         "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -812,10 +812,10 @@
       "topo_attr": "",
       "local_a": 2,
       "local_a_ports": [
-        "0/8"
+        "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -827,10 +827,10 @@
       "topo_attr": "",
       "local_a": 3,
       "local_a_ports": [
-        "0/8"
+        "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -842,10 +842,10 @@
       "topo_attr": "",
       "local_a": 4,
       "local_a_ports": [
-        "0/8"
+        "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -857,10 +857,10 @@
       "topo_attr": "",
       "local_a": 5,
       "local_a_ports": [
-        "0/8"
+        "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -872,10 +872,10 @@
       "topo_attr": "",
       "local_a": 6,
       "local_a_ports": [
-        "0/8"
+        "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },
@@ -887,10 +887,10 @@
       "topo_attr": "",
       "local_a": 7,
       "local_a_ports": [
-        "0/8"
+        "1/8"
       ],
       "protocols": [
-        "UB_TP"
+        "UBOE"
       ],
       "position": "DEVICE"
     },

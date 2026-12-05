@@ -28,6 +28,8 @@ targetdir=/usr/local/Ascend/driver
 ASCEND_DRIVER_CFG_FILE="/etc/ascend_driver.conf"
 ASCEND_DRIVER_SETUP_SCRIPT="ascend_driver_config.sh"
 KMSAGENT_CONFIG_ITEM="kmsagent"
+URMA_ADMIN_BIN="urma_admin"
+davinci_num_file="/var/log/davinci_num.log"
 
 [ ! -d "${ASCEND_SECLOG}" ] && mkdir -m 750 -p "${ASCEND_SECLOG}"
 touch $log_name $file_info_name
@@ -101,20 +103,6 @@ servers_stop () {
     return 0
 }
 
-hdc_file_check() {
-    hdc_wait_times=300
-    for i in $(seq 1 $hdc_wait_times)
-    do
-        if [ -e /dev/hisi_hdc ];then
-            setFileChmod -f 660 /dev/hisi_hdc
-            chown -f $username:$usergroup /dev/hisi_hdc
-            break
-        fi
-        echo "hdcdrv is not ready, wait ($i/$hdc_wait_times)..." >>$log_name
-        sleep 1
-    done
-}
-
 get_pci_info() {
     local bdf="" i=0
 
@@ -137,68 +125,117 @@ get_pci_info() {
     return 0
 }
 
-wait_pcie_device_init() {
-    source "${targetdir}"/driver/script/specific_func.inc
-    get_pci_info
-    for i in $(seq 1 400)
-    do
-        local dev_num=$(ls /dev/davinci* 2>/dev/null | grep -cE "/dev/davinci[0-9]{1,2}$")
-        if [ $dev_num -eq $g_dev_linked_nums ]; then
-            break
-        fi
-        sleep 1
-    done
-
-    "${targetdir}"/driver/tools/upgrade-tool --mini_devices >> $log_name
-    if [ $? -ne 0 ]; then
-        echo "upgrade-tool get device count failed" >> $log_name
-    fi
+get_ub_info() {
+    g_dev_linked_nums=$(awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev_num") print $(i+1)}' /proc/uda/namespace_node)
 }
 
-get_ub_info() {
+add_log() {
+    echo "[$(date +'%Y-%m-%d %H:%M:%S')] $1" >> $log_name
+}
+
+changeDavinciModeInit() {
+    g_change_mode_dev_list=" /dev/hisi_hdc /dev/davinci_manager "
+    g_online_dev_num=0
+    if [ "$connect_type" = "pcie" ]; then
+        get_pci_info
+    else
+        get_ub_info
+    fi
+}
+changeDavinciModeOnce() {
+    for char_dev in $g_change_mode_dev_list; do
+        if [ -e "$char_dev" ]; then
+            udevadm settle --timeout=10
+            if [ $? -ne 0 ]; then
+                echo "Warning: Udev device scanning timed out." >> $log_name
+            fi
+            setFileChmod -f 660 $char_dev
+            chown -f $username:$usergroup $char_dev
+            add_log "char dev: $char_dev exist and set file mode owner done."
+            g_change_mode_dev_list=${g_change_mode_dev_list/ $char_dev / }
+        fi
+    done
+
+    local dev_num=$(ls /dev/davinci[0-9]* 2>/dev/null|wc -l)
+    [ $dev_num -eq $g_online_dev_num ] && return
+    for i in $(ls /dev/davinci[0-9]*)
+    do
+        setFileChmod -f 660 $i
+        add_log "$i mod: $(stat -c %a ${i})"
+        chown -f $username:$usergroup $i
+        cat $i >> /dev/null 2>&1
+    done
+    add_log "online davinci num: $g_online_dev_num to $dev_num."
+    g_online_dev_num=$dev_num
+}
+changeDavinciModeIsComplete() {
+    [ "${g_change_mode_dev_list// }" = "" ] || return 1
+    if [ "$connect_type" = "ub" ]; then
+        get_ub_info
+    fi
+    [ -z "${g_dev_linked_nums}" ] && return 1
+    [ "${g_online_dev_num:-0}" -ge "${g_dev_linked_nums:-0}" ] || return 1
+
+    local mod_correct_num=0
+    local davinci_install_mod=660
+    local effective_mod=0
+    local effective_username="root"
+    local effective_usergroup="root"
+    if [ "${Driver_Install_For_All}" == "yes" ]; then
+        davinci_install_mod=666
+    fi
+    for j in $(ls /dev/davinci* 2>/dev/null | grep -E "/dev/davinci[0-9]{1,2}$")
+    do
+        effective_mod=$(stat -c %a ${j})
+        add_log "effective_mod: $effective_mod"
+        effective_username="$(stat -c %U ${j})"
+        effective_usergroup="$(stat -c %G ${j})"
+        [ ${effective_mod} -eq ${davinci_install_mod} -a \
+          "${effective_username}" = "${username}" -a \
+          "${effective_usergroup}" = "${usergroup}" ] && mod_correct_num=$(expr $mod_correct_num + 1)
+    done
+    if [ ${mod_correct_num} -ne ${g_dev_linked_nums} ]; then
+        g_online_dev_num=0
+        return 1
+    fi
+
+    add_log "change mode complete, online_dev_num: $g_online_dev_num."
+
+    export LD_LIBRARY_PATH="$targetdir/driver/lib64/common:$targetdir/driver/lib64/driver:$targetdir/driver/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    timeout 20s "${targetdir}"/driver/tools/upgrade-tool --mini_devices >> $log_name
+    if [ $? -ne 0 ]; then
+        add_log "upgrade-tool get device count failed"
+    else
+        add_log "upgrade-tool get device count success"
+    fi
+    udevadm trigger >> /dev/null 2>&1
     return 0
 }
-
-wait_ub_device_init() {
-    # 该功能跟随后续通信维测需求开发，当前以打桩形式预埋
-    source "${targetdir}"/driver/script/specific_func.inc
-    get_ub_info
-    for i in $(seq 1 400)
-    do
-        local dev_num=$(ls /dev/davinci* 2>/dev/null | grep -cE "/dev/davinci[0-9]{1,2}$")
-        # 打桩，不管单p多p，等1台设备上线后就OK
-        if [ $dev_num -ge 1 ]; then
-            break
-        fi
+changeDavinciModeBG() {
+    sleep 1
+    add_log "bg proc in: online_dev_num: $g_online_dev_num, left_devs: $g_change_mode_dev_list"
+    for wait_cnt in {1..110};do
+        changeDavinciModeOnce
+        sleep 1
+        changeDavinciModeIsComplete && break
         sleep 1
     done
+    add_log "bg proc out: online_dev_num: $g_online_dev_num, left_devs: $g_change_mode_dev_list"
+    endMode
 }
-
-wait_device_init() {
-    if [ "$connect_type" == "pcie" ]; then
-        wait_pcie_device_init
-    else
-        wait_ub_device_init
-    fi
-}
-
 changeDavinciMode() {
-    for i in $(seq 1 $davinci_wait_times)
-    do
-            if [ -e /dev/davinci_manager ];then
-                    setFileChmod -f 660 /dev/davinci_manager
-                    chown -f $username:$usergroup /dev/davinci_manager
-                    break
-            fi
-            sleep 1
+    add_log "change davinci mode begin."
+    changeDavinciModeInit
+    for wait_cnt in {1..290};do
+        changeDavinciModeOnce
+        sleep 1
+        changeDavinciModeIsComplete && return
+        sleep 1
     done
-
-    wait_device_init
-    for i in $(ls /dev/davinci*)
-    do
-         setFileChmod -f 660 $i
-         chown -f $username:$usergroup $i
-    done
+    add_log "start background proc change mode."
+    g_change_mode_background=1
+    changeDavinciModeBG &
+    servers_start_ret=2
 }
 
 clean_servers_log() {
@@ -223,7 +260,8 @@ set_sock_option() {
 }
 
 get_connect_type() {
-    if [ -d "/sys/bus/ub" ]; then
+    config=$(cat "$Driver_Install_Path_Param"/driver/script/feature.conf | grep FEATURE_HD_CONNECT_IS_UB)
+    if [ "$config"x = "FEATURE_HD_CONNECT_IS_UB=y"x ]; then
         connect_type="ub"
     else
         connect_type="pcie"
@@ -231,7 +269,7 @@ get_connect_type() {
 }
 
 ub_insmod_asdrv() {
-    if [ ! -d "/sys/bus/ub" ]; then
+    if [ "$connect_type" != "ub" ]; then
         return
     fi
 
@@ -272,6 +310,44 @@ ub_insmod_asdrv() {
     modprobe asdrv_buff
     modprobe asdrv_queue
     modprobe ts_agent
+    modprobe ts_debug
+    modprobe debug_switch
+}
+
+run_urma_admin_cmd() {
+    local cmd_args=("$@")
+    local exit_code=0
+
+    echo "executing: ${URMA_ADMIN_BIN} ${cmd_args[@]}" >> $log_name
+    "${URMA_ADMIN_BIN}" "${cmd_args[@]}" >> "${log_name}" 2>&1
+    exit_code=$?
+
+    if [ ${exit_code} -eq 0 ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ${URMA_ADMIN_BIN} ${cmd_args[@]} succeeded." >> "${log_name}"
+        return 0
+    else
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ${URMA_ADMIN_BIN} ${cmd_args[@]} failed with exit code ${exit_code}." >> "${log_name}"
+        return ${exit_code}
+    fi
+}
+
+urma_dev_eid_share_set() {
+    cur_date=$(date +"%Y-%m-%d %H:%M:%S")
+    echo "[$cur_date]" >> $log_name
+    echo "Setting urma sharing." >> $log_name
+    if ! command -v "${URMA_ADMIN_BIN}" &>/dev/null; then
+        echo "command '${URMA_ADMIN_BIN}' not found, aborting." >> $log_name
+        return 1
+    fi
+
+    # ubcore ko state log
+    lsmod | grep ubcore >> $log_name
+
+    # set dev and eid share
+    # urma_admin system set dev_sharing on
+    # urma_admin system set eid_sharing on
+    run_urma_admin_cmd "system" "set" "dev_sharing" "on"
+    run_urma_admin_cmd "system" "set" "eid_sharing" "on"
 }
 
 init_signature_configuration() {
@@ -306,17 +382,40 @@ init_signature_configuration() {
     done
 }
 
-servers_start() {
-    ub_insmod_asdrv
-    clean_servers_log
-    get_connect_type
-    if [ -d "$targetdir"/driver/tools ];then
-        hdc_file_check
-        changeDavinciMode
+open_debug_switch(){
+    if ! timeout 30 bash -c "
+        while true; do
+            if [ -f "/proc/debug_switch" ];then
+                echo 1 > /proc/debug_switch
+                break
+            fi
+            sleep 2
+        done
+    " 1 > /dev/null 2>&1; then
+        echo "[debug_switch][WARNING]debug_switch auto open failed after reboot,please open manually" > /dev/kmsg
+    else
+        echo "[debug_switch][INFO]debug_switch auto open" > /dev/kmsg
+    fi
+}
 
+servers_start() {
+    g_change_mode_background=0
+    servers_start_ret=0
+    get_connect_type
+    ub_insmod_asdrv
+    if [ "$Driver_Install_Mode" = "debug" ];then
+        open_debug_switch
+    fi
+    clean_servers_log
+    urma_dev_eid_share_set
+    if [ -d "$targetdir"/driver/tools ];then
+        changeDavinciMode
+        echo -e "all_davinci_num=$g_dev_linked_nums\nscan_davinci_num=$g_online_dev_num" > $davinci_num_file
         # toolchain servers
         set_sock_option
     fi
+
+    [ "$g_change_mode_background" != 1 ] && endMode
 
     run_file_info "$targetdir"
     servers_log
@@ -365,6 +464,5 @@ case "$1" in
     # no-operational
     ;;
 esac
-endMode
 
-exit 0
+exit $servers_start_ret

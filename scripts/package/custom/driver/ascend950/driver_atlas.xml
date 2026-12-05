@@ -14,11 +14,7 @@
         <file value="dms_device_node_type.h" src_path="pkg_inc" install_path="/usr/local/dcmi" install_mod="444" install_own="root:root"/>
         <file value="dsmi_common_interface_custom.h" install_path="/usr/local/dcmi" install_mod="444" install_own="root:root"/>
     </file_info>
-    <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64" install_path="driver/lib64/driver"
-    install_mod="444" install_type="run;devel">
-        <file value="libdcmi.so" file_type="shared"/>
-        <file value="libdcmi.so" file_type="shared" install_path="/usr/local/dcmi"/>
-    </file_info>
+
     <file_info value="install_scripts" copy_type="delivery" src_path="lib/tools" dst_path="driver/tools"
     install_mod="444" install_own="root:root" install_type="run;devel">
         <file value="build.info" install_path="driver"/>
@@ -34,6 +30,17 @@
         <file value="npu_log_collect.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run" install_path="driver/tools/" dst_path="driver/tools"/>
         <file value="vnpu_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
         <file value="msn_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="task_op_timeout_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="device_share_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="qos_master_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="qos_mata_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="swplugin_policy_config_recover.sh" install_own="root:root" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64" install_path="driver/lib64/driver"
+    install_mod="444" install_type="run;devel">
+        <file value="libdcmi.so" file_type="shared"/>
+        <file value="libdcmi.so" file_type="shared" install_path="/usr/local/dcmi"/>
+        <file value="libdcmi.so" file_type="shared" dst_path="driver/lib64_ub" install_path="driver/lib64_ub/driver" pkg_feature= "ub"/>
     </file_info>
     <file_info value="tools" copy_type="delivery" src_path="bin" dst_path="driver/tools" pkg_mod="555"
     install_mod="555" install_own="root:root">

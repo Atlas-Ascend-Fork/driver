@@ -84,7 +84,7 @@ function check_conf_path_and_phy_id()
         return 1
     fi
 
-    if [[ !"$phy_id" =~ ^|0-9|+$ ]];then
+    if [[ ! "$phy_id" =~ ^[0-9]+$ ]];then
         log "The phy_id is not number."
         return 1
     fi
@@ -131,16 +131,17 @@ function config_recover()
     local cmd_info=""
     local card_id_cur=""
     local chip_id_cur=""
+    local logic_id_cur=""
     local enable_value=0
     local op_chip_id=0
     local op_card_id=0
     local start=0
     local end=0
-    local max_retries=20 # 定义最大重试次数
+    local max_retries=60 # 定义最大重试次数
     local retry_interval=1  # 每次重试间隔 1 秒
     local retry_count=0 # 初始化计数器
 
-    while [ -z "$card_id_cur" ] || [ -z "$chip_id_cur" ]; do
+    while [ -z "$card_id_cur" ] || [ -z "$chip_id_cur" ] || [ $slot_id_cur -ge 65535 ] || [ $slot_id_cur -lt 0 ]; do
         # 检查是否达到最大重试次数
         if [ $retry_count -ge $max_retries ]; then
             log "Error: Failed to get card_id_cur or chip_id_cur for phy_id ${phy_id} after ${max_retries} retries."
@@ -150,6 +151,7 @@ function config_recover()
         # 尝试获取 card_id_cur 和 chip_id_cur
         card_id_cur=$(/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "NPU ID" | awk -F ':' '{print $2}' | xargs)
         chip_id_cur=$(/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "Chip ID" | awk -F ':' '{print $2}' | xargs)
+        slot_id_cur=$(/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "Slot ID" | awk -F ':' '{print $2}' | xargs)
         # 如果仍然为空，记录警告并等待一段时间后重试
         if [ -z "$card_id_cur" ]; then
             log "Warning: card_id_cur is empty for phy_id ${phy_id}. Retrying... (Attempt ${retry_count}/${max_retries})"
@@ -171,30 +173,61 @@ function config_recover()
         fi
         if [ ${start} -eq 1 ] && [ ${end} -eq 0 ]; then
             if [ -n "$cfg_line" ]; then
-                op_card_id=`echo ${cfg_line} | awk -F ' ' '{print $6}'`
-                op_chip_id=`echo ${cfg_line} | awk -F ' ' '{print $8}'`
-                enable_value=`echo ${cfg_line} | awk -F ' ' '{print $10}'`
-                if [ -z "$op_card_id" ] || [ -z "$op_chip_id" ] || [ -z "$enable_value" ]; then
-                    log "The configuration file was modified unexpectedly, please check it!"
-                    continue
+                if lsub | grep -q "UB bus controller" || lspci | grep -q d806; then
+                    op_card_id=`echo ${cfg_line} | awk -F ' ' '{print $6}'`
+                    enable_value=`echo ${cfg_line} | awk -F ' ' '{print $8}'`
+                    if [ -z "$op_card_id" ] || [ -z "$enable_value" ]; then
+                        log "The configuration file was modified unexpectedly, please check it!"
+                        continue
+                    fi
+                    if [[ ! "$op_card_id" =~ ^[0-9]+$ ]] || [[ ! "$enable_value" =~ ^[0-9]+$ ]]; then
+                        log "Warning: error op-timeout-cfg command, This configuration will not be restored."
+                        continue
+                    fi
+                    if [ "${enable_value}" -lt 20 ] || [ "${enable_value}" -gt 32 ]; then
+                        log "Warning: error op-timeout-cfg command, This configuration will not be restored."
+                        continue
+                    fi
+                    if [ "$op_card_id" -ne "$slot_id_cur" ]; then
+                        continue
+                    fi
+                    cmd_info="npu-smi set -t op-timeout-cfg -i ${card_id_cur} -d ${enable_value}"
+                else
+                    op_card_id=`echo ${cfg_line} | awk -F ' ' '{print $6}'`
+                    op_chip_id=`echo ${cfg_line} | awk -F ' ' '{print $8}'`
+                    enable_value=`echo ${cfg_line} | awk -F ' ' '{print $10}'`
+                    if [ -z "$op_card_id" ] || [ -z "$op_chip_id" ] || [ -z "$enable_value" ]; then
+                        log "The configuration file was modified unexpectedly, please check it!"
+                        continue
+                    fi
+                    if [[ ! "$op_card_id" =~ ^[0-9]+$ ]] || [[ ! "$op_chip_id" =~ ^[0-9]+$ ]] ||[[ ! "$enable_value" =~ ^[0-9]+$ ]]; then
+                        log "Warning: error op-timeout-cfg command, This configuration will not be restored."
+                        continue
+                    fi
+                    if [ "${op_card_id}" -lt 0 ] || [ "${op_card_id}" -gt 63 ] || [[ "${op_chip_id}" -ne 0 && "${op_chip_id}" -ne 1 ]] || [[ "${enable_value}" -lt 20 ]] || [[ "${enable_value}" -gt 32 ]]; then
+                        log "Warning: error op-timeout-cfg command, This configuration will not be restored."
+                        continue
+                    fi
+                    if [ "$op_card_id" -ne "$card_id_cur" ] || [ "$op_chip_id" -ne "$chip_id_cur" ]; then
+                        continue
+                    fi
+                    cmd_info="npu-smi set -t op-timeout-cfg -i ${op_card_id} -c ${op_chip_id} -d ${enable_value}"
                 fi
-                if [[ ! "$op_card_id" =~ ^[0-9]+$ ]] || [[ ! "$op_chip_id" =~ ^[0-9]+$ ]] ||[[ ! "$enable_value" =~ ^[0-9]+$ ]]; then
-                    log "Warning: error op-timeout-cfg command, This configuration will not be restored."
-                    continue
-                fi
-                if [ "${op_card_id}" -lt 0 ] || [ "${op_card_id}" -gt 7 ] || [[ "${op_chip_id}" -ne 0 && "${op_chip_id}" -ne 1 ]] || [[ "${enable_value}" -lt 20 ]] || [[ "${enable_value}" -gt 32 ]]; then
-                    log "Warning: error op-timeout-cfg command, This configuration will not be restored."
-                    continue
-                fi
-                if [ "$op_card_id" -ne "$card_id_cur" ] || [ "$op_chip_id" -ne "$chip_id_cur" ]; then
-                    continue
-                fi
-                cmd_info="npu-smi set -t op-timeout-cfg -i ${op_card_id} -c ${op_chip_id} -d ${enable_value}"
-                wait_device_ready /dev/davinci${phy_id} 12
-                ret=$?
-                if [ $ret -ne 0 ];then
-                    log "wait_device_ready /dev/davinci${phy_id} failed."
-                    continue
+
+                if lsub | grep -q "UB bus controller" || lspci | grep -q d806; then
+                    wait_device_ready /dev/davinci${card_id_cur} 12
+                    ret=$?
+                    if [ $ret -ne 0 ];then
+                        log "wait_device_ready /dev/davinci${card_id_cur} failed."
+                        continue
+                    fi
+                else
+                    wait_device_ready /dev/davinci${phy_id} 12
+                    ret=$?
+                    if [ $ret -ne 0 ];then
+                        log "wait_device_ready /dev/davinci${phy_id} failed."
+                        continue
+                    fi
                 fi
                 # device侧tsd任务启动比较慢，失败情况，增加重试
                 for ((j = 0; j <= 4; j++))

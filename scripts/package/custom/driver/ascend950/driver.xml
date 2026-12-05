@@ -1,10 +1,8 @@
 <config name="driver" copy_type="delivery" src_path="lib/host" dst_path="usr/local/Ascend" install_own="root:root" install_type="run;docker;devel">
     <file_info value="install_scripts" copy_type="source" src_path="scripts/package/driver/common/scripts" dst_path="driver/script" install_path="driver/script" pkg_mod="550" install_mod="550" install_own="root:root">
+        <file value="binary_os_config.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
         <file value="run_driver_upgrade_check.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
-        <file value="check_tools.conf" src_path="scripts/package/custom/driver/common/scripts" install_type="run" install_mod="440"/>
-        <file value="ascend_driver_config.sh" src_path="scripts/package/custom/driver/common/scripts" install_own="root:root" install_mod="500" install_type="run"/>
-        <file value="kmsagent.service" copy_type="delivery" src_path="lib/script" install_own="root:root" install_mod="500" install_type="run"/>
-        <file value="version_cap.map" src_path="scripts/package/custom/driver/ascend950/scripts" install_mod="440"/>
+        <file value="setenv.bash" file_type="bash" src_path="scripts/package/custom/driver/common/scripts" install_type="run;docker;devel" install_path="driver/bin" pkg_mod="644" install_mod="644"/>
         <file value="deal_ko.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
         <file value="driver_install.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
         <file value="env_check.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
@@ -12,7 +10,10 @@
         <file value="log_common.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
         <file value="args_parse.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
         <file value="repack_driver.sh" src_path="scripts/package/custom/driver/common/scripts" install_type="run"/>
-        <file value="setenv.bash" src_path="scripts/package/custom/driver/common/scripts" file_type="bash" install_type="run;docker;devel" install_path="driver/bin" pkg_mod="644" install_mod="644"/>
+        <file value="ascend_driver_config.sh" src_path="scripts/package/custom/driver/common/scripts" install_own="root:root" install_mod="500" install_type="run"/>
+        <file value="kmsagent.service" copy_type="delivery" src_path="lib/script" install_own="root:root" install_mod="500" install_type="run"/>
+        <file value="version_cap.map" src_path="scripts/package/custom/driver/ascend950/scripts" install_mod="440"/>
+        <file value="check_tools.conf" src_path="scripts/package/custom/driver/common/scripts" install_type="run" install_mod="440"/>
         <file value="install.sh" src_path="scripts/package/custom/driver/common/scripts"/>
         <file value="uninstall.sh" src_path="scripts/package/custom/driver/common/scripts"/>
         <file value="help.info" src_path="scripts/package/custom/driver/ascend950/scripts" pkg_mod="440" install_mod="440"/>
@@ -35,22 +36,48 @@
         <file value="makeself-header.sh" install_type="run"/>
         <file value="makeself.sh" install_type="run"/>
     </file_info>
+    <dir_info value="topo_files" install_mod="755" install_own="root:root">
+        <path value="driver/topo" install_mod="755"/>
+        <path value="driver/topo/950" install_mod="755"/>
+    </dir_info>
+    <file_info value="topo_files" copy_type="source" src_path="scripts/package/custom/driver/common/topo" dst_path="driver/topo/950"
+        install_path="driver/topo/950" install_own="root:root" install_type="run;docker" install_mod="444">
+        <file value="*" />
+    </file_info>
+    <file_info value="tools" copy_type="source" src_path="scripts/package/custom/driver/common/scripts" dst_path="driver/tools" install_path="driver/tools" pkg_mod="550"
+         install_mod="550" install_own="root:root" install_type="run">
+        <file value="ascend_bug_report.sh" install_own="root:root"/>
+    </file_info>
     <file_info value="device" copy_type="delivery" src_path="lib/device" dst_path="driver/device" install_path="driver/device" install_mod="440" install_own="root:root" install_type="run">
         <file value="itrustee.img"/>
         <file value="ub_port_cfg.bin"/>
+    </file_info>
+    <dir_info value="cert" install_mod="700" install_own="root:root" >
+        <path value="driver/cert" install_mod="700"/>
+        <path value="driver/cert/ca" install_mod="700"/>
+    </dir_info>
+    <file_info value="cert" copy_type="delivery" src_path="lib/cert/ca" dst_path="driver/cert/ca" install_path="driver/cert/ca" install_mod="700" install_own="root:root">
+        <file value="Equipment_Root_CA_2041.pem" install_type="run" install_own="root:root" install_mod="420"/>
+        <file value="IT_Product_CA_2041.pem" install_type="run" install_own="root:root" install_mod="420"/>
+        <file value="RSA_Equipment_Root_CA_2071.pem" install_type="run" install_own="root:root" install_mod="420"/>
+        <file value="Computing_RSA-PSS_Equipment_CA_2071.pem" install_type="run" install_own="root:root" install_mod="420"/>
+        <file value="RSA-PSS_Equipment_Root_CA_2099.pem" install_type="run" install_own="root:root" install_mod="420"/>
+        <file value="Computing_RSA-PSS_Equipment_CA_2099.pem" install_type="run" install_own="root:root" install_mod="420"/>
     </file_info>
     <file_info value="host" copy_type="delivery" src_path="lib" dst_path="driver/host" install_path="driver/host" install_mod="440" install_own="root:root" install_type="run">
         <file value="ts_debug.ko" file_type="ko"/>
         <file value="debug_switch.ko" file_type="ko"/>
         <file value="npu_peermem.ko" file_type="ko"/>
     </file_info>
+    <file_info value="host" copy_type="delivery" src_path="lib" dst_path="driver/host_ub" install_path="driver/host_ub" install_mod="440" install_own="root:root" install_type="run">
+        <file value="ts_debug.ko" file_type="ko" pkg_feature= "ub"/>
+        <file value="debug_switch.ko" file_type="ko" pkg_feature= "ub"/>
+        <file value="npu_peermem.ko" file_type="ko" pkg_feature="ub"/>
+    </file_info>
     <dir_info value="driver" install_mod="550" install_own="root:root" install_type="run">
+        <path value="driver/kernel/debug"/>
         <path value="driver/lib64/inner" install_mod="755"/>
     </dir_info>
-    <file_info value="tools" copy_type="source" src_path="scripts/package/custom/driver/common/scripts" dst_path="driver/tools" install_path="driver/tools" pkg_mod="550"
-         install_mod="550" install_own="root:root" install_type="run">
-        <file value="ascend_bug_report.sh" install_own="root:root"/>
-    </file_info>
     <file_info value="install_scripts" copy_type="delivery" src_path="lib/script" dst_path="driver/script" install_path="driver/script" pkg_mod="550"
          install_mod="550" install_own="root:root" install_type="run">
         <file value="kmsagent_backup_conf.sh" install_type="run"/>
@@ -66,10 +93,16 @@
         install_mod="400" install_own="$username:$usergroup" install_type="run">
         <file value="libssl.so" file_type="shared"/>
         <file value="libcrypto.so" file_type="shared"/>
+        <file value="libssl.so" file_type="shared" dst_path="driver/lib64_ub/inner" install_path="driver/lib64_ub/inner" pkg_feature= "ub"/>
+        <file value="libcrypto.so" file_type="shared" dst_path="driver/lib64_ub/inner" install_path="driver/lib64_ub/inner" pkg_feature= "ub"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64/driver" install_path="driver/script"
         install_mod="400" install_own="$username:$usergroup" install_type="run">
         <file value="kmsagent.conf" file_type="shared"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" install_mod="444" install_type="run;devel;docker">
+        <file value="libdsmi_network.so" file_type="shared"/>
+        <file value="libdsmi_network.so" file_type="shared" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" pkg_feature= "ub"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64/driver" install_path="driver/lib64/common"
         install_mod="400" install_own="$username:$usergroup" install_type="run">
@@ -77,42 +110,26 @@
         <file value="libaivaulttee.so" file_type="shared"/>
         <file value="libkmc.so.25" file_type="shared"/>
         <file value="libsdp.so.25" file_type="shared"/>
-        <file value="libsecurec.so" file_type="shared"/>
-        <file value="libhccntls.so" file_type="shared"/>
-        <file value="libcmscbb.so" file_type="shared"/>
-        <file value="libmbedcrypto.so.16" file_type="shared"/>
-        <file value="libmbedtls.so.21" file_type="shared"/>
-        <file value="libmbedx509.so.7" file_type="shared"/>
+        <file value="libsecurec.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
+        <file value="libcmscbb.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
+        <file value="libmbedcrypto.so.16" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
+        <file value="libmbedtls.so.21" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
+        <file value="libmbedx509.so.7" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
     </file_info>
-    <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" install_mod="444" install_type="run;devel;docker">
-        <file value="libdsmi_network.so" file_type="shared"/>
+    <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/common"
+        install_mod="400" install_own="$username:$usergroup" install_type="run">
+        <file value="libaivault.so" file_type="shared" pkg_feature= "ub"/>
+        <file value="libaivaulttee.so" file_type="shared" pkg_feature= "ub"/>
+        <file value="libkmc.so.25" file_type="shared" pkg_feature= "ub"/>
+        <file value="libsdp.so.25" file_type="shared" pkg_feature= "ub"/>
+        <file value="libsecurec.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
+        <file value="libcmscbb.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
+        <file value="libmbedcrypto.so.16" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
+        <file value="libmbedtls.so.21" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
+        <file value="libmbedx509.so.7" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
     </file_info>
-    <dir_info value="cert" install_mod="700" install_own="root:root" >
-        <path value="driver/cert" install_mod="700"/>
-        <path value="driver/cert/ca" install_mod="700"/>
-    </dir_info>
-    <file_info value="cert" copy_type="delivery" src_path="lib/cert/ca" dst_path="driver/cert/ca" install_path="driver/cert/ca" install_mod="700" install_own="root:root">
-        <file value="Equipment_Root_CA_2041.pem" install_type="run" install_own="root:root" install_mod="420"/>
-        <file value="IT_Product_CA_2041.pem" install_type="run" install_own="root:root" install_mod="420"/>
-        <file value="RSA_Equipment_Root_CA_2071.pem" install_type="run" install_own="root:root" install_mod="420"/>
-        <file value="Computing_RSA-PSS_Equipment_CA_2071.pem" install_type="run" install_own="root:root" install_mod="420"/>
-        <file value="RSA-PSS_Equipment_Root_CA_2099.pem" install_type="run" install_own="root:root" install_mod="420"/>
-        <file value="Computing_RSA-PSS_Equipment_CA_2099.pem" install_type="run" install_own="root:root" install_mod="420"/>
-    </file_info>
-    <dir_info value="topo_files" install_mod="755" install_own="root:root">
-        <path value="driver/topo" install_mod="755"/>
-        <path value="driver/topo/950" install_mod="755"/>
-    </dir_info>
-    <file_info value="topo_files" copy_type="source" src_path="scripts/package/custom/driver/common/topo" dst_path="driver/topo/950"
-        install_path="driver/topo/950" install_own="root:root" install_type="run;docker" install_mod="444">
-        <file value="atlas_350_1.json" />
-        <file value="atlas_350_2.json" />
-        <file value="atlas_350_3.json" />
-        <file value="atlas_950_1.json" />
-        <file value="atlas_950_2.json" />
-        <file value="atlas_850_1.json" />
-        <file value="atlas_850_2.json" />
-        <file value="atlas_850_3.json" />
-        <file value="atlas_850_4.json" />
+    <file_info value="tsd_mutex_cfg" copy_type="source" src_path="scripts/package/driver/ascend950/hdc_mutex" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" install_mod="444" install_own="$root:$root">
+        <file value="sink_file_mutex_*.cfg" pkg_feature= "ub"/>
+        <file value="sink_file_mutex_*.cfg" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" pkg_feature= "ub"/>
     </file_info>
 </config>

@@ -1,3 +1,6 @@
 # The last line records the latest hardware base version. (e.g. driver_hw_base_version,driver_version)
 235,24.0.rc2
 236,24.1.rc3
+237,25.5.0
+238,26.1.0
+239,26.2.0

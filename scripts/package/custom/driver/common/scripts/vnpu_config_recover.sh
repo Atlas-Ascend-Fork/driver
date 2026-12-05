@@ -63,6 +63,9 @@ if [ x"$username" = x"" ]; then
     username=HwHiAiUser
     usergroup=HwHiAiUser
 fi
+if [ -f "${Driver_Install_Path_Param}"/driver/script/specific_func.inc ];then
+    . "${Driver_Install_Path_Param}"/driver/script/specific_func.inc
+fi
 
 function check_conf_path_and_phy_id()
 {
@@ -91,6 +94,72 @@ function check_conf_path_and_phy_id()
     return 0
 }
 
+function get_pci_info() {
+    local bdf="" bdfs=() i=0
+
+    dev_nums=0
+    for bdf in $(ls /sys/bus/pci/devices/)
+    do
+        cat /sys/bus/pci/devices/${bdf}/vendor 2>/dev/null | grep -Ewq "${vendor_bdf}" || continue
+        cat /sys/bus/pci/devices/${bdf}/device 2>/dev/null | grep -Ewq "${device_bdf}" || continue
+        [ -e /sys/bus/pci/devices/${bdf}/physfn ] && continue
+        # 0x0110: it means that the chip is recognized as 1 on the OS PCI bus but 2 on the device management driver.
+        cat /sys/bus/pci/devices/${bdf}/subsystem_device 2>/dev/null | grep -wq "0x0110" && dev_nums=$(expr ${dev_nums} + 1)
+        dev_nums=$(expr ${dev_nums} + 1)
+        # to get all bdfs
+        bdfs[${i}]="${bdf}"
+        i=$(expr ${i} + 1)
+    done
+    log "vnpu_config_recover [${phy_id}]dev_nums=[${dev_nums}] and bdfs=[${bdfs[*]}]"
+
+    return 0
+}
+
+function is_device_startup()
+{
+    local drv_upgrade_tool="${Driver_Install_Path_Param}/driver/tools/upgrade-tool"
+    local davinci_ok_count
+
+    [ -e /dev/davinci${phy_id} ] || { log "[${phy_id}] /dev/davinci${phy_id} not exist.";return 1;}
+
+    get_pci_info
+    davinci_ok_count=$({ timeout 8s "${drv_upgrade_tool}" --device_index -1 --boot_status 2>/dev/null;}|grep "boot status:16"|wc -l)
+    if [ ${dev_nums} -ne ${davinci_ok_count} ]; then
+        log "vnpu_config_recover [${phy_id}]wait device start: ${dev_nums} not equal ${davinci_ok_count}."
+        return 1
+    fi
+
+    log "vnpu_config_recover [${phy_id}]wait device start done, device count: ${dev_nums}."
+    return 0
+}
+
+function wait_for_single_device_ready()
+{
+    local drv_upgrade_tool="${Driver_Install_Path_Param}/driver/tools/upgrade-tool"
+    local i=0 max=32
+
+    if [ ! -f "${drv_upgrade_tool}" ]; then
+        log "vnpu_config_recover.sh [${phy_id}]The [${drv_upgrade_tool}] doesn't exist and skip here."
+        return 0
+    fi
+
+    # it will wait 5*32=160s for all devices booting into OS.
+    # the wait-time is same as firmware-upgrade.
+    for i in $(seq 1 ${max})
+    do
+        # if first times sleep 5s here, it will get reliable dev_nums.
+        sleep 5
+        log "vnpu_config_recover [${phy_id}]It is [$i] times for wait_for_single_device_ready."
+        if is_device_startup; then
+            log "[${phy_id}]wait_for_single_device_ready success."
+            return 0
+        fi
+    done
+
+    log "vnpu_config_recover [${phy_id}]wait_for_single_device_ready timed out."
+    return 1
+}
+
 function ismod_ipmi_driver()
 {
     local has_find=0
@@ -105,7 +174,7 @@ function ismod_ipmi_driver()
         return 1
     fi
 
-    sleep 1
+    wait_for_single_device_ready
     card_id_cur=`/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "NPU ID" |  awk -F ':' '{print $2}'`
     chip_id_cur=`/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "Chip ID" |  awk -F ':' '{print $2}'`
     local board_id_cur=$(/usr/local/sbin/npu-smi info -t board -i ${card_id_cur} -c ${chip_id_cur} | grep "Board ID" |  awk -F ': ' '{print $2}')
@@ -196,9 +265,9 @@ function config_recover()
     local vgroup_id=0
     local start=0
     local end=0
-    local max_retries=20 
-    local retry_interval=1  
-    local retry_count=0 
+    local max_retries=60 # 定义最大重试次数
+    local retry_interval=1  # 每次重试间隔 1 秒
+    local retry_count=0 # 初始化计数器
 
     cat "${VNPU_CONF}" | while read cfg_line
     do
@@ -217,24 +286,28 @@ function config_recover()
                 vnpu_id=`echo ${cmd_info} | awk -F ' ' '{print $12}'`
                 vgroup_sign=`echo ${cmd_info} | awk -F ' ' '{print $13}'`
                 vgroup_id=`echo ${cmd_info} | awk -F ' ' '{print $14}'`
-
+                # 循环获取 card_id_cur 和 chip_id_cur，直到获取成功或达到最大重试次数
                 while [ -z "$card_id_cur" ] || [ -z "$chip_id_cur" ]; do
+                    # 检查是否达到最大重试次数
                     if [ $retry_count -ge $max_retries ]; then
                         log "Error: Failed to get card_id_cur or chip_id_cur for phy_id ${phy_id} after ${max_retries} retries."
-                        break  
+                        break  # 超出最大重试次数，退出 while 循环
                     fi
 
+                    # 尝试获取 card_id_cur 和 chip_id_cur
                     card_id_cur=$(/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "NPU ID" | awk -F ':' '{print $2}' | xargs)
                     chip_id_cur=$(/usr/local/sbin/npu-smi info -t phyid-remap -p ${phy_id} | grep "Chip ID" | awk -F ':' '{print $2}' | xargs)
 
+                    # 如果仍然为空，记录警告并等待一段时间后重试
                     if [ -z "$card_id_cur" ] || [ -z "$chip_id_cur" ]; then
                         log "Warning: card_id_cur or chip_id_cur is empty for phy_id ${phy_id}. Retrying... (Attempt ${retry_count}/${max_retries})"
                         sleep $retry_interval
                     fi
 
+                    # 增加重试计数器
                     retry_count=$((retry_count + 1))
                 done
-
+                # 区分310P场景和其他场景持久化，只有310P场景切分命令涉及-g参数
                 if [ "$vgroup_sign" == "-g" ];then
                     cmd_info="npu-smi set -t create-vnpu -i ${card_id_cur} -c ${chip_id_cur} -f ${vnpu_config} -v ${vnpu_id} -g ${vgroup_id}"
                 else
@@ -247,7 +320,7 @@ function config_recover()
                     log "wait_device_ready /dev/davinci${phy_id} failed."
                     continue
                 fi
-
+                # device侧tsd任务启动比较慢，失败情况，增加重试
                 for ((j = 0; j <= 4; j++))
                 do
                     /usr/local/sbin/${cmd_info}

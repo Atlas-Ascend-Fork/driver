@@ -28,6 +28,7 @@ targetdir=/usr/local/Ascend/driver
 ASCEND_DRIVER_CFG_FILE="/etc/ascend_driver.conf"
 ASCEND_DRIVER_SETUP_SCRIPT="ascend_driver_config.sh"
 KMSAGENT_CONFIG_ITEM="kmsagent"
+davinci_num_file="/var/log/davinci_num.log"
 
 [ ! -d "${ASCEND_SECLOG}" ] && mkdir -m 750 -p "${ASCEND_SECLOG}"
 touch $log_name $file_info_name
@@ -292,6 +293,38 @@ clean_white_proc_cfg() {
     fi
 }
 
+init_signature_configuration() {
+ 
+    if [ ! -d "/var/asdrv" ]; then
+        mkdir -p /var/asdrv
+        chmod 750 /var/asdrv
+    fi
+ 
+    devids=({0..63} {100..1123})
+    for devid in "${devids[@]}"; do
+       if [ ! -f "/var/asdrv/dev${devid}/device-sw-plugin/verify/flag" ];then
+           mkdir -p /var/asdrv/dev${devid}
+           chmod 750 /var/asdrv/dev${devid}
+ 
+           mkdir -p /var/asdrv/dev${devid}/device-sw-plugin
+           chmod 750 /var/asdrv/dev${devid}/device-sw-plugin
+ 
+           mkdir -p /var/asdrv/dev${devid}/device-sw-plugin/verify
+           chmod 750 /var/asdrv/dev${devid}/device-sw-plugin/verify
+ 
+		   echo "verify_flag=5" > "/var/asdrv/dev${devid}/device-sw-plugin/verify/flag";
+           touch "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+		   chmod 640 "/var/asdrv/dev${devid}/device-sw-plugin/verify/flag";
+           chmod 640 "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+        fi  
+ 
+       if [ ! -f "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate" ];then
+           touch "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+           chmod 640 "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+        fi 
+    done
+}
+
 servers_start() {
     clean_servers_log
     clean_white_proc_cfg
@@ -300,6 +333,7 @@ servers_start() {
     fi
     if [ -d "$targetdir"/driver/tools ];then
         changeDavinciMode
+        echo -e "all_davinci_num=$g_dev_linked_nums\nscan_davinci_num=$g_online_dev_num" > $davinci_num_file
         changeDvppCmdlistMode
         # toolchain servers
         set_sock_option
@@ -336,6 +370,8 @@ servers_start() {
             fi
         fi
     fi
+
+    init_signature_configuration
 
     return 0
 }

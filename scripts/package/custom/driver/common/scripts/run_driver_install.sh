@@ -88,7 +88,87 @@ check_is_support_dkms()
     export DKMS_SUPPORT=y 
     return 0 
 }
+check_ascend_mode()
+{
+    if cat /proc/self/cgroup | grep "docker" > /dev/null 2>&1 || [[ -f "/.dockerenv" ]]; then
+        cp -rf /etc/ascend_mode/* /etc/
+        return 0
+    fi
+    [[ -f "/etc/ascend_ub_mode" ]] && rm -rf /etc/ascend_ub_mode
+    [[ -f "/etc/ascend_pcie_mode" ]] && rm -rf /etc/ascend_pcie_mode
+    local dmi_output
+    if dmi_output=$(dmidecode -t 131 2>/dev/null); then
+        hex_data=$(echo "${dmi_output}" | awk '/Header and Data:/{found=1;next} /^Strings:/{found=0} found{for(i=1;i<=NF;i++)printf "%s ",$i}')
+        flag=$(echo "${hex_data}" | awk '{print $5}')
+        mesh_type=$(echo "${hex_data}" | awk '{print $9}')
+    elif dmi_output=$("${sourcedir}/tools/parse_type131" 2>/dev/null); then
+        flag=$(echo "${dmi_output}" | grep "Flag" | grep -oE '0x[0-9A-Fa-f]{2}' | head -1 | sed 's/0x//')
+        mesh_type=$(echo "${dmi_output}" | grep "Mesh_Type" | grep -oE '0x[0-9A-Fa-f]{2}' | head -1 | sed 's/0x//')
+    fi
 
+    if [[ "${flag}" == "FF" ]]; then
+        echo "check_ascend_mode: BMC communication failure!"
+        exit 1
+    fi
+
+    mkdir -p /etc/ascend_mode
+    if echo "${dmi_output}" | grep -q "UB INFO" && [[ "${mesh_type}" =~ ^(00|01|02|03|08|09)$ ]]; then
+        touch /etc/ascend_ub_mode && chmod 440 /etc/ascend_ub_mode
+        touch /etc/ascend_mode/ascend_ub_mode && chmod 440 /etc/ascend_mode/ascend_ub_mode
+    else
+        touch /etc/ascend_pcie_mode && chmod 440 /etc/ascend_pcie_mode
+        touch /etc/ascend_mode/ascend_pcie_mode && chmod 440 /etc/ascend_mode/ascend_pcie_mode
+    fi
+}
+ 
+deal_pcie_ub_dir() {
+    local has_ub=n
+    local has_pcie=n
+ 
+    [[ -f "/etc/ascend_ub_mode" ]] && has_ub=y
+    [[ -f "/etc/ascend_pcie_mode" ]] && has_pcie=y
+ 
+    if [[ "${has_ub}" = "${has_pcie}" ]]; then
+        log "[ERROR]ascend mode conflict: ub=${has_ub}, pcie=${has_pcie}"
+        exit 1
+    fi
+ 
+    local csv_path="$sourcedir/../filelist.csv"
+    if [ "${PACKAGE_TYPE}" != "run" ]; then
+        csv_path="$targetdir/script/filelist.csv"
+    fi
+ 
+    if [[ "${has_pcie}" = "y" ]]; then
+        if [[ -d "$sourcedir/host_driver_binary/pcie" ]]; then
+            rm -rf "$sourcedir/host_driver_binary/ub" && find "$sourcedir/host_driver_binary/pcie" -mindepth 1 -maxdepth 1 -exec mv -t "$sourcedir/host_driver_binary/" {} + && rmdir "$sourcedir/host_driver_binary/pcie"
+        fi
+        if [[ -f "${csv_path}" ]]; then
+            sed -i '/copy,driver\/host_ub\//d; /copy,driver\/lib64_ub\//d' "${csv_path}"
+            sed -i '/specific_func_ub\.inc/d' "${csv_path}"
+        fi
+        if grep -q "FEATURE_HD_CONNECT_IS_UB" "$sourcedir"/script/feature.conf; then
+            sed -i 's/FEATURE_HD_CONNECT_IS_UB=.*/FEATURE_HD_CONNECT_IS_UB=n/' "$sourcedir/script/feature.conf"
+            feature_hd_connect_is_ub=n
+        fi
+    else
+        rm -rf "$sourcedir/host" && cp -r "$sourcedir/host_ub" "$sourcedir/host"
+        rm -rf "$sourcedir/lib64" && cp -r "$sourcedir/lib64_ub" "$sourcedir/lib64"
+        if [[ -d "$sourcedir/host_driver_binary/ub" ]]; then
+            rm -rf "$sourcedir/host_driver_binary/pcie" && find "$sourcedir/host_driver_binary/ub" -mindepth 1 -maxdepth 1 -exec mv -t "$sourcedir/host_driver_binary/" {} + && rmdir "$sourcedir/host_driver_binary/ub"
+        fi
+        if [[ -f "${csv_path}" ]]; then
+            sed -i '/copy,driver\/host\//d; /copy,driver\/lib64\//d' "${csv_path}"
+            sed -i 's/driver\/host_ub/driver\/host/g; s/driver\/lib64_ub/driver\/lib64/g' "${csv_path}"
+            sed -i '/specific_func_ub\.inc/d' "${csv_path}"
+        fi
+        if grep -q "FEATURE_HD_CONNECT_IS_UB" "$sourcedir"/script/feature.conf; then
+            sed -i 's/FEATURE_HD_CONNECT_IS_UB=.*/FEATURE_HD_CONNECT_IS_UB=y/' "$sourcedir/script/feature.conf"
+            feature_hd_connect_is_ub=y
+        fi
+        rm -rf "$sourcedir/script/specific_func.inc" && cp "$sourcedir/script/specific_func_ub.inc" "$sourcedir/script/specific_func.inc"
+    fi
+}
+ 
 chattrDriver() {
     chattr +i "$Driver_Install_Path_Param"/*.sh > /dev/null 2>&1
     chattr -R +i "$Driver_Install_Path_Param"/driver/* > /dev/null 2>&1
@@ -149,8 +229,11 @@ update_targetdir() {
 
 
 device_crl_create() {
-    if [ -e $crldir/$crlFile ]; then
-        ln -sf $crldir/$crlFile "$targetdir"/device
+    if [ -e "$crldir/$crlFile" ]; then
+        if [ -L "$targetdir"/device ]; then
+            rm -f "$targetdir"/device >& /dev/null
+        fi
+        ln -sf "$crldir/$crlFile" "$targetdir"/device >& /dev/null
         log "[INFO]create softlink for $crldir/$crlFile"
     fi
 }
@@ -224,7 +307,7 @@ chcon_for_selinux(){
     if getenforce >/dev/null 2>&1;then
         for single_ko in $(echo "${g_kos}" | grep "ko$")
         do
-           if [ -e ${sys_path}/${single_ko}* ]; then
+           if ls ${sys_path}/${single_ko}* >/dev/null 2>&1; then
                 chcon -t modules_object_t ${sys_path}/${single_ko}* >>/dev/null 2>&1 || log "[INFO]chcon modules_object_t for ${single_ko}: $?"
                 setFileChmod -f 440 ${sys_path}/${single_ko}*
            fi
@@ -387,6 +470,47 @@ set_conf_for_dracut() {
     return 0
 }
 
+set_modprobe_softdep_conf() {
+    [ "${no_kernel_flag}" = "y" ] && return 0
+ 
+    if [ ! -f "${targetdir}"/host/ubdevshm.ko ] && ! modinfo ubdevshm > /dev/null 2>&1; then
+        log "[INFO]ubdevshm.ko not found, skip set_modprobe_softdep_conf"
+        return 0
+    fi
+ 
+    local modprobe_dir="/etc/modprobe.d"
+    local conf_file="${modprobe_dir}/ubdevshm.conf"
+ 
+    if [ ! -d "${modprobe_dir}" ]; then
+        mkdir -p "${modprobe_dir}" 2>/dev/null
+        if [ $? -ne 0 ]; then
+            log "[WARNING]mkdir -p ${modprobe_dir} failed, skip set_modprobe_softdep_conf"
+            return 0
+        fi
+        setFileChmod -f 755 "${modprobe_dir}"
+    fi
+ 
+    # rewrite idempotently so reinstall/upgrade always reflects current state
+    cat > "${conf_file}" 2>/dev/null <<EOF
+# Generated by Ascend driver install. Do not edit manually.
+# asdrv_svm resolves ubdevshm symbols at runtime via __ka_system_symbol_get,
+# so an explicit modprobe softdep is required to ensure ubdevshm is loaded
+# before asdrv_svm (depmod cannot infer this dependency from modules.dep).
+softdep asdrv_svm pre: ubdevshm
+EOF
+    if [ $? -ne 0 ]; then
+        log "[WARNING]write ${conf_file} failed, skip set_modprobe_softdep_conf"
+        return 0
+    fi
+    setFileChmod -f 440 "${conf_file}"
+ 
+    # make kmod/modprobe pick up the new config immediately
+    which depmod >/dev/null 2>&1 && depmod -a > /dev/null 2>&1
+ 
+    log "[INFO]set softdep asdrv_svm pre: ubdevshm in ${conf_file} success"
+    return 0
+}
+
 clr_hdcd_dir() {
     if [ -d /var/log/npu/hdcd ]; then
        rm -rf /var/log/npu/hdcd &
@@ -459,6 +583,14 @@ load_ub_mgmt() {
     fi
 }
 
+get_connect_type() {
+    if [ $feature_hd_connect_is_ub = y ]; then
+        connect_type="ub"
+    else
+        connect_type="pcie"
+    fi
+}
+
 # start!
 installPathParam="$1"
 installType="$2"
@@ -468,6 +600,8 @@ no_kernel_flag=n
 percent=0
 weight=100
 
+check_ascend_mode
+deal_pcie_ub_dir
 . $sourcedir/script/file_copy.sh
 update_targetdir "$installPathParam"
 if [ "$installType"x = "devel"x ]; then
@@ -492,15 +626,16 @@ show_path
 check_is_support_dkms
 
 if [ "${DKMS_SUPPORT}" = "y" ]; then
-    . $sourcedir/script/os_adapt.sh
-    set_os_custom_compile
+    if [ "$installType"x != "docker"x ]; then
+        . $sourcedir/script/os_adapt.sh
+    fi
 fi
 
 . $sourcedir/script/specific_func.inc
 
 if [ "${DKMS_SUPPORT}" = "y" ]; then
-    . $sourcedir/script/dkms_check.sh
-    drv_dkms_env_check
+. $sourcedir/script/dkms_check.sh
+drv_dkms_env_check
     if [ $? -ne 0 ];then
         drvColorEcho "[ERROR]\033[31mDrv_dkms_env_check failed, details in : $logFile \033[0m"
         changeMode
@@ -508,6 +643,7 @@ if [ "${DKMS_SUPPORT}" = "y" ]; then
     fi
 fi
 
+get_connect_type
 progress_bar $percent $weight 10
 driver_file_copy
 if [ $? -ne 0 ];then
@@ -581,6 +717,8 @@ fi
 
 # make drivers not repack in initrd-img.
 set_conf_for_dracut
+# write modprobe softdep so asdrv_svm loads after ubdevshm
+set_modprobe_softdep_conf
 #to set driver ko for selinux
 chcon_for_selinux
 
@@ -596,7 +734,7 @@ if [ $no_kernel_flag = n ]; then
 fi
 
 progress_bar $percent $weight 90
-# config pcie vnic mac addr
+# config pcie vnic mac address
 pcivnic_mac_set
 changeMode
 

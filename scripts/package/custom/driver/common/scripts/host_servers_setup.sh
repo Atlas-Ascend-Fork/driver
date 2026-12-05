@@ -89,6 +89,18 @@ servers_autostart_centos() {
         chkconfig --add host_sys_init.sh >/dev/null 2>&1
         chkconfig host_sys_init.sh on
 
+        # override systemd default 5min timeout for SysV compat service
+        if command -v systemctl >/dev/null 2>&1; then
+            mkdir -p /etc/systemd/system/host_sys_init.service.d
+            cat > /etc/systemd/system/host_sys_init.service.d/override.conf << 'EOF'
+[Service]
+TimeoutStartSec=10min
+TimeoutStopSec=10min
+EOF
+            systemctl daemon-reload >/dev/null 2>&1
+            log "[INFO]set host_sys_init systemd timeout to 10min"
+        fi
+
         log "[INFO]server($target_path/host_sys_init.sh) setup success"
                 getenforce 2>/dev/null | grep -i "enforcing" >/dev/null 2>&1 && selinux_flag=1
                 if [ $selinux_flag -eq 1 ];then
@@ -134,7 +146,10 @@ bin_config() {
     nnnode_bin="${Driver_Install_Path_Param%*/}"/runtime/bin/nnnodeExp
     if [ -f "$nnnode_bin" ];then
         rm -rf /usr/bin/nnnode_bin >>/dev/null 2>&1
-        ln -sf "$nnnode_bin" /usr/bin/nnnodeExp
+        if [ -L /usr/bin/nnnodeExp ]; then
+            rm -f /usr/bin/nnnodeExp >& /dev/null
+        fi
+        ln -sf "$nnnode_bin" /usr/bin/nnnodeExp >& /dev/null
     fi
 
     hccn_bin="${Driver_Install_Path_Param%*/}"/driver/tools/hccn_tool
@@ -157,7 +172,7 @@ HostOsVersion=unknown
 . "$Driver_Install_Path_Param"/driver/script/common_func.inc
 get_system_info
 release_os=$HostOsName
-release_version=$HostOsVersion
+release_version="${HostOsVersion%% *}"
 
 version_lt() { test "$(echo "$@" | tr " " "\n" | sort -rV | head -n 1)" != "$1"; }
 
