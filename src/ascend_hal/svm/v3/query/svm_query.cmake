@@ -17,9 +17,21 @@ file(GLOB SVM_QUERY_HOST_SRCS
 )
 
 list(APPEND SVM_SRC_FILES ${SVM_QUERY_HOST_SRCS})
-list(APPEND SVM_SRC_INC_FILES
+list(APPEND SVM_SRC_INC_DIRS
     ${SVM_QUERY_DIR}
     ${SVM_QUERY_DIR}/get_mem_size/client/
     ${SVM_QUERY_DIR}/get_mem_token_info/
     ${SVM_QUERY_DIR}/pci_adapt/
 )
+
+if (${ENABLE_UBE})
+file(GLOB SVM_QUERY_UB_ADAPT_SRCS
+    ${SVM_QUERY_DIR}/ub_adapt/*.c
+)
+
+list(APPEND SVM_SRC_FILES ${SVM_QUERY_UB_ADAPT_SRCS})
+list(APPEND SVM_SRC_INC_DIRS
+    ${SVM_QUERY_DIR}/ub_adapt/
+)
+endif()
+

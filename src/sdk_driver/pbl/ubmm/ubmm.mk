@@ -19,6 +19,8 @@ EXTRA_CFLAGS += -I$(DRIVER_SOURCE_DIR)/kernel_adapt/include
 EXTRA_CFLAGS += -I$(DRIVER_HAL_INC_DIR)
 EXTRA_CFLAGS += -I$(DRIVER_SOURCE_DIR)/pbl/ubmm
 
+EXTRA_CFLAGS += -DCFG_FEATURE_KA_ALLOC_INTERFACE
+
 ifeq ($(ENABLE_UBE),true)
     $(MODULE_NAME)-objs += ubmm/ubmm_map.o
     $(MODULE_NAME)-objs += ubmm/ubmm_uba.o

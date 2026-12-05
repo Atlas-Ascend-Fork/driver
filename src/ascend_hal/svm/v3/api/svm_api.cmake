@@ -15,12 +15,14 @@ if(${PRODUCT_SIDE} STREQUAL host)
         ${SVM_API_DIR}/*.c
         ${SVM_API_DIR}/master/*.c
         ${SVM_API_DIR}/master/task_group/*.c
+        ${SVM_API_DIR}/master/svm_mwl/*.c
     )
 
     list(APPEND SVM_SRC_FILES ${SVM_API_HOST_SRCS})
     list(APPEND SVM_SRC_INC_DIRS
         ${SVM_API_DIR}/master/
         ${SVM_API_DIR}/master/task_group/
+        ${SVM_API_DIR}/master/svm_mwl/
     )
 else ()
     file(GLOB SVM_API_DEVICE_SRCS
