@@ -42,7 +42,15 @@
     </dir_info>
     <file_info value="topo_files" copy_type="source" src_path="scripts/package/custom/driver/common/topo" dst_path="driver/topo/950"
         install_path="driver/topo/950" install_own="root:root" install_type="run;docker" install_mod="444">
-        <file value="*" />
+        <file value="atlas_350_1.json"/>
+        <file value="atlas_350_2.json"/>
+        <file value="atlas_350_3.json"/>
+        <file value="atlas_850_1.json"/>
+        <file value="atlas_850_2.json"/>
+        <file value="atlas_850_3.json"/>
+        <file value="atlas_850_4.json"/>
+        <file value="atlas_950_1.json"/>
+        <file value="atlas_950_2.json"/>
     </file_info>
     <file_info value="tools" copy_type="source" src_path="scripts/package/custom/driver/common/scripts" dst_path="driver/tools" install_path="driver/tools" pkg_mod="550"
          install_mod="550" install_own="root:root" install_type="run">

@@ -13,7 +13,7 @@ set(DRIVER_DEVICE_SERVER "https://ascend.devcloud.huaweicloud.com/artifactory/ca
 if(${PRODUCT} STREQUAL ascend950)
     set(DRIVER_DEVICE_VERSION "9.2.0")
     set(DRIVER_DEVICE_PACK_VERSION "25.10.rc1.2")
-    set(DRIVER_DEVICE_DATE "20261127184404263")
+    set(DRIVER_DEVICE_DATE "20261127184404264")
 else()
     set(DRIVER_DEVICE_VERSION "9.2.0")
     set(DRIVER_DEVICE_PACK_VERSION "9.2.0")
@@ -128,10 +128,6 @@ function(get_driver_device)
         if(CO_PACKAGE)
             add_custom_target(extract_driver_device_ub ALL
                 COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib_ub
-                # stub ub: copy entire lib64 directory tree to lib64_ub
-                COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib64_ub
-                COMMAND ${CMAKE_COMMAND} -E copy_directory ${DRV_DEV_ARCHIVE_PREFIX}/lib64 ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub
-
                 COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub/driver/sink_file_mutex_*.cfg ${CMAKE_BINARY_DIR}/lib_ub/
                 COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub/driver/libascend_kms.so ${CMAKE_BINARY_DIR}/lib_ub/
                 DEPENDS extract_driver_device_pre
