@@ -96,6 +96,7 @@ target_compile_definitions(dms_obj PRIVATE
     # ub
 
     # udis
+    CFG_FEATURE_UDIS_UTIL_FROM_TS
 
     # vdev
 )

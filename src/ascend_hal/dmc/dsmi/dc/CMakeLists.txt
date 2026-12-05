@@ -76,7 +76,6 @@ target_compile_definitions(drvdsmi_host PRIVATE
     $<$<IN_LIST:${PRODUCT},${support_ccpu_usr_cert_config_host_list}>:CFG_FEATURE_SUPPORT_CCPU_USR_CERT_CONFIG>
     $<$<IN_LIST:${PRODUCT},${product_910b}>:CFG_FEATURE_NEW_EVENT_CODE>
     $<$<IN_LIST:${PRODUCT},${product_950_series}>:CFG_FEATURE_NEW_EVENT_CODE>
-    $<$<IN_LIST:${PRODUCT},${product_950_series}>:CFG_FEATURE_NETWORK_UNIC>
     $<$<IN_LIST:${PRODUCT},${support_roce_network_list}>:CFG_FEATURE_NETWORK_ROCE>
     $<$<IN_LIST:${PRODUCT},${dms_architecture_v1}>:CFG_FEATURE_DMS_ARCH_V1>
     $<$<STREQUAL:${PRODUCT},ascend910B>:CFG_FEATURE_PCIE_LINK_ERROR_INFO>

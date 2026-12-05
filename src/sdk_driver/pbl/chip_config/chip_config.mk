@@ -26,6 +26,7 @@ ifneq ($(filter $(PRODUCT), ascend910B),)
 endif
 
 ifneq ($(filter $(PRODUCT), ascend950),)
+    EXTRA_CFLAGS += -DCFG_FEATURE_KA_ALLOC_INTERFACE
     EXTRA_CFLAGS += -DCFG_FEATURE_HOST_LOG
 endif
 

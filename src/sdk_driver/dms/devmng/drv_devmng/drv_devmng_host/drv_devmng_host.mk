@@ -53,7 +53,6 @@ asdrv_dms-y += $(BUILD_PREFIX_DIR)/devdrv_manager_pid_map.o
 asdrv_dms-y += $(BUILD_PREFIX_DIR)/devdrv_manager_pid_map_adapt.o
 asdrv_dms-y += devmng/drv_devmng/drv_devmng_common/devdrv_pcie.o
 asdrv_dms-y += devmng/drv_devmng/drv_devmng_common/dev_mnt_vdevice.o
-asdrv_dms-y += $(BUILD_PREFIX_DIR)/devdrv_chip_dev_map.o
 asdrv_dms-y += $(BUILD_PREFIX_DIR)/devdrv_manager.o
 asdrv_dms-y += $(BUILD_PREFIX_DIR)/devdrv_manager_msg.o
 asdrv_dms-y += $(BUILD_PREFIX_DIR)/devdrv_pm.o
