@@ -74,7 +74,7 @@ clean_build() {
 clean_build_out_all() {
   [ -d "${BUILD_OUT_PATH}" ] && rm -rf "${BUILD_OUT_PATH}"
 
-  local default_dirs=("build" "scripts/package/common/py/__pycache__" "src/sdk_driver/kernel_adapt/conftest/kernel" "scripts/package/common/py/utils/__pycache__")
+  local default_dirs=("build" "build_ub" "scripts/package/common/py/__pycache__" "src/sdk_driver/kernel_adapt/conftest/kernel" "scripts/package/common/py/utils/__pycache__")
   local extra_dirs=("${default_dirs[@]}")
   for dir_name in "${extra_dirs[@]}";do
     [ -d "${dir_name}" ] && rm -rf "${dir_name}" 2>/dev/null || true
@@ -197,6 +197,8 @@ prepare_src()
   mv ./src/sdk_driver/dms/devmng/product/dms_product.mk ./src/sdk_driver/dms/devmng/product/dms_product.mk.org
   mv ./scripts/package/driver/ascend910_93/scripts/specific_func.inc ./scripts/package/driver/ascend910_93/scripts/specific_func.inc.org
   mv ./scripts/package/driver/ascend910B/scripts/specific_func.inc ./scripts/package/driver/ascend910B/scripts/specific_func.inc.org
+  mv ./scripts/package/driver/ascend950/scripts/specific_func.inc ./scripts/package/driver/ascend950/scripts/specific_func.inc.org
+  mv ./scripts/package/driver/ascend950/scripts/specific_func_ub.inc ./scripts/package/driver/ascend950/scripts/specific_func_ub.inc.org
   mv ./scripts/package/driver/ascend910B/scripts/sys_version/sys_version.conf scripts/package/driver/ascend910B/scripts/sys_version/sys_version.conf.org
   mv ./scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf.org
   mv scripts/package/driver/common/conf/itf_ver.conf scripts/package/driver/common/conf/itf_ver.conf.org
@@ -213,9 +215,9 @@ prepare_src()
     python3 ./scripts/package/custom/copy_xml.py scripts/package/driver/ascend950/driver.xml scripts/package/custom/driver/ascend950/driver_atlas.xml
     COMPATIBLE_VERSION=$(grep -rn "ascend950" scripts/package/custom/driver/common/compatible_version.conf | cut -d":" -f3)
     cp scripts/package/custom/driver/ascend950/scripts/sys_version/sys_version.conf scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf
+    cp scripts/package/custom/driver/ascend950/scripts/specific_func.inc scripts/package/driver/ascend950/scripts/specific_func.inc
+    cp scripts/package/custom/driver/ascend950/scripts/specific_func_ub.inc scripts/package/driver/ascend950/scripts/specific_func_ub.inc
     PACKAGE_VERSION=$(cat scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf)
-    mkdir -p scripts/package/driver/ascend950/hdc_mutex
-    for it in `seq 0 15`; do echo -n -e $it >scripts/package/driver/ascend950/hdc_mutex/sink_file_mutex_$it.cfg; done
   else
     if [ "${ASCEND910_93_EX}" = "TRUE" ]; then
       cp scripts/package/custom/driver/ascend910_93/scripts/specific_func.inc scripts/package/driver/ascend910_93/scripts/specific_func.inc
@@ -257,13 +259,14 @@ clean_src()
   mv ./src/sdk_driver/dms/devmng/product/dms_product.mk.org ./src/sdk_driver/dms/devmng/product/dms_product.mk
   mv ./scripts/package/driver/ascend910_93/scripts/specific_func.inc.org ./scripts/package/driver/ascend910_93/scripts/specific_func.inc
   mv ./scripts/package/driver/ascend910B/scripts/specific_func.inc.org ./scripts/package/driver/ascend910B/scripts/specific_func.inc
+  mv ./scripts/package/driver/ascend950/scripts/specific_func.inc.org ./scripts/package/driver/ascend950/scripts/specific_func.inc
+  mv ./scripts/package/driver/ascend950/scripts/specific_func_ub.inc.org ./scripts/package/driver/ascend950/scripts/specific_func_ub.inc
   mv scripts/package/driver/ascend910B/driver.xml.org scripts/package/driver/ascend910B/driver.xml
   mv scripts/package/driver/ascend950/driver.xml.org scripts/package/driver/ascend950/driver.xml
   mv scripts/package/driver/ascend910B/scripts/sys_version/sys_version.conf.org scripts/package/driver/ascend910B/scripts/sys_version/sys_version.conf
   mv scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf.org scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf
   mv scripts/package/driver/common/conf/itf_ver.conf.org scripts/package/driver/common/conf/itf_ver.conf
   rm -f scripts/package/custom/version.info
-  rm -rf scripts/package/driver/ascend950/hdc_mutex
   popd
 }
 
@@ -305,10 +308,12 @@ build_check_with_ube()
 # create build path
 build_npu_driver()
 {
+  local BUILD_DIR="$1"
+
   echo "create build directory and build npu_driver"
-  export PROJECT_VERSION=$(cat scripts/package/driver/${PRODUCT}/scripts/sys_version/sys_version.conf)
-  mk_dir "${BUILD_PATH}"
-  cd "${BUILD_PATH}"
+  export PROJECT_VERSION=$(cat ${BASE_PATH}/scripts/package/driver/${PRODUCT}/scripts/sys_version/sys_version.conf)
+  mk_dir "${BUILD_DIR}"
+  cd "${BUILD_DIR}"
 
   if [ "$THREAD_NUM" -gt "$CORE_NUMS" ]; then
     echo "compile thread num:$THREAD_NUM over core num:$CORE_NUMS, adjust to core num"
@@ -347,10 +352,10 @@ build_npu_driver()
 
   if [ "${PRODUCT}" = "ascend950" ] && [ "${ENABLE_UBE}" = "TRUE" ]; then
     CMAKE_ARGS="${CMAKE_ARGS} -DENABLE_UBE=true"
-    build_check_with_ube
-    if [ $? -ne 0 ]; then
-      return 1
-    fi
+  fi
+
+  if [ "${CO_PACKAGE}" = "TRUE" ]; then
+    CMAKE_ARGS="${CMAKE_ARGS} -DCO_PACKAGE=true"
   fi
 
   CMAKE_ARGS="${CMAKE_ARGS} -DPRODUCT=${PRODUCT} -DBUILD_COMPONENT=${BUILD_COMPONENT} ${VERBOSE} -DCANN_3RD_LIB_PATH=${CANN_3RD_LIB_PATH}"
@@ -371,8 +376,8 @@ build_npu_driver()
     TARGET="driver_compat"
   fi
 
-  mkdir -p ${BUILD_PATH}/lib/tools/
-  echo $(date "+%Y-%m-%d 00:00:00") > ${BUILD_PATH}/lib/tools/build.info
+  mkdir -p ${BUILD_DIR}/lib/tools/
+  echo $(date "+%Y-%m-%d 00:00:00") > ${BUILD_DIR}/lib/tools/build.info
   make ${TARGET} -j${THREAD_NUM} && make install
   if [ $? -ne 0 ]
   then
@@ -381,6 +386,14 @@ build_npu_driver()
   fi
 
   echo "npu_driver build success!"
+}
+
+co_package_handle()
+{
+  echo "Co-package processing"
+
+  mkdir -p ${BASE_PATH}/build/lib_ub/
+  cp -rf ${BASE_PATH}/build_ub/lib/* ${BASE_PATH}/build/lib_ub/
 }
 
 # generate output package in tar form, including ut/st libraries/executables
@@ -401,11 +414,36 @@ g++ -v
 
 prepare_src
 
-build_npu_driver || { echo "npu_driver build failed."; exit -1; }
+if [ "${ENABLE_UBE}" = "TRUE" ]; then
+  # co-package only supports ascend950
+  if [ "${PRODUCT}" != "ascend950" ]; then
+    echo "--ube only supports ascend950, current product is ${PRODUCT}."
+    exit -1
+  fi
+
+  # validate environment (openEuler + aarch64 + urma)
+  build_check_with_ube
+  if [ $? -ne 0 ]; then
+    echo "Co-package build failed: --ube environment check failed."
+    exit -1
+  fi
+
+  CO_PACKAGE=TRUE
+  ENABLE_UBE="FALSE"
+  build_npu_driver "${BUILD_PATH}" || { echo "npu_driver pcie build failed."; exit -1; }
+
+  CMAKE_ARGS=""
+  ENABLE_UBE="TRUE"
+  build_npu_driver "${BUILD_PATH}_ub" || { echo "npu_driver ub build failed."; exit -1; }
+  co_package_handle
+else
+  build_npu_driver "${BUILD_PATH}" || { echo "npu_driver build failed."; exit -1; }
+fi
 echo "---------------- npu_driver build finished ----------------"
 
 if [[ "X$ENABLE_GE_UT" = "Xn" && "$ENABLE_PACKAGE" = "TRUE" ]]; then
   echo "-------------- npu_driver package generate start ----------------"
+  cd "${BUILD_PATH}"
   generate_package
   echo "-------------- npu_driver package generate finished -------------"
 fi

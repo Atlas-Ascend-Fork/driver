@@ -50,9 +50,9 @@ getInstallParam() {
     echo "${_param}"
 }
 
-UserName=$(getInstallParam "UserName" "${installInfo}")
-UserGroup=$(getInstallParam "UserGroup" "${installInfo}")
-Driver_Install_For_All=$(getInstallParam "Driver_Install_For_All" "${installInfo}")
+UserName=$(getInstallParam "UserName" "${install_info}")
+UserGroup=$(getInstallParam "UserGroup" "${install_info}")
+Driver_Install_For_All=$(getInstallParam "Driver_Install_For_All" "${install_info}")
 username="$UserName"
 usergroup="$UserGroup"
 if [ "$username" = "" ]; then
@@ -133,7 +133,7 @@ modules_load_check() {
     for module_name in ${args_val}
     do
         # drv_vascend may not load.
-        [ "${module_name}" = "drv_vascend" ] && continue
+        [ "${module_name}" = "drv_vascend" -o "${module_name}" = "tc_pcidev" -o "${module_name}" = "npu_peermem" ] && continue
         config=$(cat "$Driver_Install_Path_Param"/driver/script/feature.conf | grep FEATURE_HD_CONNECT_IS_UB)
         if [ "$config"x = "FEATURE_HD_CONNECT_IS_UB=y"x ]; then
             [ "${module_name}" = "asdrv_ub" ] && continue
@@ -347,6 +347,9 @@ install_path="${Driver_Install_Path_Param}"
 log "aicpu" "<<<<<<<< device_${1} boot init >>>>>>>>"
 log "aicpu" "device boot init start, physical id: $1, ip_addr: 127.0.0.1, user: root"
 
+log "driver" "Install configuration: user=${username}, group=${usergroup}, is_for_all=${Driver_Install_For_All}, \
+path=${install_path}, type=${Driver_Install_Type}, mode=${Driver_Install_Mode}"
+
 chmod_davinci
 # restore network cfg
 if [ -f "${install_path}"/driver/tools/hccn_tool ];then
@@ -361,3 +364,64 @@ log "driver_sph" "[INFO][${arg1_devid}]The loading of livepatch will run in the 
 
 upgrade_ube_mgmt_pack &
 # there will be extrend contents for compute-group in follow.
+
+# restore vnpu cfg
+if [ -f "${install_path}"/driver/script/vnpu_config_recover.sh ];then
+    log "<<<<<<<< device_${1} vnpu cfg recovery start >>>>>>>>"
+    "${install_path}"/driver/script/vnpu_config_recover.sh ${1}
+    log "<<<<<<<< device_${1} vnpu cfg recovery end >>>>>>>>"
+
+    log "<<<<<<<< device_${1} msn recovery start >>>>>>>>"
+    "${install_path}"/driver/script/msn_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} msn cfg recovery end >>>>>>>>"
+fi
+# restore op-timeout cfg
+if [ -f "${install_path}"/driver/script/task_op_timeout_config_recover.sh ];then
+    log "<<<<<<<< device_${1} op-timeout-cfg recovery start >>>>>>>>"
+    "${install_path}"/driver/script/task_op_timeout_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} op-timeout-cfg recovery end >>>>>>>>"
+fi
+# restore custom-op cfg
+if [ -f "${install_path}"/driver/script/custom_op_config_recover.sh ];then
+    log "<<<<<<<< device_${1} custom-op recovery start >>>>>>>>"
+    "${install_path}"/driver/script/custom_op_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} custom-op cfg recovery end >>>>>>>>"
+fi
+# restore device-share cfg
+if [ -f "${install_path}"/driver/script/device_share_config_recover.sh ];then
+    log "<<<<<<<< device_${1} device-share recovery start >>>>>>>>"
+    "${install_path}"/driver/script/device_share_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} device-share cfg recovery end >>>>>>>>"
+fi
+# restore multi-die-policy cfg
+if [ -f "${install_path}"/driver/script/multi_die_policy_config_recover.sh ];then
+    log "<<<<<<<< device_${1} multi_die_policy cfg recovery start >>>>>>>>"
+    "${install_path}"/driver/script/multi_die_policy_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} multi_die_policy cfg recovery end >>>>>>>>"
+fi
+# restore qos-master cfg
+if [ -f "${install_path}"/driver/script/qos_master_config_recover.sh ];then
+    log "<<<<<<<< device_${1} qos-master-config recovery start >>>>>>>>"
+    "${install_path}"/driver/script/qos_master_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} qos-master cfg recovery end >>>>>>>>"
+fi
+# restore qos-mata cfg
+if [ -f "${install_path}"/driver/script/qos_mata_config_recover.sh ];then
+    log "<<<<<<<< device_${1} qos-mata-config recovery start >>>>>>>>"
+    "${install_path}"/driver/script/qos_mata_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} qos-mata cfg recovery end >>>>>>>>"
+fi
+
+# restore unified persist cfg
+if [ -f "${install_path}"/driver/script/config_recover.sh ];then
+    log "<<<<<<<< device_${1} unified-persist recovery start >>>>>>>>"
+    "${install_path}"/driver/script/config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} unified-persist recovery end >>>>>>>>"
+fi
+
+# restore swplugin-policy cfg
+if [ -f "${install_path}"/driver/script/swplugin_policy_config_recover.sh ];then
+    log "<<<<<<<< device_${1} swplugin-policy-config recovery start >>>>>>>>"
+    "${install_path}"/driver/script/swplugin_policy_config_recover.sh ${1} > /dev/null 2>&1
+    log "<<<<<<<< device_${1} swplugin-policy cfg recovery end >>>>>>>>"
+fi

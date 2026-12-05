@@ -47,6 +47,7 @@
     <file_info value="tools" copy_type="source" src_path="scripts/package/custom/driver/common/scripts" dst_path="driver/tools" install_path="driver/tools" pkg_mod="550"
          install_mod="550" install_own="root:root" install_type="run">
         <file value="ascend_bug_report.sh" install_own="root:root"/>
+        <file value="config_recover.sh" pkg_mod="500" install_own="root:root" install_type="run;devel"/>
     </file_info>
     <file_info value="device" copy_type="delivery" src_path="lib/device" dst_path="driver/device" install_path="driver/device" install_mod="440" install_own="root:root" install_type="run">
         <file value="itrustee.img"/>
@@ -69,9 +70,9 @@
         <file value="debug_switch.ko" file_type="ko"/>
         <file value="npu_peermem.ko" file_type="ko"/>
     </file_info>
-    <file_info value="host" copy_type="delivery" src_path="lib" dst_path="driver/host_ub" install_path="driver/host_ub" install_mod="440" install_own="root:root" install_type="run">
-        <file value="ts_debug.ko" file_type="ko" pkg_feature= "ub"/>
-        <file value="debug_switch.ko" file_type="ko" pkg_feature= "ub"/>
+    <file_info value="host" copy_type="delivery" src_path="lib_ub" dst_path="driver/host_ub" install_path="driver/host_ub" install_mod="440" install_own="root:root" install_type="run">
+        <file value="ts_debug.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="debug_switch.ko" file_type="ko" pkg_feature="ub"/>
         <file value="npu_peermem.ko" file_type="ko" pkg_feature="ub"/>
     </file_info>
     <dir_info value="driver" install_mod="550" install_own="root:root" install_type="run">
@@ -93,8 +94,11 @@
         install_mod="400" install_own="$username:$usergroup" install_type="run">
         <file value="libssl.so" file_type="shared"/>
         <file value="libcrypto.so" file_type="shared"/>
-        <file value="libssl.so" file_type="shared" dst_path="driver/lib64_ub/inner" install_path="driver/lib64_ub/inner" pkg_feature= "ub"/>
-        <file value="libcrypto.so" file_type="shared" dst_path="driver/lib64_ub/inner" install_path="driver/lib64_ub/inner" pkg_feature= "ub"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib_ub/lib64/inner" dst_path="driver/lib64_ub/inner" install_path="driver/lib64_ub/inner"
+        install_mod="400" install_own="$username:$usergroup" install_type="run">
+        <file value="libssl.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libcrypto.so" file_type="shared" pkg_feature="ub"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64/driver" install_path="driver/script"
         install_mod="400" install_own="$username:$usergroup" install_type="run">
@@ -102,7 +106,9 @@
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" install_mod="444" install_type="run;devel;docker">
         <file value="libdsmi_network.so" file_type="shared"/>
-        <file value="libdsmi_network.so" file_type="shared" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" pkg_feature= "ub"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib_ub" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" install_mod="444" install_type="run;devel;docker">
+        <file value="libdsmi_network.so" file_type="shared" pkg_feature="ub"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64/driver" install_path="driver/lib64/common"
         install_mod="400" install_own="$username:$usergroup" install_type="run">
@@ -118,18 +124,14 @@
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/common"
         install_mod="400" install_own="$username:$usergroup" install_type="run">
-        <file value="libaivault.so" file_type="shared" pkg_feature= "ub"/>
-        <file value="libaivaulttee.so" file_type="shared" pkg_feature= "ub"/>
-        <file value="libkmc.so.25" file_type="shared" pkg_feature= "ub"/>
-        <file value="libsdp.so.25" file_type="shared" pkg_feature= "ub"/>
-        <file value="libsecurec.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
-        <file value="libcmscbb.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
-        <file value="libmbedcrypto.so.16" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
-        <file value="libmbedtls.so.21" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
-        <file value="libmbedx509.so.7" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature= "ub"/>
-    </file_info>
-    <file_info value="tsd_mutex_cfg" copy_type="source" src_path="scripts/package/driver/ascend950/hdc_mutex" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" install_mod="444" install_own="$root:$root">
-        <file value="sink_file_mutex_*.cfg" pkg_feature= "ub"/>
-        <file value="sink_file_mutex_*.cfg" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" pkg_feature= "ub"/>
+        <file value="libaivault.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libaivaulttee.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libkmc.so.25" file_type="shared" pkg_feature="ub"/>
+        <file value="libsdp.so.25" file_type="shared" pkg_feature="ub"/>
+        <file value="libsecurec.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
+        <file value="libcmscbb.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
+        <file value="libmbedcrypto.so.16" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
+        <file value="libmbedtls.so.21" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
+        <file value="libmbedx509.so.7" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
     </file_info>
 </config>

@@ -374,6 +374,12 @@ def is_nested_file_item(item: FileItem, base_item: FileItem) -> FileItemRelation
     if item == base_item:
         return FileItemRelation.SAME
 
+    # Allow PCIE and UB libdcmi.so to be installed to the same install_path
+    # (e.g. /usr/local/dcmi/libdcmi.so) in co-package mode.
+    if 'libdcmi.so' in item.relative_path_in_pkg and 'libdcmi.so' in base_item.relative_path_in_pkg:
+        if item.relative_install_path == base_item.relative_install_path:
+            return FileItemRelation.NOT_NESTED
+
     install_path = item.relative_install_path
     base_install_path = base_item.relative_install_path
 

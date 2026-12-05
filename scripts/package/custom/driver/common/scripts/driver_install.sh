@@ -351,12 +351,6 @@ installationCompletionMessage() {
 installRun() {
     if [ $full_install = y ] || [ $debug = y ] || [ $upgrade = y ] || [ $run = y ]; then
         [ "$Driver_Install_Type" = "docker" ] || kernel_version_is_upgrade
-        if [ ! -f /etc/vnpu.cfg ]; then
-            echo "vnpu_config_recover:enable" >> /etc/vnpu.cfg
-            echo "[vnpu-config start]" >> /etc/vnpu.cfg
-            echo "[vnpu-config end]" >> /etc/vnpu.cfg
-            chmod 600 /etc/vnpu.cfg
-        fi
     fi
     updateInstallInfo
     ./driver/script/run_driver_install.sh "$Install_Path_Param" $installType $force $norebuild

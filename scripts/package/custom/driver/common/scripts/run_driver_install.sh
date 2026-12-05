@@ -168,7 +168,18 @@ deal_pcie_ub_dir() {
         rm -rf "$sourcedir/script/specific_func.inc" && cp "$sourcedir/script/specific_func_ub.inc" "$sourcedir/script/specific_func.inc"
     fi
 }
- 
+
+create_vnpu_cfg() {
+    if [ "$installType"x != "devel"x ] && [ "$installType"x != "docker"x ]; then
+        if [ ! -f /etc/vnpu.cfg ]; then
+            echo "vnpu_config_recover:enable" >> /etc/vnpu.cfg
+            echo "[vnpu-config start]" >> /etc/vnpu.cfg
+            echo "[vnpu-config end]" >> /etc/vnpu.cfg
+            chmod 600 /etc/vnpu.cfg
+        fi
+    fi
+}
+
 chattrDriver() {
     chattr +i "$Driver_Install_Path_Param"/*.sh > /dev/null 2>&1
     chattr -R +i "$Driver_Install_Path_Param"/driver/* > /dev/null 2>&1
@@ -602,6 +613,7 @@ weight=100
 
 check_ascend_mode
 deal_pcie_ub_dir
+create_vnpu_cfg
 . $sourcedir/script/file_copy.sh
 update_targetdir "$installPathParam"
 if [ "$installType"x = "devel"x ]; then

@@ -37,8 +37,12 @@ comm_init_log() {
     fi
     if [ ! -f "$COMM_LOGFILE" ]; then
         touch "$COMM_LOGFILE"
+        chmod 640 "$COMM_LOGFILE"
     fi
-    chmod 640 "$COMM_LOGFILE"
+    if [ ! -f "$COMM_OPERATION_LOGFILE" ]; then
+        touch "$COMM_OPERATION_LOGFILE"
+        chmod 640 "$COMM_OPERATION_LOGFILE"
+    fi
 }
 
 _comm_compose_log_msg() {
@@ -165,10 +169,12 @@ comm_create_file() {
         return 1
     fi
 
-    chown "$own" "$path"
-    if [ $? -ne 0 ]; then
-        comm_log "WARNING" "chown path $path $own failed."
-        return 1
+    if [ "$own" != "" ] && [ "$own" != "NA" ]; then
+        chown "$own" "$path"
+        if [ $? -ne 0 ]; then
+            comm_log "WARNING" "chown path $path $own failed."
+            return 1
+        fi
     fi
     return 0
 }
@@ -201,10 +207,12 @@ comm_create_dir() {
         return 1
     fi
 
-    chown -f "$own" "$path"
-    if [ $? -ne 0 ]; then
-        comm_log "WARNING" "chown path $path $own failed."
-        return 1
+    if [ "$own" != "" ] && [ "$own" != "NA" ]; then
+        chown -f "$own" "$path"
+        if [ $? -ne 0 ]; then
+            comm_log "WARNING" "chown path $path $own failed."
+            return 1
+        fi
     fi
 }
 
@@ -213,7 +221,7 @@ comm_create_package_dir() {
     local own="$2"
     local install_for_all="$3"
     if [ ! -d "$package_dir" ]; then
-        comm_create_dir "$package_dir" "755" "$own" "$install_for_all"
+        comm_create_dir "$package_dir" "750" "$own" "$install_for_all"
     fi
 }
 
@@ -262,6 +270,7 @@ comm_update_install_info() {
     local usergroup=""
     local feature_type=""
     local chip_type=""
+    local use_share_info=""
     local package install_info
 
     while true
@@ -289,6 +298,10 @@ comm_update_install_info() {
             ;;
         --chip-type=*)
             chip_type="$(echo "$1" | cut -d"=" -f2-)"
+            shift
+            ;;
+        --use-share-info)
+            use_share_info="y"
             shift
             ;;
         *)
@@ -321,6 +334,9 @@ comm_update_install_info() {
     fi
     if [ "$chip_type" != "" ]; then
         comm_update_install_param "${package}_Chip_Type" "$chip_type" "$install_info"
+    fi
+    if [ "$use_share_info" = "y" ]; then
+        comm_update_install_param "${package}_UseShareInfo" "y" "$install_info"
     fi
 }
 
@@ -806,12 +822,15 @@ get_install_package_dir() {
     local _version_info_path="$2"
     local _install_path="$3"
     local _pkg_name="$4"
+    local _use_share_info="$5"
     local _pkg_is_multi_version _pkg_version_dir _result
 
     is_multi_version_pkg "_pkg_is_multi_version" "$_version_info_path"
     get_version_dir "_pkg_version_dir" "$_version_info_path"
 
-    if [ "$_pkg_is_multi_version" = "true" ]; then
+    if [ "$_use_share_info" = "y" ]; then
+        _result="$_install_path/$_pkg_version_dir/share/info/$_pkg_name"
+    elif [ "$_pkg_is_multi_version" = "true" ]; then
         _result="$_install_path/$_pkg_version_dir/$_pkg_name"
     else
         _result="$_install_path/$_pkg_name"
@@ -844,6 +863,7 @@ preinstall_process() {
     local script_dir=""
     local package=""
     local logfile=""
+    local cann_eco="n"
     local real_install_path
     local version_info_path
     local ret
@@ -875,6 +895,10 @@ preinstall_process() {
             ;;
         --logstyle=*)
             LOG_STYLE="$(echo "$1" | cut -d"=" -f2-)"
+            shift
+            ;;
+        --cann-eco)
+            cann_eco="y"
             shift
             ;;
         *)
@@ -910,11 +934,12 @@ preinstall_process() {
         real_install_path="${docker_root}/${install_path}"
     fi
 
-    version_info_path="$(pwd)/version.info"
+    if [ "$cann_eco" = "n" ]; then
+        return 0
+    fi
 
-    _check_version_compatiable "${version_info_path}" "${real_install_path}" "${script_dir}"
-    ret=$?
-    if [ $ret -ne 0 ]; then
+    _check_version_compatiable "$package" "${real_install_path}" "${script_dir}"
+    if [ $? -ne 0 ]; then
         return 1
     fi
 

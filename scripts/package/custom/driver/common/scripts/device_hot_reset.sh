@@ -18,9 +18,11 @@ NPU_LOG_CFG="/etc/npu_dev_syslog.cfg"
 installInfo="/etc/ascend_install.info"
 SHELL_DIR=$(cd "$(dirname "$0")" || exit; pwd)
 COMMON_SHELL="$SHELL_DIR/common.sh"
-ASCEND_910A_BDF="19e5:d801"
-ASCEND_910B_NUM=`lspci | grep -c d802`
-ASCEND_910_93_NUM=`lspci | grep -c d803`
+hi1910_bdf="19e5:d100"
+hi1910p_bdf="19e5:d500"
+hi1980_bdf="19e5:d801"
+hi1980b_num=`lspci | grep -c d802`
+hi1980c_num=`lspci | grep -c d803`
 # load common.sh, get install.info
 source "${COMMON_SHELL}"
 # read Driver_Install_Path_Param from installInfo
@@ -428,7 +430,7 @@ hot_reset_pcie()
     log "[INFO]slaveDevs: $slaveDevs"
 
     local devnum=`get_devs_num "$allDevs"`
-    if [ "$pcie_bdf"x = "$ASCEND_910A_BDF"x ] || [ $ASCEND_910B_NUM -ne 0 ] || [ $ASCEND_910_93_NUM -ne 0 ]; then
+    if [ "$pcie_bdf"x = "$hi1980_bdf"x ] || [ $hi1980b_num -ne 0 ] || [ $hi1980c_num -ne 0 ]; then
         log "[INFO]devnum: $devnum"
         local masterDevsBus=`get_bridge_bus_bdfs "$masterDevs"`
         log "[INFO]masterDevsBus: $masterDevsBus"
@@ -479,19 +481,19 @@ hot_reset_pcie()
         return
     fi
 
-    if [ "$pcie_bdf"x = "$ASCEND_910A_BDF"x ] || [ $ASCEND_910B_NUM -ne 0 ] || [ $ASCEND_910_93_NUM -ne 0 ]; then
+    if [ "$pcie_bdf"x = "$hi1980_bdf"x ] || [ $hi1980b_num -ne 0 ] || [ $hi1980c_num -ne 0 ]; then
         log "[INFO]4.remove slave devices avoid host reset"
         remove_devs "$slaveDevs"
         sleep 1
 
-        if [ "$machine"x == "x86_64"x ] && [ $ASCEND_910_93_NUM -ne 0 ]; then
+        if [ "$machine"x == "x86_64"x ] && [ $hi1980c_num -ne 0 ]; then
             log "[INFO]set slave bus link disable:$slaveDevsBus"
             set_slave_bus_link_disable "$slaveDevsBus"
 	        sleep 1
         fi
         log "[INFO]5.devices do hot reset"
         master_do_hotreset "$masterDevs"
-        if [ "$machine"x == "x86_64"x ] && [ $ASCEND_910_93_NUM -ne 0 ]; then
+        if [ "$machine"x == "x86_64"x ] && [ $hi1980c_num -ne 0 ]; then
             log "[INFO]set slave bus link enable:$slaveDevsBus"
             set_slave_bus_link_enable "$slaveDevsBus"
             sleep 1
@@ -503,7 +505,7 @@ hot_reset_pcie()
         sleep 2
     fi
 
-    if [ $ASCEND_910B_NUM -ne 0 ] || [ $ASCEND_910_93_NUM -ne 0 ]; then
+    if [ $hi1980b_num -ne 0 ] || [ $hi1980c_num -ne 0 ]; then
         log "[INFO]6.remove master devices prepare for rescan"
         remove_devs "$masterDevs"
         sleep 1
@@ -529,7 +531,7 @@ hot_reset_pcie()
         ((try_cnt++))
 
         sleep 1
-        if [ "$pcie_bdf"x = "$ASCEND_910A_BDF"x ] || [ $ASCEND_910B_NUM -ne 0 ] || [ $ASCEND_910_93_NUM -ne 0 ]; then
+        if [ "$pcie_bdf"x = "$hi1980_bdf"x ] || [ $hi1980b_num -ne 0 ] || [ $hi1980c_num -ne 0 ]; then
             rescan_bus "$masterDevsBus"
             rescan_bus "$slaveDevsBus"
         fi

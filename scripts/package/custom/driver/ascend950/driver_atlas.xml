@@ -40,7 +40,11 @@
     install_mod="444" install_type="run;devel">
         <file value="libdcmi.so" file_type="shared"/>
         <file value="libdcmi.so" file_type="shared" install_path="/usr/local/dcmi"/>
-        <file value="libdcmi.so" file_type="shared" dst_path="driver/lib64_ub" install_path="driver/lib64_ub/driver" pkg_feature= "ub"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib_ub" dst_path="driver/lib64_ub" install_path="driver/lib64_ub/driver"
+    install_mod="444" install_type="run;devel">
+        <file value="libdcmi.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libdcmi.so" file_type="shared" install_path="/usr/local/dcmi" pkg_feature="ub"/>
     </file_info>
     <file_info value="tools" copy_type="delivery" src_path="bin" dst_path="driver/tools" pkg_mod="555"
     install_mod="555" install_own="root:root">

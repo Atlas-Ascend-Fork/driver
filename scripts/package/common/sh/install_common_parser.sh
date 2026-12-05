@@ -9,7 +9,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ------------------------------------------------------------------------------------------------------------
 
-TOTAL_UNINSTALL_MOD="500"
+TOTAL_UNINSTALL_MOD="740"
 
 DB_INFO_MOD="640"
 
@@ -603,6 +603,13 @@ copy_files() {
         return 0
     fi
 
+    if [ ! -d "${src_abs}" ] && [ -d "${target_abs}" ]; then
+        if is_dir_empty "${target_abs}"; then
+            rm -rf "${target_abs}"
+            log "WARNING" "${target_abs} is an existing empty directory in copy files, but source file is not directory, deleted."
+        fi
+    fi
+
     if [ ! -L "${src_abs}" ] && [ -L "${target_abs}" ] ; then
         rm -f "${target_abs}"
         log "WARNING" "${target_abs} is an existing softlink in copy files, deleted."
@@ -882,12 +889,7 @@ do_del_cann_uninstall() {
 }
 
 del_ascend_install_info() {
-    local install_path="$1"
-    local package="$2"
-    local package_dirpath
-
-    get_package_dirpath "package_dirpath" "$package"
-    rm -f "$install_path/$package_dirpath/ascend_install.info"
+    rm -f "$curpath/../ascend_install.info"
 }
 
 do_copy_files() {
@@ -898,21 +900,26 @@ do_copy_files() {
     local feature_param="$5"
     local total_uninstall_path exec_mode ret
 
-    if [ "$PARALLEL" = "true" ]; then
-        exec_mode="concurrency"
+    if [ "$COPY_ALL" = "y" ]; then
+        cp -af * "$install_path"
+        ret="$?" && [ $ret -ne 0 ] && return $ret
     else
-        exec_mode="normal"
+        if [ "$PARALLEL" = "true" ]; then
+            exec_mode="concurrency"
+        else
+            exec_mode="normal"
+        fi
+        if [ "${USE_MOVE}" = "true" ]; then
+            foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "move" "$filelist_path" "${feature_param}" \
+                             "no" "$exec_mode" "--move"
+            foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "copy copy_entity" "$filelist_path" "${feature_param}" \
+                             "no" "$exec_mode"
+        else
+            foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "copy copy_entity move" "$filelist_path" "${feature_param}" \
+                             "no" "$exec_mode"
+        fi
+        ret="$?" && [ $ret -ne 0 ] && return $ret
     fi
-    if [ "${USE_MOVE}" = "true" ]; then
-        foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "move" "$filelist_path" "${feature_param}" \
-                         "no" "$exec_mode" "--move"
-        foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "copy copy_entity" "$filelist_path" "${feature_param}" \
-                         "no" "$exec_mode"
-    else
-        foreach_filelist "NA" "copy_files" "$install_type" "$install_path" "copy copy_entity move" "$filelist_path" "${feature_param}" \
-                         "no" "$exec_mode"
-    fi
-    ret="$?" && [ $ret -ne 0 ] && return $ret
 
     if [ "${package}" != "" ] && [ "${SET_CANN_UNINSTALL}" = "y" ]; then
         add_cann_uninstall_package "${install_path}" "${package}" "${USERNAME}" "${USERGROUP}" "${INSTALL_FOR_ALL}"
@@ -990,8 +997,10 @@ do_chmod_file_dir() {
     local package="$5"
     local ret
 
-    foreach_filelist "NA" "change_mod_and_own_files" "$install_type" "$install_path" "copy del move" "$filelist_path" "${feature_param}" "no" "concurrency"
-    ret="$?" && [ $ret -ne 0 ] && return $ret
+    if [ "$COPY_ALL" != "y" ] || [ "$INSTALL_FOR_ALL" = "y" ]; then
+        foreach_filelist "NA" "change_mod_and_own_files" "$install_type" "$install_path" "copy del move" "$filelist_path" "${feature_param}" "no" "concurrency"
+        ret="$?" && [ $ret -ne 0 ] && return $ret
+    fi
 
     foreach_filelist "NA" "change_mod_and_own_files_recursive" "$install_type" "$install_path" "copy_entity" "$filelist_path" "${feature_param}" "no" "concurrency"
     ret="$?" && [ $ret -ne 0 ] && return $ret
@@ -1140,7 +1149,7 @@ do_remove() {
         ret="$?" && [ $ret -ne 0 ] && return $ret
 
         if [ "$REMOVE_INSTALL_INFO" = "y" ]; then
-            del_ascend_install_info "$install_path" "$package"
+            del_ascend_install_info
         fi
     fi
 
@@ -1333,9 +1342,10 @@ version_install() {
     fi
 
     if [ "${is_simple}" != "y" ]; then
-
-        add_setenv "${install_path_full}" "${package_real}" "${setenv}" "${username}" "${usergroup}" "false" "${docker_root}"
-        ret="$?" && [ $ret -ne 0 ] && return $ret
+        if [ "$CANN_ECO_SCENE" != "y" ]; then
+            add_setenv "${install_path_full}" "${package_real}" "${setenv}" "${username}" "${usergroup}" "false" "${docker_root}"
+            ret="$?" && [ $ret -ne 0 ] && return $ret
+        fi
 
         add_prereq_check "${install_path_full}" "${package_real}" "${username}" "${usergroup}" "${docker_root}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
@@ -1386,9 +1396,10 @@ version_uninstall() {
     fi
 
     if [ "${is_simple}" != "y" ]; then
-
-        del_setenv "${install_path_full}" "${package_real}" "${username}" "${docker_root}"
-        ret="$?" && [ $ret -ne 0 ] && return $ret
+        if [ "$CANN_ECO_SCENE" != "y" ]; then
+            del_setenv "${install_path_full}" "${package_real}" "${username}" "${docker_root}"
+            ret="$?" && [ $ret -ne 0 ] && return $ret
+        fi
 
         del_prereq_check "${install_path_full}" "${package_real}" "${docker_root}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
@@ -1414,7 +1425,7 @@ do_install() {
     local feature_param="$5"
     local docker_root="$6"
     local is_simple="$7"
-    local install_path_real ret 
+    local INSTALL_PATH ret
 
     check_param_not_empty "package" "need set package parameter in install!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
@@ -1423,29 +1434,28 @@ do_install() {
     check_ret_error "$?" "Set log package name failed in install!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    expand_version_file
-
     get_realpath "filelist_path" "${filelist_path}"
-
     get_realpath "install_path" "${install_path}"
 
     if [ "${docker_root}" != "" ]; then
         if [ "${WITH_DOCKER_ROOT_PREFIX}" = "y" ]; then
-            install_path_real="${install_path}"
+            INSTALL_PATH="${install_path}"
         else
-            install_path_real="${docker_root}${install_path}"
+            INSTALL_PATH="${docker_root}${install_path}"
         fi
     else
-        install_path_real="${install_path}"
+        INSTALL_PATH="${install_path}"
     fi
 
+    expand_version_file
+
     if [ "${VERSION}" != "" ] && [ "${VERSION_DIR}" != "" ]; then
-        multi_version_install "${install_type}" "${install_path_real}" "${filelist_path}" "${package}" "${feature_param}" \
+        multi_version_install "${install_type}" "${INSTALL_PATH}" "${filelist_path}" "${package}" "${feature_param}" \
             "${VERSION}" "${VERSION_DIR}" "${USERNAME}" "${USERGROUP}" "${SETENV}" "${IS_UPGRADE}" "${docker_root}" "${CUSTOM_OPTIONS}" \
             "${INSTALL_FOR_ALL}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
     else
-        version_install "${install_type}" "${install_path_real}" "${filelist_path}" "${package}" "${feature_param}" \
+        version_install "${install_type}" "${INSTALL_PATH}" "${filelist_path}" "${package}" "${feature_param}" \
             "" "${USERNAME}" "${USERGROUP}" "${SETENV}" "${IS_UPGRADE}" "${docker_root}" "${CUSTOM_OPTIONS}" "${is_simple}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
     fi
@@ -1460,7 +1470,7 @@ do_uninstall() {
     local feature_param="$5"
     local docker_root="$6"
     local is_simple="$7"
-    local install_path_real ret
+    local INSTALL_PATH ret
 
     check_param_not_empty "package" "need set package parameter in uninstall!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
@@ -1469,28 +1479,27 @@ do_uninstall() {
     check_ret_error "$?" "Set log package name failed in uninstall!"
     ret="$?" && [ ${ret} -ne 0 ] && return ${ret}
 
-    expand_version_file
-
     get_realpath "filelist_path" "${filelist_path}"
-
     get_realpath "install_path" "${install_path}"
 
     if [ "${docker_root}" != "" ]; then
         if [ "${WITH_DOCKER_ROOT_PREFIX}" = "y" ]; then
-            install_path_real="${install_path}"
+            INSTALL_PATH="${install_path}"
         else
-            install_path_real="${docker_root}${install_path}"
+            INSTALL_PATH="${docker_root}${install_path}"
         fi
     else
-        install_path_real="${install_path}"
+        INSTALL_PATH="${install_path}"
     fi
 
+    expand_version_file
+
     if [ "${VERSION}" != "" ] && [ "${VERSION_DIR}" != "" ]; then
-        multi_version_uninstall "${install_type}" "${install_path_real}" "${filelist_path}" "${package}" "${feature_param}" \
+        multi_version_uninstall "${install_type}" "${INSTALL_PATH}" "${filelist_path}" "${package}" "${feature_param}" \
             "${VERSION}" "${VERSION_DIR}" "${USERNAME}" "${USERGROUP}" "${docker_root}" "${CUSTOM_OPTIONS}" "${IS_RECREATE_SOFTLINK}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
     else
-        version_uninstall "${install_type}" "${install_path_real}" "${filelist_path}" "${package}" "${feature_param}" \
+        version_uninstall "${install_type}" "${INSTALL_PATH}" "${filelist_path}" "${package}" "${feature_param}" \
             "" "${USERNAME}" "${docker_root}" "${CUSTOM_OPTIONS}" "${is_simple}"
         ret="$?" && [ $ret -ne 0 ] && return $ret
     fi
@@ -1837,6 +1846,7 @@ IS_RECREATE_SOFTLINK=""
 WITH_DOCKER_ROOT_PREFIX=""
 FEATURE_EXCLUDE_ALL="n"
 REMOVE_INSTALL_INFO="n"  # 卸载时移除ascend_install.info文件
+USE_SHARE_INFO="n"  # 包信息安装到share/info目录下
 CHIP="all"
 FEATURE="all"
 INCREMENT="n"  # 增量安装
@@ -1848,6 +1858,7 @@ USERGROUP=""
 VERSION=""
 VERSION_DIR=""
 VERSION_FILE=""
+CANN_ECO_SCENE="n"
 CUSTOM_OPTIONS=""
 
 DOCKER_ROOT=""
@@ -1855,9 +1866,14 @@ DOCKER_ROOT=""
 INSTALL_PATH=""
 
 INPUT_LATEST_DIR=""
+COPY_ALL=""
 
 while true; do
     case "$1" in
+    --copy_all)
+        COPY_ALL="y"
+        shift
+        ;;
     --spc-install | -i)
         OPERATE_TYPE="spc_install"
         shift
@@ -2054,6 +2070,10 @@ while true; do
         ;;
     --remove-install-info)
         REMOVE_INSTALL_INFO="y"
+        shift
+        ;;
+    --use-share-info)
+        USE_SHARE_INFO="y"
         shift
         ;;
     --increment)

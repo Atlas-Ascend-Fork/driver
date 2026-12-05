@@ -25,14 +25,18 @@
         <path value="driver/bin" install_mod="755"/>
         <path value="driver/device" install_type="run"/>
         <path value="driver/host" install_type="run"/>
+        <path value="driver/host_ub" install_type="run"/>
         <path value="driver/include" install_own="$username:$usergroup" install_type="devel"/>
         <path value="driver/lib64" install_mod="755"/>
+        <path value="driver/lib64_ub" install_mod="755"/>
         <path value="driver/script" install_type="run;devel;docker"/>
         <path value="driver/tools" install_mod="755" install_type="run;devel;docker"/>
     </dir_info>
     <dir_info value="driver" install_mod="755">
         <path value="driver/lib64/driver"/>
         <path value="driver/lib64/common"/>
+        <path value="driver/lib64_ub/driver"/>
+        <path value="driver/lib64_ub/common"/>
     </dir_info>
     <file_info value="install_scripts" copy_type="source" src_path="scripts/package/driver/common/scripts" dst_path="driver/script" install_path="driver/script" pkg_mod="550" install_mod="550" install_own="root:root">
         <file value="install.sh"/>
@@ -46,10 +50,9 @@
         <file value="ver_check.sh"/>
         <file value="common.sh"/>
         <file value="livepatch_sys_init.sh" pkg_mod="500" install_mod="500"/>
-        <file value="specific_func.inc" src_path="scripts/package/driver/ascend950/scripts" pkg_mod="440" install_mod="440" pkg_feature="pcie"/>
-        <file value="feature.conf" src_path="scripts/package/driver/ascend950" pkg_mod="440" install_mod="440" pkg_feature="pcie"/>
-        <file value="specific_func_ub.inc" rename="specific_func.inc" src_path="scripts/package/driver/ascend950/scripts" pkg_mod="440" install_mod="440" pkg_feature="ub"/>
-        <file value="feature_ub.conf" rename="feature.conf" src_path="scripts/package/driver/ascend950" pkg_mod="440" install_mod="440" pkg_feature="ub"/>
+        <file value="specific_func.inc" src_path="scripts/package/driver/ascend950/scripts" pkg_mod="440" install_mod="440"/>
+        <file value="specific_func_ub.inc" src_path="scripts/package/driver/ascend950/scripts" pkg_mod="440" install_mod="440" pkg_feature="ub"/>
+        <file value="feature.conf" src_path="scripts/package/driver/ascend950" pkg_mod="440" install_mod="440"/>
         <file value="hccn_weak_dict.conf" copy_type="delivery" src_path="lib/script" install_path="/etc" pkg_mod="644" install_mod="644"/>
         <file value="common_func.inc" src_path="scripts/package/common/sh"/>
         <file value="version_compatiable.inc" src_path="scripts/package/common/sh"/>
@@ -92,7 +95,6 @@
         <file value="ascend_adapter.ko" file_type="ko"/>
         <file value="asdrv_dpa.ko" file_type="ko"/>
         <file value="drv_pcie_hdc_host.ko" file_type="ko"/>
-        <file value="asdrv_ub.ko" file_type="ko" pkg_feature="ub"/>
         <file value="asdrv_esched.ko" file_type="ko"/>
         <file value="asdrv_fms.ko" file_type="ko"/>
         <file value="asdrv_trsbase.ko" file_type="ko"/>
@@ -112,18 +114,52 @@
         <file value="drv_pcie_host.ko" file_type="ko"/>
         <file value="asdrv_vnic.ko" file_type="ko"/>
         <file value="ts_agent.ko" file_type="ko"/>
-        <!-- <file value="cis.ko" file_type="ko"/> -->
-        <!-- <file value="odf.ko" file_type="ko"/> -->
         <file value="ubdevshm.ko" file_type="ko"/>
+    </file_info>
+    <file_info value="host" copy_type="delivery" src_path="lib_ub" dst_path="driver/host_ub" install_path="driver/host_ub" install_mod="440" install_own="root:root" install_type="run">
+        <file value="asdrv_pbl.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="ascend_adapter.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_dpa.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="drv_pcie_hdc_host.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_ub.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_esched.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_fms.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_trsbase.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_trs.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="ascend_kernel_open_adapt.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_svm.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_dms.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_buff.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_queue.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="drv_seclib_host.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_vmng.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_vascend_adapt.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="drv_vascend.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_vpc.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_vvpc.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_vvmng.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="drv_pcie_host.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="asdrv_vnic.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="ts_agent.ko" file_type="ko" pkg_feature="ub"/>
+        <file value="ubdevshm.ko" file_type="ko" pkg_feature="ub"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" install_mod="444" install_type="run;devel;docker">
         <file value="libascend_hal.so" file_type="shared"/>
-        <file value="libascend_kms.so" file_type="shared" src_path="lib/lib64/common"/>
+        <file value="libascend_kms.so" file_type="shared"/>
         <file value="libdrvdsmi_host.so" file_type="shared"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib_ub" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" install_mod="444" install_type="run;devel;docker">
+        <file value="libascend_hal.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libascend_kms.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libdrvdsmi_host.so" file_type="shared" pkg_feature="ub"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib" dst_path="driver/lib64/common" install_path="driver/lib64/common" install_mod="444" install_type="run;devel;docker">
         <file value="libc_sec.so" file_type="shared"/>
         <file value="libmmpa.so" file_type="shared"/>
+    </file_info>
+    <file_info value="lib64" copy_type="delivery" src_path="lib_ub" dst_path="driver/lib64_ub/common" install_path="driver/lib64_ub/common" install_mod="444" install_type="run;devel;docker">
+        <file value="libc_sec.so" file_type="shared" pkg_feature="ub"/>
+        <file value="libmmpa.so" file_type="shared" pkg_feature="ub"/>
     </file_info>
     <file_info value="tools" copy_type="delivery" src_path="lib/tools" dst_path="driver/tools" install_path="driver/tools" pkg_mod="550" install_mod="550" install_own="$username:$usergroup">
         <file value="device_boot_init.sh" copy_type="source" src_path="scripts/package/driver/common/scripts" install_own="root:root"/>
@@ -143,5 +179,42 @@
     <!--**************************************************tools******************************************************************-->
     <file_info value="tools" copy_type="delivery" src_path="lib" dst_path="driver/tools" install_path="driver/tools" install_mod="555" install_own="$username:$usergroup" install_type="run">
         <file value="msnpureport" file_type="executable" install_own="root:root"/>
+    </file_info>
+
+    <file_info value="tsd_mutex_cfg" copy_type="delivery" src_path="lib" dst_path="driver/lib64/driver" install_path="driver/lib64/driver" install_mod="444" install_own="root:root">
+        <file value="sink_file_mutex_0.cfg"/>
+        <file value="sink_file_mutex_1.cfg"/>
+        <file value="sink_file_mutex_2.cfg"/>
+        <file value="sink_file_mutex_3.cfg"/>
+        <file value="sink_file_mutex_4.cfg"/>
+        <file value="sink_file_mutex_5.cfg"/>
+        <file value="sink_file_mutex_6.cfg"/>
+        <file value="sink_file_mutex_7.cfg"/>
+        <file value="sink_file_mutex_8.cfg"/>
+        <file value="sink_file_mutex_9.cfg"/>
+        <file value="sink_file_mutex_10.cfg"/>
+        <file value="sink_file_mutex_11.cfg"/>
+        <file value="sink_file_mutex_12.cfg"/>
+        <file value="sink_file_mutex_13.cfg"/>
+        <file value="sink_file_mutex_14.cfg"/>
+        <file value="sink_file_mutex_15.cfg"/>
+    </file_info>
+    <file_info value="tsd_mutex_cfg" copy_type="delivery" src_path="lib" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/driver" install_mod="444" install_own="root:root">
+        <file value="sink_file_mutex_0.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_1.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_2.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_3.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_4.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_5.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_6.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_7.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_8.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_9.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_10.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_11.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_12.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_13.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_14.cfg" pkg_feature="ub"/>
+        <file value="sink_file_mutex_15.cfg" pkg_feature="ub"/>
     </file_info>
 </config>

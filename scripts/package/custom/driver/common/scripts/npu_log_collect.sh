@@ -52,7 +52,7 @@ init_product_info()
 
     # 若不是pci设备，检查是否ub设备
     if [[ -z "${dev_type}" ]]; then
-        if [ -f /etc/ascend_mode/ascend_ub_mode ]; then
+        if lsub 2>/dev/null | grep -q "UB bus controller"; then
             dev_type="ub"
             card_cnt=$(awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev_num") print $(i+1)}' /proc/uda/namespace_node)
         fi

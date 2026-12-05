@@ -114,17 +114,30 @@ function(get_driver_device)
             COMMAND echo "copying driver-device file to ${CMAKE_BINARY_DIR}."
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/device
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/tools
-            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/lib64/common
             COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/script
             COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/device/* ${CMAKE_BINARY_DIR}/lib/device/
             COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/tools/ascend_check.bin ${CMAKE_BINARY_DIR}/lib/tools/
             COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/tools/upgrade-tool ${CMAKE_BINARY_DIR}/lib/tools/
             COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/tools/hccn_tool ${CMAKE_BINARY_DIR}/lib/tools/
-            COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/common/libascend_kms.so ${CMAKE_BINARY_DIR}/lib/lib64/common/
+            COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/sink_file_mutex_*.cfg ${CMAKE_BINARY_DIR}/lib/
+            COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libascend_kms.so ${CMAKE_BINARY_DIR}/lib/
             COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/script/hccn_weak_dict.conf ${CMAKE_BINARY_DIR}/lib/script/
             DEPENDS extract_driver_device_pre
             WORKING_DIRECTORY ${DRIVER_DEVICE_INSTALL_DIR}
         )
+        if(CO_PACKAGE)
+            add_custom_target(extract_driver_device_ub ALL
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib_ub
+                # stub ub: copy entire lib64 directory tree to lib64_ub
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib64_ub
+                COMMAND ${CMAKE_COMMAND} -E copy_directory ${DRV_DEV_ARCHIVE_PREFIX}/lib64 ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub
+
+                COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub/driver/sink_file_mutex_*.cfg ${CMAKE_BINARY_DIR}/lib_ub/
+                COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub/driver/libascend_kms.so ${CMAKE_BINARY_DIR}/lib_ub/
+                DEPENDS extract_driver_device_pre
+                WORKING_DIRECTORY ${DRIVER_DEVICE_INSTALL_DIR}
+            )
+        endif()
     endif()
 
     if(ENABLE_BUILD_PRODUCT)

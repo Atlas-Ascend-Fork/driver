@@ -59,7 +59,7 @@ __create_setenv_file() {
         echo "#!/usr/bin/env ${shell_type}" > ${file}
         ret="$?" && [ $ret -ne 0 ] && return $ret
 
-        if [ "${add_multi_version_param}" = "true" ]; then
+        if [ "${add_multi_version_param}" = "true" ] || [ "$CANN_ECO_SCENE" = "y" ]; then
             if [ "${shell_type}" = "bash" ]; then
                 echo "export ASCEND_HOME_PATH=\"${install_path}\"" >> "${file}"
                 ret="$?" && [ $ret -ne 0 ] && return $ret

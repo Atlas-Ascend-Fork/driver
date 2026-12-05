@@ -79,4 +79,13 @@ elseif (PRODUCT STREQUAL "ascend950")
         DEPENDS extract_driver_device
         WORKING_DIRECTORY ${DRIVER_DEVICE_INSTALL_DIR}
     )
+    if(CO_PACKAGE)
+        add_custom_target(extract_driver_device_custom_ub ALL
+            COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib_ub/lib64/inner
+            COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub/inner/libcrypto.so ${CMAKE_BINARY_DIR}/lib_ub/lib64/inner
+            COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64_ub/inner/libssl.so ${CMAKE_BINARY_DIR}/lib_ub/lib64/inner
+            DEPENDS extract_driver_device
+            WORKING_DIRECTORY ${DRIVER_DEVICE_INSTALL_DIR}
+        )
+    endif()
 endif()
