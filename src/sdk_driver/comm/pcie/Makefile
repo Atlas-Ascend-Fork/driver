@@ -19,36 +19,39 @@ $(MODULE_NAME)-objs += host/devdrv_common_msg.o
 $(MODULE_NAME)-objs += host/devdrv_device_load.o
 $(MODULE_NAME)-objs += host/devdrv_atu_interface.o
 $(MODULE_NAME)-objs += host/devdrv_vpc.o
+$(MODULE_NAME)-objs += host/devdrv_pcie_link_info.o
+$(MODULE_NAME)-objs += host/devdrv_pcie_urd.o
 $(MODULE_NAME)-objs += host/devdrv_smmu.o
 $(MODULE_NAME)-objs += host/devdrv_pasid_rbtree.o
-$(MODULE_NAME)-objs += host/devdrv_pcie_link_info.o
+$(MODULE_NAME)-objs += host/interfaces/devdrv_dma_interface.o
 $(MODULE_NAME)-objs += host/soc_adapt/res_drv.o
 $(MODULE_NAME)-objs += host/soc_adapt/dma_adapt.o
 $(MODULE_NAME)-objs += host/soc_adapt/nvme_adapt.o
-$(MODULE_NAME)-objs += host/interfaces/devdrv_dma_interface.o
+$(MODULE_NAME)-objs += host/devdrv_s2s_msg.o
 $(MODULE_NAME)-objs += dc/host/devdrv_adapt.o
 $(MODULE_NAME)-objs += dc/host/cloud_v1/res_drv_cloud_v1.o
 $(MODULE_NAME)-objs += dc/host/cloud_v2/res_drv_cloud_v2.o
 $(MODULE_NAME)-objs += dc/host/cloud_v4/res_drv_cloud_v4.o
 $(MODULE_NAME)-objs += dc/host/mini_v2/res_drv_mini_v2.o
 $(MODULE_NAME)-objs += dc/host/mini_v3/res_drv_mini_v3.o
-$(MODULE_NAME)-objs += host/devdrv_s2s_msg.o
 
 EXTRA_CFLAGS += -I$(DRIVER_HAL_INC_DIR)
 EXTRA_CFLAGS += -I${C_SEC_INCLUDE}/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/inc/
-EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/kernel_adapt/include/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/command/msg/
+EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/inc/
+EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/host/
+EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/host/soc_adapt/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/dc/host/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/dc/host/cloud_v1/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/dc/host/cloud_v2/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/dc/host/cloud_v4/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/dc/host/mini_v2/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/dc/host/mini_v3/
-EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/inc/
-EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/host/
-EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/comm/pcie/host/soc_adapt/
 EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/kernel_adapt/include/
+EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/pbl/dev_urd/
+EXTRA_CFLAGS += -I$(DRIVER_KERNEL_DIR)/pbl/dev_urd/command/ioctl/
+
 EXTRA_CFLAGS += -isystem $(shell $(CC) -print-file-name=include)
 ifneq ($(filter $(PRODUCT), ascend950 ascend350),)
 	EXTRA_CFLAGS += -Iinclude/linux
@@ -69,6 +72,9 @@ EXTRA_CFLAGS += -DCFG_HOST
 EXTRA_CFLAGS += -DDRV_HOST
 EXTRA_CFLAGS += -DCFG_ENV_HOST
 EXTRA_CFLAGS += -DCFG_FEATURE_SHARE_LOG
+EXTRA_CFLAGS += -DCFG_FEATURE_HOST_LOG
+EXTRA_CFLAGS += -DCFG_FEATURE_KA_ALLOC_INTERFACE
+
 ifeq ($(ASCEND910_93_EX), TRUE)
 	EXTRA_CFLAGS += -DASCEND910_93_EX
 endif
