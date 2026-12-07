@@ -14,7 +14,7 @@ macro(get_host_linux_distributor)
 
     find_program(LSB_RELEASE_PROGRAM lsb_release)
     if(LSB_RELEASE_PROGRAM)
-        execute_process(COMMAND bash -c "lsb_release -i | sed 's@Distributor ID:\t@@g'"
+        execute_process(COMMAND bash -c "lsb_release -i | sed 's@Distributor ID:[[:space:]]*@@g'"
             RESULT_VARIABLE result
             OUTPUT_VARIABLE HOST_LINUX_DISTRIBUTOR_ID
             OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -41,7 +41,7 @@ macro(get_host_linux_distributor)
             # Release:	2.0
             # Codename:	SP8
             #
-            execute_process(COMMAND bash -c "lsb_release -r | sed 's@[a-zA-Z:\t ]@@g' | awk -F. '{print $1}'"
+            execute_process(COMMAND bash -c "lsb_release -r | sed 's@[a-zA-Z:[:space:]]@@g' | awk -F. '{print $1}'"
                 RESULT_VARIABLE result
                 OUTPUT_VARIABLE major_version
                 OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -49,7 +49,7 @@ macro(get_host_linux_distributor)
                 set(major_version 0)
             endif()
 
-            execute_process(COMMAND bash -c "lsb_release -c | sed 's@[a-zA-Z:\t ]@@g' | awk -F '' '{print $0}' | cut -b 1-2"
+            execute_process(COMMAND bash -c "lsb_release -c | sed 's@[a-zA-Z:[:space:]]@@g' | awk -F '' '{print $0}' | cut -b 1-2"
                 RESULT_VARIABLE result
                 OUTPUT_VARIABLE minor_version
                 OUTPUT_STRIP_TRAILING_WHITESPACE)
@@ -92,7 +92,7 @@ macro(get_host_linux_distributor)
         # Release:	18.04
         # Release:	7.6.1810
         if(LSB_RELEASE_PROGRAM)
-            execute_process(COMMAND bash -c "lsb_release -r | sed 's@[a-zA-Z:\t ]@@g' | awk -F. '{print $1 \".\" $2}' "
+            execute_process(COMMAND bash -c "lsb_release -r | sed 's@[a-zA-Z:[:space:]]@@g' | awk -F. '{print $1 \".\" $2}' "
                 RESULT_VARIABLE result
                 OUTPUT_VARIABLE HOST_LINUX_DISTRIBUTOR_RELEASE
                 OUTPUT_STRIP_TRAILING_WHITESPACE)
