@@ -15,8 +15,6 @@
 #include <sys/types.h>
 #include "ds_data.h"
 
-#define EXPORT_FUNCTION __attribute__ ((visibility ("default")))
-
 struct dsmi_info {
     char *inbuf;
     unsigned int size_in;
@@ -37,28 +35,28 @@ struct ds_trans_data {
     pid_t pid;
 };
 
-#define DSMI_FILL_INFO(_dsmi_info, _inbuf, _size_in, _extra_inbuf, _size_extra_in, _outbuf, _size_out) do { \
-    (_dsmi_info).inbuf = (_inbuf); \
-    (_dsmi_info).size_in = (_size_in); \
-    (_dsmi_info).extra_inbuf = (_extra_inbuf); \
-    (_dsmi_info).size_extra_in = (_size_extra_in); \
-    (_dsmi_info).outbuf = (_outbuf); \
-    (_dsmi_info).size_out = (_size_out); \
-} while (0)
+#define DSMI_FILL_INFO(_dsmi_info, _inbuf, _size_in, _extra_inbuf, _size_extra_in, _outbuf, _size_out) \
+    do {                                                                                               \
+        (_dsmi_info).inbuf = (_inbuf);                                                                 \
+        (_dsmi_info).size_in = (_size_in);                                                             \
+        (_dsmi_info).extra_inbuf = (_extra_inbuf);                                                     \
+        (_dsmi_info).size_extra_in = (_size_extra_in);                                                 \
+        (_dsmi_info).outbuf = (_outbuf);                                                               \
+        (_dsmi_info).size_out = (_size_out);                                                           \
+    } while (0)
 
-#define DSMI_SET_TRANS_DATA(_trans_data, _cmd, _inbuf, _size_in, _outbuf, _size_out) do { \
-    (_trans_data).cmd = (_cmd); \
-    (_trans_data).inbuf = (_inbuf); \
-    (_trans_data).size_in = (_size_in); \
-    (_trans_data).outbuf = (_outbuf); \
-    (_trans_data).size_out = (_size_out); \
-    (_trans_data).result = (-1); \
-    (_trans_data).pid = (*((_trans_data).size_out) > MAX_CMD_PAYLOAD_LEN) ? getpid() : 0; \
-} while (0)
+#define DSMI_SET_TRANS_DATA(_trans_data, _cmd, _inbuf, _size_in, _outbuf, _size_out)          \
+    do {                                                                                      \
+        (_trans_data).cmd = (_cmd);                                                           \
+        (_trans_data).inbuf = (_inbuf);                                                       \
+        (_trans_data).size_in = (_size_in);                                                   \
+        (_trans_data).outbuf = (_outbuf);                                                     \
+        (_trans_data).size_out = (_size_out);                                                 \
+        (_trans_data).result = (-1);                                                          \
+        (_trans_data).pid = (*((_trans_data).size_out) > MAX_CMD_PAYLOAD_LEN) ? getpid() : 0; \
+    } while (0)
 
-EXPORT_FUNCTION int dsmi_exe_get_info(int logic_id, enum ds_cmd_opcode cmd, struct dsmi_info *info);
-#ifdef ENABLE_BUILD_PRODUCT
-EXPORT_FUNCTION int dsmi_network_transmission_channel(int logic_id, struct ds_trans_data *trans_data);
-#endif
+int dsmi_exe_get_info(int logic_id, enum ds_cmd_opcode cmd, struct dsmi_info *info);
+int dsmi_network_transmission_channel(int logic_id, struct ds_trans_data *trans_data);
 
 #endif // DS_NET_INTERFACE_H

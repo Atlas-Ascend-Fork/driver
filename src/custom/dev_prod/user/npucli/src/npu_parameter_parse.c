@@ -143,7 +143,7 @@ static void init_para_c_operate_support(void)
     g_para_c_operate_support[POWER_STATE] = 1;
 }
 
-int  check_para_c_is_support(unsigned int index)
+int check_para_c_is_support(unsigned int index)
 {
     if (index >= ITEMS_MAX) {
         return 0;
@@ -223,7 +223,6 @@ int check_para_s_is_support(unsigned int index)
     return g_para_s_operate_support[index];
 }
 
-
 static void init_para_v_operate_support(void)
 {
     g_para_v_operate_support[VNPU_CREATE] = 1;
@@ -279,6 +278,24 @@ void init_para_support_map(void)
     init_para_g_operate_support();
 }
 
+static struct npu_smi_param_permission g_parse_set_param_permission[] = {
+    {"swplugin-policy", NPU_PARA_D_PERMISSION},
+    {NULL},
+};
+
+int check_para_set_permission(struct npu_smi_operate_info *operate_info, unsigned int para_index)
+{
+    int i;
+    for (i = 0; i < sizeof(g_parse_set_param_permission) / sizeof(g_parse_set_param_permission[0]) - 1; i++) {
+        if (strncmp(operate_info->stype, g_parse_set_param_permission[i].cmd_name, strlen(operate_info->stype)) == 0) {
+            if ((g_parse_set_param_permission[i].cmd_permit_param & para_index) == 0) {
+                return NPU_ERR_CODE_INVALID_PARAMETER;
+            }
+            return NPU_OK;
+        }
+    }
+    return NPU_OK;
+}
 
 int parse_type_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
 {
@@ -302,7 +319,7 @@ int parse_card_param(struct npu_smi_operate_info *operate_info, int cur, int arg
     operate_info->chip_id = 0;
 #endif
     operate_info->has_id = TRUE;
-    
+
     if (strcmp(operate_info->stype, "reset-vnpu") == 0) {
         ret = reset_vnpu_para_check(operate_info);
     } else if (npu_check_card_id(operate_info->id) != NPU_OK) {
@@ -330,14 +347,16 @@ int parse_chip_param(struct npu_smi_operate_info *operate_info, int cur, int arg
     return ret;
 }
 
-int parse_watch_type_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
+int parse_info_s_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
 {
     int ret;
     if (cur + 1 >= argc) {
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (operate_info->is_watch == WATCH_CHIP_INFO) {
+    if (strncmp(operate_info->stype, "qos-master-config", strlen("qos-master-config")) == 0) {
+        ret = query_qos_master_para_parse(operate_info, cur + 1, argc, argv);
+    } else if (operate_info->is_watch == WATCH_CHIP_INFO) {
         ret = set_watch_type(operate_info, argv[cur + 1]);
     } else {
         ret = NPU_ERR_CODE_INVALID_PARAMETER;
@@ -345,14 +364,16 @@ int parse_watch_type_param(struct npu_smi_operate_info *operate_info, int cur, i
     return ret;
 }
 
-int parse_watch_delay_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
+int parse_info_d_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
 {
     int ret;
     if (cur + 1 >= argc) {
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (operate_info->is_watch) {
+    if (strncmp(operate_info->stype, "qos-mata-config", strlen("qos-mata-config")) == 0) {
+        ret = str2int(&operate_info->watch_delay, argv[cur + 1]);
+    } else if (operate_info->is_watch) {
         ret = set_watch_delay(operate_info, argv[cur + 1]);
     } else {
         ret = NPU_ERR_CODE_INVALID_PARAMETER;
@@ -445,8 +466,14 @@ int parse_phyid_param(struct npu_smi_operate_info *operate_info, int cur, int ar
 int parse_str_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
 {
     int ret;
+
+    if (check_para_set_permission(operate_info, NPU_PARA_S_PERMISSION) != NPU_OK) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
     if (strncmp(operate_info->stype, "qos-master-config", strlen("qos-master-config")) == 0) {
         ret = set_qos_cfg_para_parse(operate_info, cur + 1, argc, argv);
+    } else if (strncmp(operate_info->stype, "qos-mata-config", strlen("qos-mata-config")) == 0) {
+        ret = set_qos_mata_para_parse(operate_info, cur + 1, argc, argv);
     } else {
         if (cur + 1 >= argc) {
             return NPU_ERR_CODE_INVALID_PARAMETER;
@@ -463,6 +490,9 @@ int parse_enable_param(struct npu_smi_operate_info *operate_info, int cur, int a
 {
     int ret;
 
+    if (check_para_set_permission(operate_info, NPU_PARA_D_PERMISSION) != NPU_OK) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
     if (cur + 1 >= argc) {
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
@@ -477,6 +507,9 @@ int parse_chan_param(struct npu_smi_operate_info *operate_info, int cur, int arg
 {
     int ret;
 
+    if (check_para_set_permission(operate_info, NPU_PARA_M_PERMISSION) != NPU_OK) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
     if (cur + 1 >= argc) {
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
@@ -495,13 +528,13 @@ int parse_multi_param(struct npu_smi_operate_info *operate_info, int cur, int ar
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (strcmp((const char*)operate_info->stype, "vnpu-svm") == 0) {
+    if (strcmp((const char *)operate_info->stype, "vnpu-svm") == 0) {
         ret = set_vdev_svm_param(operate_info, argv[cur + 1]);
-    } else if (strcmp((const char*)operate_info->stype, "create-vnpu") == 0) {
+    } else if (strcmp((const char *)operate_info->stype, "create-vnpu") == 0) {
         ret = set_vdev_id_param(operate_info, argv[cur + 1]);
-    } else if (strcmp((const char*)operate_info->stype, "destroy-vnpu") == 0) {
+    } else if (strcmp((const char *)operate_info->stype, "destroy-vnpu") == 0) {
         ret = set_destroy_vdev_param(operate_info, argv[cur + 1]);
-    } else if (strcmp((const char*)operate_info->stype, "cpu-num-cfg") == 0) {
+    } else if (strcmp((const char *)operate_info->stype, "cpu-num-cfg") == 0) {
         ret = set_cpu_num_param(operate_info, argv[cur + 1]);
     } else {
         gplog(LOG_ERR, "not support %s", operate_info->stype);

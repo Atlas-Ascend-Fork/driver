@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -88,7 +88,7 @@ STATIC int dcmi_i2c_read(unsigned char slave_addr, char *in_buffer, int in_len, 
 {
     int ret = 0;
     int retry_num = I2C_MAX_RETRY_NUM;
-    struct dcmi_i2c_msg msgs[2] = { { 0 } };
+    struct dcmi_i2c_msg msgs[2] = {{0}};
     struct dcmi_i2c_rdwr_ioctl_data rdwr_arg = {0};
 
     if (in_buffer == NULL || out_buffer == NULL) {
@@ -179,8 +179,8 @@ STATIC int dcmi_i2c_eep_read(unsigned char slave_addr, unsigned long offset, uns
         in_buffer[1] = (char)(read_addr & 0xff);
         in_buffer[0] = (char)((read_addr >> addr_hi8_offset) & 0xff);
 
-        err = dcmi_i2c_read(
-            slave_addr, in_buffer, (sizeof(in_buffer) / sizeof(in_buffer[0])), (char *)tmp_obuffer, size_index);
+        err = dcmi_i2c_read(slave_addr, in_buffer, (sizeof(in_buffer) / sizeof(in_buffer[0])), (char *)tmp_obuffer,
+                            size_index);
         if (err < DCMI_OK) {
             gplog(LOG_ERR, "read i2c failed(0x%x),ret is (0x%x).\r\n", slave_addr, err);
             return DCMI_ERR_CODE_INNER_ERR;
@@ -251,8 +251,8 @@ STATIC int dcmi_i2c_write(unsigned char slave_addr, char *in_buffer, int in_len)
     return ret;
 }
 
-STATIC int dcmi_i2c_eep_write_inner(
-    unsigned char slave_addr, unsigned long addr_offset, const unsigned char *in_buffer, int in_len)
+STATIC int dcmi_i2c_eep_write_inner(unsigned char slave_addr, unsigned long addr_offset, const unsigned char *in_buffer,
+                                    int in_len)
 {
     char tmp_ibuffer[I2C_BUFFER_SIZE] = {0};
     char tmp_obuffer[I2C_BUFFER_SIZE] = {0};
@@ -287,8 +287,8 @@ STATIC int dcmi_i2c_eep_write_inner(
     return ret;
 }
 
-STATIC int dcmi_i2c_eep_write(
-    unsigned char slave_addr, unsigned long offset, const unsigned char *in_buffer, int in_len)
+STATIC int dcmi_i2c_eep_write(unsigned char slave_addr, unsigned long offset, const unsigned char *in_buffer,
+                              int in_len)
 {
     unsigned long addr_offset = offset; /* 用于记录当前写入数据的地址偏移 */
     int in_buffer_offset = 0;
@@ -307,11 +307,8 @@ STATIC int dcmi_i2c_eep_write(
         if (remain_size <= write_size_max) {
             ret = dcmi_i2c_eep_write_inner(slave_addr, addr_offset, in_buffer + in_buffer_offset, remain_size);
             if (ret < DCMI_OK) {
-                gplog(LOG_ERR,
-                    "write i2c failed remain_size(%d) <= write_size_max(%d), slv=0x%x\r\n",
-                    remain_size,
-                    write_size_max,
-                    slave_addr);
+                gplog(LOG_ERR, "write i2c failed remain_size(%d) <= write_size_max(%d), slv=0x%x\r\n", remain_size,
+                      write_size_max, slave_addr);
                 gplog(LOG_ERR, "offset=0x%lx, in_len=0x%x, in_buffer=%s", offset, in_len, in_buffer);
                 return DCMI_ERR_CODE_INNER_ERR;
             }
@@ -336,8 +333,8 @@ STATIC int dcmi_i2c_eep_write(
     return DCMI_OK;
 }
 
-int dcmi_i2c_get_data(
-    const char *dev_name, unsigned char slave_addr, unsigned long reg_addr, unsigned char *out_buffer, int out_len)
+int dcmi_i2c_get_data(const char *dev_name, unsigned char slave_addr, unsigned long reg_addr, unsigned char *out_buffer,
+                      int out_len)
 {
     int ret;
     ret = dcmi_i2c_init(dev_name);
@@ -358,8 +355,8 @@ int dcmi_i2c_get_data(
     return ret;
 }
 
-int dcmi_i2c_set_data(const char *dev_name, unsigned char slave_addr,
-    unsigned long reg_addr, const char *value, int len)
+int dcmi_i2c_set_data(const char *dev_name, unsigned char slave_addr, unsigned long reg_addr, const char *value,
+                      int len)
 {
     int ret;
 

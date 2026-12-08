@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -575,6 +575,13 @@ int dcmi_cfg_write_to_file(const char *buf, unsigned int buf_len)
         gplog(LOG_ERR, "fwrite error. write_len is %u, buf_len is %u", write_len, buf_len);
         goto write_fail;
     }
+
+    ret = fflush(fp);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "fflush error. errno is %d", errno);
+        goto write_fail;
+    }
+
     ret = fsync(fd_num);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "fsync error. errno is %d", errno);
@@ -766,7 +773,6 @@ int dcmi_cfg_insert_cmdline_to_buffer(const char *cmdline, int phy_id, FILE *fp,
     return DCMI_OK;
 SECURE_FUN_FAIL:
     gplog(LOG_ERR, "strncat_s failed. ret is %d", ret);
-    free(*buf_out);
     return DCMI_ERR_CODE_SECURE_FUN_FAIL;
 }
 
@@ -2228,7 +2234,6 @@ int dcmi_cfg_insert_custom_op_cmdline_to_buffer(const char *cmdline, FILE *fp, c
 
             action = dcmi_cfg_custom_op_get_action(start_flag, end_flag, cmdline, buf_tmp);
             if (action == DCMI_ERR_CODE_CUSTOM_OP_CONFIG_ILLEGAL) {
-                free(*buf_out);
                 return DCMI_ERR_CODE_CUSTOM_OP_CONFIG_ILLEGAL;
             }
             ret = dcmi_cfg_process_action(action, &buf_info, len, cmdline, buf_tmp);
@@ -2252,7 +2257,6 @@ int dcmi_cfg_insert_custom_op_cmdline_to_buffer(const char *cmdline, FILE *fp, c
     return ret;
 SECURE_FUN_FAIL:
     gplog(LOG_ERR, "strncat_s failed. ret is %d", ret);
-    free(*buf_out);
     return DCMI_ERR_CODE_SECURE_FUN_FAIL;
 }
 

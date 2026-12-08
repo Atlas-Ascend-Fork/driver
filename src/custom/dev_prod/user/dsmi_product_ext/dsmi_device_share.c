@@ -29,7 +29,7 @@ struct device_share_para {
     int dev_share_flag;
 };
 
-STATIC int dmanage_common_ioctl(int ioctlCmd, void *ioctlArg)
+STATIC int dmanage_common_ioctl(unsigned long ioctlCmd, void *ioctlArg)
 {
     int ret;
     int fd;
@@ -40,12 +40,12 @@ STATIC int dmanage_common_ioctl(int ioctlCmd, void *ioctlArg)
         return DRV_ERROR_INVALID_HANDLE;
     }
 
-    ret = ioctl(fd, (unsigned int)ioctlCmd, ioctlArg);
+    ret = ioctl(fd, ioctlCmd, ioctlArg);
     return (ret == -1) ? errno_to_user_errno(-errno) : errno_to_user_errno(ret);
 }
 
-int dmanage_set_device_share(unsigned int device_id, unsigned int main_cmd,
-    unsigned int sub_cmd, const void *buf, unsigned int *size)
+int dmanage_set_device_share(unsigned int device_id, unsigned int main_cmd, unsigned int sub_cmd, const void *buf,
+                             unsigned int *size)
 {
     int ret;
     struct device_share_para para = {0};
@@ -53,7 +53,6 @@ int dmanage_set_device_share(unsigned int device_id, unsigned int main_cmd,
 
     (void)main_cmd;
     (void)sub_cmd;
-
     if ((buf == NULL) || (size == NULL)) {
         DEV_MON_ERR("Param is NULL.\n");
         return DRV_ERROR_PARA_ERROR;
@@ -69,7 +68,7 @@ int dmanage_set_device_share(unsigned int device_id, unsigned int main_cmd,
     para.opcode = DEVDRV_SET_DEVICE_SHARE;
     para.dev_share_flag = *(const int *)buf;
 
-    ret = dmanage_common_ioctl(DEVDRV_MANAGER_CONFIG_DEVICE_SHARE, (void*)&para);
+    ret = dmanage_common_ioctl(DEVDRV_MANAGER_CONFIG_DEVICE_SHARE, (void *)&para);
     if (ret != 0) {
         DEV_MON_ERR("Ioctl set device share failed. (errno=%d)\n", errno);
         return ret;
@@ -77,8 +76,8 @@ int dmanage_set_device_share(unsigned int device_id, unsigned int main_cmd,
     return 0;
 }
 
-int dmanage_get_device_share(unsigned int device_id, unsigned int main_cmd,
-    unsigned int sub_cmd, void *buf, unsigned int *size)
+int dmanage_get_device_share(unsigned int device_id, unsigned int main_cmd, unsigned int sub_cmd, void *buf,
+                             unsigned int *size)
 {
     int ret;
     struct device_share_para para = {0};
@@ -86,7 +85,6 @@ int dmanage_get_device_share(unsigned int device_id, unsigned int main_cmd,
 
     (void)main_cmd;
     (void)sub_cmd;
-
     if ((buf == NULL) || (size == NULL)) {
         DEV_MON_ERR("Param is NULL.\n");
         return DRV_ERROR_PARA_ERROR;
@@ -101,7 +99,7 @@ int dmanage_get_device_share(unsigned int device_id, unsigned int main_cmd,
     para.dev_id = devid;
     para.opcode = DEVDRV_GET_DEVICE_SHARE;
 
-    ret = dmanage_common_ioctl(DEVDRV_MANAGER_CONFIG_DEVICE_SHARE, (void*)&para);
+    ret = dmanage_common_ioctl(DEVDRV_MANAGER_CONFIG_DEVICE_SHARE, (void *)&para);
     if (ret != 0) {
         DEV_MON_ERR("Ioctl for getting device share failed. (errno=%d)\n", errno);
         return ret;

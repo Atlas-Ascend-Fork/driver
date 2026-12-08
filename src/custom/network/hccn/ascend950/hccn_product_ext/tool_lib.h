@@ -15,8 +15,8 @@
 #include "comm_channel.h"
 #include "comm_product.h"
 
-#define TOOL_USED_BY_OPTICAL_SUM     2
-#define MAX_CHIP_NUM   4 // 上下层抽屉相同槽位的模组物理id相差4
+#define TOOL_USED_BY_OPTICAL_SUM 2
+#define MAX_CHIP_NUM 4 // 上下层抽屉相同槽位的模组物理id相差4
 #define INVALID_CHIP_ID (-1)
 #define MAX_XSFP_LANE 8
 #define TABLE_INFO_INVALID "-"
@@ -29,9 +29,11 @@ bool tool_is_pcie_board(struct command_context *ctx);
 /** 获取标卡的有效port_list，以int数组返回结果，-1是数组结束符 */
 int *tool_get_pcie_card_port_list(struct command_context *ctx);
 int product_host_device_channel(struct command_context *ctx, unsigned int cmd, struct product_channel_msg *msg);
-char* trim(char *str);
+char *trim(char *str, unsigned int str_len);
 bool tool_is_ascend950_A_K_0_8(struct command_context *ctx);
 bool tool_is_ascend950_A_K_2_4(struct command_context *ctx);
+bool tool_is_ascend950_pc16(struct command_context *ctx);
+bool tool_is_ascend950_A_K_0_0(struct command_context *ctx);
 /** 验证固件文件路径有效性 */
 int validate_firmware_path(const char *path);
 bool tool_is_uboe_mainboard(unsigned int mainboard_id);

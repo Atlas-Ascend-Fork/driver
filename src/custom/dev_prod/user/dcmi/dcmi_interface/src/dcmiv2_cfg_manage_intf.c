@@ -21,6 +21,7 @@
 #include "securec.h"
 #include "dcmi_log.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_common.h"
 #include "dcmi_fault_manage_intf.h"
@@ -34,6 +35,7 @@
 #include "dcmi_permission_judge.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 
 int dcmiv2_clear_device_user_config(int dev_id, const char *config_name)
 {
@@ -56,7 +58,7 @@ int dcmiv2_clear_device_user_config(int dev_id, const char *config_name)
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -99,7 +101,7 @@ int dcmiv2_get_device_user_config(int dev_id, const char *config_name, unsigned 
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -138,7 +140,7 @@ int dcmiv2_set_device_user_config(int dev_id, const char *config_name, unsigned 
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -165,9 +167,8 @@ int dcmiv2_set_device_share_enable(int dev_id, unsigned int enable_flag)
     int chip_id = 0;
 
     if (!(dcmi_is_in_phy_privileged_docker_root() || dcmi_is_in_phy_machine_root())) {
-        gplog(LOG_OP,
-            "Operation not permitted, only root user on physical machine or on physical privileged container"
-            " can call this api.");
+        gplog(LOG_OP, "Operation not permitted, only root user on physical machine or on physical privileged container"
+                      " can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
@@ -176,7 +177,7 @@ int dcmiv2_set_device_share_enable(int dev_id, unsigned int enable_flag)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -189,7 +190,7 @@ int dcmiv2_set_device_share_enable(int dev_id, unsigned int enable_flag)
 
     if (device_type == NPU_TYPE) {
         err = dsmi_set_device_info(dev_id, DSMI_MAIN_CMD_EX_CONTAINER, DSMI_EX_CONTAINER_SUB_CMD_SHARE,
-        (void *)&enable_flag, size);
+                                   (void *)&enable_flag, size);
         if (err != DSMI_OK) {
             gplog(LOG_ERR, "call dsmi_set_device_info failed. err is %d.", err);
             return dcmi_convert_error_code(err);
@@ -212,8 +213,8 @@ int dcmiv2_set_device_share_config_recover_mode(unsigned int enable_flag)
     }
 
     if ((enable_flag != DCMI_CFG_RECOVER_ENABLE) && (enable_flag != DCMI_CFG_RECOVER_DISABLE)) {
-        gplog(LOG_ERR,
-            "dcmi_set_device_share_config_recover_mode: parameter enable_flag [%u] is invalid.", enable_flag);
+        gplog(LOG_ERR, "dcmi_set_device_share_config_recover_mode: parameter enable_flag [%u] is invalid.",
+              enable_flag);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
@@ -224,12 +225,12 @@ int dcmiv2_set_device_share_config_recover_mode(unsigned int enable_flag)
     }
 
     gplog(LOG_OP, "dcmi set device-share config recover enable_flag %s success",
-        (enable_flag == DCMI_CFG_RECOVER_ENABLE) ? "enable" : "disable");
+          (enable_flag == DCMI_CFG_RECOVER_ENABLE) ? "enable" : "disable");
     return DCMI_OK;
 }
 
-int dcmiv2_set_netdev_mac(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
-    const char *mac_addr, unsigned int mac_addr_len)
+int dcmiv2_set_netdev_mac(int dev_id, const char *netdev_name, unsigned int netdev_name_len, const char *mac_addr,
+                          unsigned int mac_addr_len)
 {
     int err;
     enum dcmi_unit_type device_type = INVALID_TYPE;
@@ -280,7 +281,7 @@ int dcmiv2_set_netdev_mac(int dev_id, const char *netdev_name, unsigned int netd
 }
 
 int dcmiv2_set_netdev_gateway(int dev_id, const char *netdev_name, unsigned int netdev_name_len,
-    struct dcmi_ip_addr *gateway)
+                              struct dcmi_ip_addr *gateway)
 {
     int err;
     enum dcmi_unit_type device_type = NPU_TYPE;
@@ -402,8 +403,7 @@ int dcmiv2_clear_device_ecc_stats_info(int dev_id)
 
     if (dcmi_check_card_is_split_phy(card_id) == TRUE) {
         // 910B算力切分场景下，不支持该命令
-        gplog(LOG_OP,
-            "In the vNPU scenario, this device does not support dcmiv2_clear_device_ecc_stats_info.");
+        gplog(LOG_OP, "In the vNPU scenario, this device does not support dcmiv2_clear_device_ecc_stats_info.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 

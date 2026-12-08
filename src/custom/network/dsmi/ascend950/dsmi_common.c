@@ -15,19 +15,13 @@
 #include "tool_serdes.h"
 #include "ascend_hal.h"
 #include "securec.h"
-#include "tool_errcode.h"
 #include "ds_net_interface.h"
 #include "comm_channel.h"
 #include "tool_cmd_err.h"
-#include "dsmi_common_interface.h"
 #include "dsmi_common_product.h"
-
-#include "tool_port_dfx.h"
-
-/* Forward declaration: dsmi_network_transmission_channel is defined in
- * ds_net_interface.c; its header is outside this component's include path */
-struct ds_trans_data;
-int dsmi_network_transmission_channel(int logic_id, struct ds_trans_data *trans_data);
+#ifndef EXPORT_FUNCTION
+#define EXPORT_FUNCTION __attribute__((visibility("default")))
+#endif
 
 STATIC int load_data_to_target(void **dst, unsigned int *dst_len, void *src, unsigned int src_len)
 {
@@ -41,9 +35,11 @@ STATIC int load_data_to_target(void **dst, unsigned int *dst_len, void *src, uns
     return ret;
 }
 
-// 产品专用消息通道，使用comm_channel.h里的命令字。下发的数据格式为[ctx cmd size_in size_out inbuf]，回传的数据为[outbuf]
+// 产品专用消息通道，使用comm_channel.h里的命令字。下发的数据格式为[ctx cmd size_in size_out
+// inbuf]，回传的数据为[outbuf]
 // 传递ctx是为了与海思对齐，承载-i/-d等通用信息，虽说数据冗余较大。传递cmd是产品专属子命令机制，size_in/size_out是H2D通道上会自动放大size，需要自行传输保证准确
-EXPORT_FUNCTION int product_host_device_channel(struct command_context *ctx, unsigned int cmd, struct product_channel_msg *msg)
+EXPORT_FUNCTION int product_host_device_channel(struct command_context *ctx, unsigned int cmd,
+                                                struct product_channel_msg *msg)
 {
     unsigned int size, temp_size;
     void *buffer, *temp_buffer;
@@ -51,8 +47,8 @@ EXPORT_FUNCTION int product_host_device_channel(struct command_context *ctx, uns
     int ret;
 
     // [ctx cmd size_in size_out inbuf]
-    size = sizeof(struct command_context) + sizeof(unsigned int) +
-               sizeof(unsigned int) + sizeof(unsigned int) + msg->inlen;
+    size = sizeof(struct command_context) + sizeof(unsigned int) + sizeof(unsigned int) + sizeof(unsigned int) +
+           msg->inlen;
     buffer = calloc(1, size);
     if (buffer == NULL) {
         hccn_err("alloc h2d channel msg failed.\n");
@@ -67,7 +63,7 @@ EXPORT_FUNCTION int product_host_device_channel(struct command_context *ctx, uns
     ret += load_data_to_target(&temp_buffer, &temp_size, &msg->outlen, sizeof(unsigned int));
     ret += load_data_to_target(&temp_buffer, &temp_size, msg->inbuf, msg->inlen);
     if (unlikely(ret != 0 || temp_size != 0)) {
-        hccn_err("load data onto h2d channel failed. (ret=%d, temp_size=%d)", ret, temp_size);
+        hccn_err("load data onto h2d channel failed. (ret=%d, temp_size=%u)", ret, temp_size);
         free(buffer);
         return ret;
     }

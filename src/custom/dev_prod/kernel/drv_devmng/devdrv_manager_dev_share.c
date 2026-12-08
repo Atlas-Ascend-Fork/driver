@@ -11,7 +11,6 @@
  * GNU General Public License for more details.
  */
 
-#include "comm_kernel_interface.h"
 #include <linux/init.h>
 #include <linux/kernel.h>
 #include <linux/fs.h>
@@ -92,11 +91,11 @@ STATIC int devdrv_proc_dev_share_opcode(unsigned long arg, struct device_share_p
         case DEVDRV_SET_DEVICE_SHARE:
             dev_share_flag = dev_share_arg->dev_share_flag;
             if ((dev_share_flag == DEVICE_SHARE) || (dev_share_flag == DEVICE_UNSHARE)) {
-            #ifdef CFG_FEATURE_DEVICE_SHARE
+#ifdef CFG_FEATURE_DEVICE_SHARE
                 ret = set_device_share_flag(device_id, dev_share_flag);
-            #else
+#else
                 set_device_share_flag(device_id, dev_share_flag);
-            #endif
+#endif
             } else {
                 devdrv_drv_err("Device share flag is invalid. (flag=%d)\n", dev_share_flag);
                 return -EFAULT;
@@ -115,10 +114,7 @@ STATIC int check_device_share_by_board_type(void)
 {
     unsigned int i;
     int board_type;
-    const int device_share_white_list[] = {
-        HOST_TYPE_ARM_3559,
-        HOST_TYPE_ARM_3519
-    };
+    const int device_share_white_list[] = {HOST_TYPE_ARM_3559, HOST_TYPE_ARM_3519};
     unsigned int array_size = sizeof(device_share_white_list) / sizeof(int);
 
     board_type = devdrv_manager_get_product_type();
@@ -128,7 +124,7 @@ STATIC int check_device_share_by_board_type(void)
         }
     }
     devdrv_drv_err("Board not support device share. (board_type=%d)\n", board_type);
- 
+
     return -EOPNOTSUPP;
 }
 #endif

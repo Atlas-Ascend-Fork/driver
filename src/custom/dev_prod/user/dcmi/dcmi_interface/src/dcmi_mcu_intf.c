@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -30,10 +31,12 @@
 #include "dcmi_virtual_intf.h"
 #include "dcmi_i2c_operate.h"
 #include "dcmi_inner_info_get.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_elabel_operate.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_support_feature_map.h"
 #include "dcmi_mcu_intf.h"
 
 struct dcmi_mcu_log_info g_dcmi_mcu_log_info[MCU_LOG_MAX] = {
@@ -606,32 +609,12 @@ STATIC int dcmi_passthru_mcu(int device_logic_id, struct passthru_message_stru *
 
 int dcmi_mcu_get_send_data_max_len(void)
 {
-    bool support_chip_type = (dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910b() ||
-                              dcmi_board_chip_type_is_ascend_910() || dcmi_board_chip_type_is_ascend_910_93());
-    if (support_chip_type) {
-        return DCMI_MCU_SEND_MSG_DATA_LEN_FOR_310P_AND_910;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        return DCMI_MCU_SEND_MSG_DATA_LEN_FOR_950;
-    }
-    return DCMI_MCU_SEND_MSG_DATA_LEN_FOR_DEFAULT;
+    return dcmi_get_attribute_set()->send_data_max_len;
 }
 
 int dcmi_mcu_get_recv_data_max_len(void)
 {
-    bool support_chip_type = (dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910b() ||
-                              dcmi_board_chip_type_is_ascend_910() || dcmi_board_chip_type_is_ascend_310b() ||
-                              dcmi_board_chip_type_is_ascend_910_93());
-    if (support_chip_type) {
-        return DCMI_MCU_RECV_MSG_DATA_LEN_FOR_310P_AND_910;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        return DCMI_MCU_RECV_MSG_DATA_LEN_FOR_950;
-    }
-
-    return DCMI_MCU_RECV_MSG_DATA_LEN_FOR_DEFAULT;
+    return dcmi_get_attribute_set()->recv_data_max_len;
 }
 
 STATIC int dcmi_get_mini2mcu_heartbeat_status(int card_id, int device_id, unsigned char *status, unsigned int *discnt)
@@ -739,7 +722,7 @@ STATIC int dcmi_mcu_get_info_by_npu(int card_id, MCU_SMBUS_REQ_MSG *mcu_req, MCU
     if (dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910() ||
         dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93()) {
         err = dcmi_get_device_logic_id(&device_logic_id, card_id, 0);
-    } else if (dcmi_board_chip_type_is_ascend_950()) {
+    } else if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         err = dcmiv2_get_device_logic_id(&device_logic_id, card_id, 0);
     } else {
         err = dcmi_get_mcu_connect_device_logic_id(&device_logic_id, &device_slot_id, card_id);
@@ -811,9 +794,7 @@ STATIC int dcmi_mcu_set_info_by_npu(int card_id, MCU_SMBUS_REQ_MSG *mcu_req, int
     struct passthru_message_stru passthru_message = {0};
     int send_msg_data_max_len = dcmi_mcu_get_send_data_max_len();
 
-    bool support_chip_type = (dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910b() ||
-                              dcmi_board_chip_type_is_ascend_910() || dcmi_board_chip_type_is_ascend_910_93() ||
-                              dcmi_board_chip_type_is_ascend_950());
+    bool support_chip_type = dcmi_get_support_feature_map()->supports_mcu_cmd;
 
     int err = get_device_logic_id(card_id, &device_logic_id, &device_slot_id);
     if (err != DCMI_OK) {
@@ -1137,7 +1118,7 @@ static bool is_310p_1p_card(int board_id)
     return false;
 }
 
-bool is_zhuque_board_id(int board_id)
+STATIC bool is_zhuque_board_id(int board_id)
 {
     if (board_id == DCMI_A800I_POD_A2_BIN2_BOARD_ID || board_id == DCMI_A800I_POD_A2_BIN2_1_BOARD_ID ||
         board_id == DCMI_A800T_POD_A2_BIN1_BOARD_ID || board_id == DCMI_A800T_POD_A2_BIN0_BOARD_ID) {
@@ -1182,7 +1163,7 @@ static int find_error_string(struct dcmi_health_info *health_error_info, size_t 
     return DCMI_ERR_CODE_INNER_ERR;
 }
 
-int dcmi_mcu_get_device_errorcode_string(int card_id, int error_code, unsigned char *error_info, int buff_size)
+int dcmi_mcu_get_device_errorcode_string(int error_code, unsigned char *error_info, int buff_size)
 {
     size_t table_size;
     int chip_type, board_id;
@@ -1248,7 +1229,7 @@ int dcmi_mcu_get_board_info(int card_id, struct dcmi_board_info *board_info)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1408,7 +1389,7 @@ int dcmi_mcu_get_log_info(int card_id, int log_type, char *log_info, int log_inf
 }
 
 #ifndef _WIN32
-int write_buf_to_file(char *file_name, const char *buffer, unsigned int len)
+STATIC int write_buf_to_file(char *file_name, const char *buffer, unsigned int len)
 {
 #define PERMISSION_FILE 0600
     int fd = 0;
@@ -1440,7 +1421,7 @@ int write_buf_to_file(char *file_name, const char *buffer, unsigned int len)
     return DCMI_OK;
 }
 #else
-int write_buf_to_file(char *file_name, const char *buffer, unsigned int len)
+STATIC int write_buf_to_file(char *file_name, const char *buffer, unsigned int len)
 {
     FILE *fp = NULL;
     size_t write_count;
@@ -1545,7 +1526,7 @@ int dcmi_mcu_collect_log(int card_id, int log_type)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1867,7 +1848,7 @@ int dcmi_mcu_get_chip_temperature(int card_id, char *data_info, int buf_size, in
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1953,7 +1934,7 @@ int dcmi_mcu_get_power_info(int card_id, int *power)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -2151,7 +2132,7 @@ int dcmi_set_gpio_level(int device_logic_id, char *level_data, int data_size)
 
 int dcmi_get_vrd_info(int card_id, char *version, int len)
 {
-    int ret, dev_id;
+    int ret, device_id;
     int tmp_card_id = card_id;
     int req_data = 0;
     MCU_SMBUS_REQ_MSG mcu_req = {0};
@@ -2169,8 +2150,8 @@ int dcmi_get_vrd_info(int card_id, char *version, int len)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_inner_get_card_id_device_id_from_logicid(&tmp_card_id, &dev_id, card_id);
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
+        ret = dcmiv2_inner_get_card_id_device_id_from_logicid(&tmp_card_id, &device_id, card_id);
         if (ret != DCMI_OK) {
             return ret;
         }
@@ -2182,10 +2163,11 @@ int dcmi_get_vrd_info(int card_id, char *version, int len)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950() &&
-        (!(dcmi_board_chip_type_is_ascend_310p() || dcmi_board_chip_type_is_ascend_910b() ||
-           dcmi_board_chip_type_is_ascend_910_93()) ||
-         !dcmi_is_has_mcu())) {
+    if (!dcmi_get_support_feature_map()->supports_vrd_info) {
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    if (!dcmi_board_chip_type_is_ascend_950() && !dcmi_is_has_mcu()) {
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 

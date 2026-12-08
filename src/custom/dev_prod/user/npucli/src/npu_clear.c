@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -18,6 +18,7 @@
 #include "npu_chip_set.h"
 #include "npu_chip_set_ext.h"
 #include "dcmi_product_judge.h"
+#include "npu_feature_map.h"
 #include "npu_clear.h"
 
 void print_clear_result(int ret, struct npu_smi_operate_info *operate_info)
@@ -36,10 +37,9 @@ int clear_chip_ecc_isolated_statistics_info(struct npu_smi_operate_info *operate
 {
     int ret;
     enum dcmi_unit_type device_type = NPU_TYPE;
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type != NPU_CHIP_910 && chip_type != NPU_CHIP_910B &&
-        chip_type != NPU_CHIP_310P && chip_type != NPU_CHIP_910_93 &&
-        chip_type != NPU_CHIP_950) {
+
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_clear_chip_ecc_stats) {
         printf("This device does not support clearing %s.\n", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -54,7 +54,7 @@ int clear_chip_ecc_isolated_statistics_info(struct npu_smi_operate_info *operate
         printf("This device does not support clearing %s.\n", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
-    
+
     ret = dcmi_set_device_clear_ecc_statistics_info(operate_info->id, operate_info->chip_id);
     if ((ret == DCMI_ERR_CODE_OPER_NOT_PERMITTED) && (dcmi_check_card_is_split_phy(operate_info->id) == TRUE)) {
         printf("In the vNPU scenario, this device does not support clearing %s.\n", operate_info->stype);
@@ -76,10 +76,9 @@ int clear_card_ecc_isolated_statistics_info(struct npu_smi_operate_info *operate
     int npu_count = 0;
     int mcu_id = 0;
     int cpu_id = 0;
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type != NPU_CHIP_910 && chip_type != NPU_CHIP_910B &&
-        chip_type != NPU_CHIP_310P && chip_type != NPU_CHIP_910_93 &&
-        chip_type != NPU_CHIP_950) {
+
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_clear_chip_ecc_stats) {
         printf("This device does not support clearing %s.\n", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -119,23 +118,22 @@ STATIC int clear_tls_cert_period(struct npu_smi_operate_info *operate_info)
 {
 #ifndef _WIN32
     int ret;
- 
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
 #ifndef NPU_SMI_V2
-    if (!(dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_910b() ||
-        dcmi_board_chip_type_is_ascend_310p()) ||
+    if ((feature_map != NULL && !feature_map->support_cert) ||
         (npu_check_npu_chip_id(operate_info->id, operate_info->chip_id) != NPU_OK)) {
         printf("This device does not support clearing %s.\n", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
 #else
-    operate_info->chip_id=0;
-    if (!(dcmi_board_chip_type_is_ascend_950()) ||
+    operate_info->chip_id = 0;
+    if ((feature_map != NULL && !feature_map->support_cert) ||
         (npu_check_npu_chip_id(operate_info->id, operate_info->chip_id) != NPU_OK)) {
         printf("This device does not support clearing %s.\n", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
 #endif
- 
+
     if ((dcmi_board_type_is_310p_duo_chips() || dcmi_board_chip_type_is_ascend_910_93()) &&
         (operate_info->chip_id != 0)) {
         gplog(LOG_OP, "The Atlas 300I Duo card and 910_93 is only supported on chip 0.");
@@ -147,11 +145,11 @@ STATIC int clear_tls_cert_period(struct npu_smi_operate_info *operate_info)
 #else
     ret = dcmiv2_clear_device_user_config(operate_info->id, CERT_CONFIG_EXPIRED);
 #endif
- 
+
     print_clear_result(ret, operate_info);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "Failed to clear tls cert period for card%d chip%d, err is %d.",
-              operate_info->id, operate_info->chip_id, ret);
+        gplog(LOG_ERR, "Failed to clear tls cert period for card%d chip%d, err is %d.", operate_info->id,
+              operate_info->chip_id, ret);
         return dcmi_to_npu_error_code(ret);
     }
     // clear后新增默认用户
@@ -160,14 +158,13 @@ STATIC int clear_tls_cert_period(struct npu_smi_operate_info *operate_info)
         gplog(LOG_ERR, "Failed to set user config, err is %d.", ret);
         return ret;
     }
- 
+
     gplog(LOG_OP, "clear tls cert period for card%d chip%d successfully.", operate_info->id, operate_info->chip_id);
     return NPU_OK;
 #else
     return NPU_ERR_CODE_NOT_SUPPORT;
 #endif
 }
-
 
 int chip_clear(struct npu_smi_operate_info *operate_info)
 {
@@ -176,11 +173,9 @@ int chip_clear(struct npu_smi_operate_info *operate_info)
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    struct npu_operate_table_item clear_chip_info_table[] = {
-        {ECC_INFO, clear_chip_ecc_isolated_statistics_info},
-        {TLS_CERT_PERIOD, clear_tls_cert_period},
-        {NPU_INVALID_VALUE, npu_invalid_item_proc}
-    };
+    struct npu_operate_table_item clear_chip_info_table[] = {{ECC_INFO, clear_chip_ecc_isolated_statistics_info},
+                                                             {TLS_CERT_PERIOD, clear_tls_cert_period},
+                                                             {NPU_INVALID_VALUE, npu_invalid_item_proc}};
 
     int ret = NPU_ERR_CODE_INVALID_PARAMETER;
     size_t table_index;
@@ -197,14 +192,13 @@ int chip_clear(struct npu_smi_operate_info *operate_info)
     return ret;
 }
 
-
 int card_clear(struct npu_smi_operate_info *operate_info)
 {
     if (operate_info->id == NPU_INVALID_VALUE) {
         printf("This command must input card id.\n");
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
- 
+
     struct npu_operate_table_item clear_card_info_table[] = {
         {ECC_INFO, clear_card_ecc_isolated_statistics_info},
         {NPU_INVALID_VALUE, npu_invalid_item_proc},
@@ -212,7 +206,7 @@ int card_clear(struct npu_smi_operate_info *operate_info)
         {TLS_CERT_PERIOD, clear_tls_cert_period},
 #endif
     };
- 
+
     int ret = NPU_ERR_CODE_INVALID_PARAMETER;
     size_t table_index;
     size_t table_size = sizeof(clear_card_info_table) / sizeof(clear_card_info_table[0]);
@@ -223,11 +217,10 @@ int card_clear(struct npu_smi_operate_info *operate_info)
             return ret;
         }
     }
- 
+
     printf("Error parameter in clear card info, type: \"%s\".\n", operate_info->stype);
     return ret;
 }
-
 
 void npu_clear_help(const char *name)
 {
@@ -245,7 +238,6 @@ void npu_clear_help(const char *name)
 #endif
 }
 
-
 int npu_clear_run(struct npu_smi_operate_info *operate_info)
 {
     int ret;
@@ -259,8 +251,8 @@ int npu_clear_run(struct npu_smi_operate_info *operate_info)
         npu_clear_help(operate_info->name);
     }
     if (ret == NPU_ERR_CODE_NOT_SUPPORT) {
-        gplog(LOG_OP, "This device does not support clearing %s, card_id=%d, device_id=%d", \
-              operate_info->stype, operate_info->id, operate_info->chip_id);
+        gplog(LOG_OP, "This device does not support clearing %s, card_id=%d, device_id=%d", operate_info->stype,
+              operate_info->id, operate_info->chip_id);
     }
 
     return ret;

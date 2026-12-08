@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 #include "dcmi_log.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_elabel_operate.h"
-
+#include "dcmi_symbol_control.h"
 
 int dcmi_for_om_get_device_memory_size(int card_id, int device_id, unsigned long long *memory_size)
 {
@@ -61,23 +61,23 @@ int dcmi_for_om_set_asstag(int card_id, unsigned char *data, unsigned short data
     return dcmi_elabel_set_data(ELABEL_ITEM_ID_EXTEND, data, data_size, data_len);
 }
 
-int get_elabel_func_hooker(GET_ELABEL_FUNC_HOOKEE hal_hook_func)
+DCMIDLL_HIDDEN int get_elabel_func_hooker(GET_ELABEL_FUNC_HOOKEE hal_hook_func)
 {
     if (hal_hook_func == NULL) {
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
     return hal_hook_func(dcmi_for_om_get_board_sn, dcmi_for_om_get_product_sn, dcmi_for_om_get_asstag,
-        dcmi_for_om_set_asstag, dcmi_for_om_get_product_time);
+                         dcmi_for_om_set_asstag, dcmi_for_om_get_product_time);
 }
 
-int hal_npu_func_hooker(HAL_NPU_FUNC_HOOKEE hal_hook_func)
+DCMIDLL_HIDDEN int hal_npu_func_hooker(HAL_NPU_FUNC_HOOKEE hal_hook_func)
 {
     int ret;
 
     if (hal_hook_func == NULL) {
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
-    
+
 #ifndef NPU_SMI_V2
     ret = dcmi_init();
 #else
@@ -89,6 +89,6 @@ int hal_npu_func_hooker(HAL_NPU_FUNC_HOOKEE hal_hook_func)
     }
 
     return hal_hook_func(dcmi_get_card_list, dcmi_get_device_num_in_card, dcmi_get_device_health,
-        dcmi_get_device_temperature, dcmi_get_device_power_info, dcmi_for_om_get_device_memory_size,
-        dcmi_get_device_utilization_rate);
+                         dcmi_get_device_temperature, dcmi_get_device_power_info, dcmi_for_om_get_device_memory_size,
+                         dcmi_get_device_utilization_rate);
 }

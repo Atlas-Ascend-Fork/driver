@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -12,7 +12,6 @@
 #define __DCMI_INTERFACE_API_H__
 
 #include <stdbool.h>
-#include "dsmi_common_interface_custom.h"
 
 #ifdef __cplusplus
 #if __cplusplus
@@ -67,6 +66,7 @@ extern "C" {
 #define RESERVE_NUMBER_EXT 6
 
 #define TS_RSEV_MAX_LENTH 36
+#define TS_OVERFLOW_MODE_RESV_LENTH 39
 
 /*----------------------------------------------*
  * Structure description                        *
@@ -295,6 +295,11 @@ struct dcmi_proc_mem_info {
 enum ts_dcmi_msg_type_t {
     DCMI_TYPE_STARS_TASK_TIMEOUT_SET = 0,
     DCMI_TYPE_STARS_TASK_TIMEOUT_GET,
+    DCMI_TYPE_ATOMIC_BF16_OVERFLOW_MODE_SET,
+    DCMI_TYPE_ATOMIC_BF16_OVERFLOW_MODE_GET,
+    DCMI_TYPE_ATOMIC_INT_OVERFLOW_MODE_SET,
+    DCMI_TYPE_ATOMIC_INT_OVERFLOW_MODE_GET,
+    DCMI_MSG_TYPE_MAX,
 };
 
 typedef struct {
@@ -302,11 +307,17 @@ typedef struct {
     unsigned char rsev[TS_RSEV_MAX_LENTH];
 } ts_dcmi_task_timeout_t;
 
+typedef struct {
+    unsigned char mode;
+    unsigned char rsev[TS_OVERFLOW_MODE_RESV_LENTH];
+} ts_dcmi_overflow_mode_t;
+
 struct ts_dcmi_ctrl_msg_body_t {
     unsigned int msg_type;
     union {
         ts_dcmi_task_timeout_t set_task_timeout_info;
         ts_dcmi_task_timeout_t get_task_timeout_info;
+        ts_dcmi_overflow_mode_t overflow_mode;
     } u;
 };
 
@@ -356,7 +367,7 @@ enum dcmi_port_type {
 
 enum dcmi_revo_type {
     DCMI_REVOCATION_TYPE_SOC = 0,         /* for SOC revocation */
-    DCMI_REVOCATION_TYPE_CMS_CRL = 1,     /* for CMS CRL file upgrade */
+    DCMI_REVOCATION_TYPE_CMS_CRL = 1,     /* for MDC CMS CRL file upgrade */
     DCMI_REVOCATION_TYPE_CMS_CRL_EXT = 2, /* for extended CRL upgrade */
     DCMI_REVOCATION_TYPE_MAX
 };
@@ -547,9 +558,17 @@ typedef enum {
 
 #define DCMI_QOS_TARGET_NUM_MAX 16U
 #define DCMI_QOS_CFG_RESERVED_LEN 8
+#define DCMI_QOS_MATA_CFG_RESERVED_LEN 4
+#define DCMI_QOS_INDEX_LEN 8
+#define DCMI_QOS_MATA_NAME_LEN 16
 #define DCMI_QOS_INDEX_OFFSET 8
-#define DCMI_QOS_GROUP_RESERVED_LEN 7 /* keep both sides of union 32 bytes, 对齐 dsmi qos_master_config */
+#define DCMI_QOS_SUB_INDEX_OFFSET 16
+#define DCMI_QOS_THIRD_INDEX_OFFSET 24
 #define DCMI_QOS_SUB_CMD_MAKE(qos_index, qos_sub_cmd) (((qos_index) << DCMI_QOS_INDEX_OFFSET) | (qos_sub_cmd))
+#define DCMI_QOS_SUB_CMD_MAKE_V2(qos_main_index, qos_sub_index, qos_third_index, qos_sub_cmd) \
+    ((((qos_main_index) & ((1U << DCMI_QOS_INDEX_LEN) - 1U)) << DCMI_QOS_INDEX_OFFSET) |      \
+     (((qos_sub_index) & ((1U << DCMI_QOS_INDEX_LEN) - 1U)) << DCMI_QOS_SUB_INDEX_OFFSET) |   \
+     (((qos_third_index) & ((1U << DCMI_QOS_INDEX_LEN) - 1U)) << DCMI_QOS_THIRD_INDEX_OFFSET) | (qos_sub_cmd))
 
 struct dcmi_qos_bw_config {
     unsigned char mode;
@@ -575,7 +594,8 @@ struct dcmi_qos_mata_config {
     unsigned int bw_high;
     unsigned int bw_low;
     int hardlimit;
-    int reserved[DCMI_QOS_CFG_RESERVED_LEN];
+    char name[DCMI_QOS_MATA_NAME_LEN];
+    int reserved[DCMI_QOS_MATA_CFG_RESERVED_LEN];
 };
 
 struct dcmi_qos_master_config {
@@ -583,14 +603,8 @@ struct dcmi_qos_master_config {
     int mpamid;
     int qos;
     int pmg;
-    union {
-        unsigned long long bitmap[4]; /* mode 0/2: max support 64 * 4 */
-        struct {
-            unsigned int master_group_id; /* mode 3: compute group ID, 对齐 dsmi qos_master_config */
-            unsigned int group_reserved[DCMI_QOS_GROUP_RESERVED_LEN];
-        } group;
-    };
-    unsigned int mode; /* 0--regs valid, 2--sqe valid, 3--group id valid */
+    unsigned long long bitmap[4]; /* max support 64 * 4  */
+    unsigned int mode;            /* 0--regs valid, 2--sqe valid */
     int reserved[DCMI_QOS_CFG_RESERVED_LEN - 1];
 };
 
@@ -601,6 +615,12 @@ struct dcmi_qos_gbl_config {
     unsigned int mpam_subtype;      /* 0--all, 1--wr, 2--rd, 3--none */
     int reserved[DCMI_QOS_CFG_RESERVED_LEN];
 };
+
+/* DCMI sub swplugin policy CMD def */
+#define DCMI_UPGRADE_SUB_TYPE_SWPLUGIN_POLICY 6
+
+#define MAX_SWPLUGIN_POLICY 2
+#define MIN_SWPLUGIN_POLICY 0
 
 /* DCMI sub CHIP info CMD def */
 typedef enum {
@@ -928,12 +948,21 @@ enum dcmi_component_type {
     DCMI_COMPONENT_TYPE_MEMORY_BIST,
     DCMI_COMPONENT_TYPE_ATF,
     DCMI_COMPONENT_TYPE_USER_BASE_CONFIG,
-    DCMI_COMPONENT_TYPE_BOOTROM,
-    DCMI_COMPONENT_TYPE_MAX,
-    DCMI_UPGRADE_AND_RESET_ALL_COMPONENT = 0xFFFFFFF7,
-    DCMI_UPGRADE_ALL_IMAGE_COMPONENT = 0xFFFFFFFD,
-    DCMI_UPGRADE_ALL_FIRMWARE_COMPONENT = 0xFFFFFFFE,
-    DCMI_UPGRADE_ALL_COMPONENT = 0xFFFFFFFF
+    DCMI_COMPONENT_TYPE_RTC_CORE,
+    DCMI_COMPONENT_TYPE_RTC_CONFIG,
+    DCMI_COMPONENT_TYPE_AO_BOOT,
+    DCMI_COMPONENT_TYPE_AO_FW,
+    DCMI_COMPONENT_TYPE_SIOE,
+    DCMI_COMPONENT_TYPE_HBMPHY,
+    DCMI_COMPONENT_TYPE_DDR2,
+    DCMI_COMPONENT_TYPE_UFSMPHY,
+    DCMI_COMPONENT_TYPE_SYS_BASE_CONFIG2,
+    DCMI_COMPONENT_TYPE_MAX, /* for internal use only */
+    DCMI_UPGRADE_AND_RESET_ALL_COMPONENT = 0xFFFFFFF7U,
+    DCMI_UPGRADE_STATE_FLAG = 0xFFFFFFFCU,
+    DCMI_UPGRADE_ALL_IMAGE_COMPONENT = 0xFFFFFFFDU,
+    DCMI_UPGRADE_ALL_FIRMWARE_COMPONENT = 0xFFFFFFFEU,
+    DCMI_UPGRADE_ALL_COMPONENT = 0xFFFFFFFFU
 };
 
 enum dcmi_upgrade_state {
@@ -1007,6 +1036,7 @@ enum dcmi_manager_sensor_id {
     DCMI_FP_TEMP_ID,
     DCMI_N_DIE_TEMP_ID,
     DCMI_HBM_TEMP_ID,
+    DCMI_ARRAY_TEMP_ID,
     DCMI_SENSOR_INVALID_ID = 255
 };
 
@@ -1089,7 +1119,9 @@ typedef void (*dcmi_fault_event_callback)(struct dcmi_event *event);
 #define CERT_CN_NAME_LEN 2
 #define TIME_LEN 32
 #define CERT_COMMON_NAME_LEN 64
-#define MAX_CERT_COUNT (15U)
+#ifndef MAX_CERT_COUNT
+#define MAX_CERT_COUNT 15
+#endif
 #define NPU_CERT_MAX_SIZE 2048
 #define DCMI_CERT_SUB_CMD_INIT_TLS_PUB_KEY 0
 #define DCMI_CERT_SUB_CMD_TLS_CERT_INFO 2
@@ -1356,66 +1388,60 @@ struct dcmi_ub_port_info {
 #define UBOE_PKT_STAT_NUM 48
 
 struct dcmi_port_pkt_stats_info {
-    unsigned int port_id;
-    unsigned int is_uboe_port;
-    union {
-        struct {
-            unsigned long long ub_ipv4_pkt_cnt_rx;
-            unsigned long long ub_ipv6_pkt_cnt_rx;
-            unsigned long long unic_ipv4_pkt_cnt_rx;
-            unsigned long long unic_ipv6_pkt_cnt_rx;
-            unsigned long long ub_compact_pkt_cnt_rx;
-            unsigned long long ub_umoc_ctph_cnt_rx;
-            unsigned long long ub_umoc_ntph_cnt_rx;
-            unsigned long long ub_mem_pkt_cnt_rx;
-            unsigned long long unknown_pkt_cnt_rx;
-            unsigned long long drop_ind_cnt_rx;
-            unsigned long long err_ind_cnt_rx;
-            unsigned long long to_host_pkt_cnt_rx;
-            unsigned long long to_imp_pkt_cnt_rx;
-            unsigned long long to_mar_pkt_cnt_rx;
-            unsigned long long to_link_pkt_cnt_rx;
-            unsigned long long to_noc_pkt_cnt_rx;
-            unsigned long long route_err_cnt_rx;
-            unsigned long long out_err_cnt_rx;
-            unsigned long long length_err_cnt_rx;
-            unsigned long long rx_busi_flit_num;
-            unsigned long long rx_send_ack_flit;
-            unsigned long long ub_ipv4_pkt_cnt_tx;
-            unsigned long long ub_ipv6_pkt_cnt_tx;
-            unsigned long long unic_ipv4_pkt_cnt_tx;
-            unsigned long long unic_ipv6_pkt_cnt_tx;
-            unsigned long long ub_compact_pkt_cnt_tx;
-            unsigned long long ub_umoc_ctph_cnt_tx;
-            unsigned long long ub_umoc_ntph_cnt_tx;
-            unsigned long long ub_mem_pkt_cnt_tx;
-            unsigned long long unknown_pkt_cnt_tx;
-            unsigned long long drop_ind_cnt_tx;
-            unsigned long long err_ind_cnt_tx;
-            unsigned long long lpbk_ind_cnt_tx;
-            unsigned long long out_err_cnt_tx;
-            unsigned long long length_err_cnt_tx;
-            unsigned long long tx_busi_flit_num;
-            unsigned long long tx_recv_ack_flit;
-            unsigned long long retry_req_sum;
-            unsigned long long retry_ack_sum;
-            unsigned long long crc_error_sum;
-            union {
-                struct {
-                    unsigned long long core_mib_rxpausepkts;
-                    unsigned long long core_mib_txpausepkts;
-                    unsigned long long core_mib_rxpfcpkts;
-                    unsigned long long core_mib_txpfcpkts;
-                    unsigned long long core_mib_rxbadpkts;
-                    unsigned long long core_mib_txbadpkts;
-                    unsigned long long core_mib_rxbadoctets;
-                    unsigned long long core_mib_txbadoctets;
-                } uboe;
-            };
-        };
-        unsigned long long pkt_num[UBOE_PKT_STAT_NUM];
-    };
-    unsigned char reserved[128]; /* 预留后续可能修改空间 */
+    int port_mode; // ub端口mode类型；
+    unsigned long long ub_glb_ipv4_pkt_cnt_rx;
+    unsigned long long ub_glb_ipv6_pkt_cnt_rx;
+    unsigned long long unic_ipv4_pkt_cnt_rx;
+    unsigned long long unic_ipv6_pkt_cnt_rx;
+    unsigned long long ub_clan_pkt_cnt_rx;
+    unsigned long long ub_umoc_ctph_cnt_rx;
+    unsigned long long ub_umoc_ntph_cnt_rx;
+    unsigned long long ub_mem_pkt_cnt_rx;
+    unsigned long long unknown_pkt_cnt_rx;
+    unsigned long long drop_ind_cnt_rx;
+    unsigned long long err_ind_cnt_rx;
+    unsigned long long to_host_pkt_cnt_rx;
+    unsigned long long to_imp_pkt_cnt_rx;
+    unsigned long long to_mar_pkt_cnt_rx;
+    unsigned long long to_link_pkt_cnt_rx;
+    unsigned long long to_noc_pkt_cnt_rx;
+    unsigned long long route_err_cnt_rx;
+    unsigned long long out_err_cnt_rx;
+    unsigned long long length_err_cnt_rx;
+    unsigned long long rx_busi_flit_num;
+    unsigned long long rx_send_ack_flit;
+    unsigned long long ub_glb_ipv4_pkt_cnt_tx;
+    unsigned long long ub_glb_ipv6_pkt_cnt_tx;
+    unsigned long long unic_ipv4_pkt_cnt_tx;
+    unsigned long long unic_ipv6_pkt_cnt_tx;
+    unsigned long long ub_clan_pkt_cnt_tx;
+    unsigned long long ub_umoc_ctph_cnt_tx;
+    unsigned long long ub_umoc_ntph_cnt_tx;
+    unsigned long long ub_mem_pkt_cnt_tx;
+    unsigned long long unknown_pkt_cnt_tx;
+    unsigned long long drop_ind_cnt_tx;
+    unsigned long long err_ind_cnt_tx;
+    unsigned long long lpbk_ind_cnt_tx;
+    unsigned long long out_err_cnt_tx;
+    unsigned long long length_err_cnt_tx;
+    unsigned long long tx_busi_flit_num;
+    unsigned long long tx_recv_ack_flit;
+    unsigned long long retry_req_sum;
+    unsigned long long retry_ack_sum;
+    unsigned long long crc_error_sum;
+    unsigned long long core_mib_rxpausepkts;
+    unsigned long long core_mib_txpausepkts;
+    unsigned long long core_mib_rxpfcpkts;
+    unsigned long long core_mib_txpfcpkts;
+    unsigned long long core_mib_rxbadpkts;
+    unsigned long long core_mib_txbadpkts;
+    unsigned long long core_mib_rxbadoctets;
+    unsigned long long core_mib_txbadoctets;
+    unsigned long long rxdma_icrc_err_cnt_queue_0;
+    unsigned long long rxdma_icrc_err_cnt_queue_1;
+    unsigned long long rxdma_icrc_err_cnt_queue_2;
+    unsigned long long rxdma_icrc_err_cnt_queue_3;
+    unsigned long long reserved[12];
 };
 
 #define VL_NUM_PER_PORT 16
@@ -1435,23 +1461,16 @@ struct dcmi_netdev_list_info {
     char netdev_name[NETDEV_MAX_NUM][NETDEV_NAME_MAX_LEN];
 };
 
-#define MAX_DIE_NUMS 2
 #define MAX_PORT_NUMS 32
+#define INVALID_MODE 2
 #define UB_MODE 0
 #define UBOE_MODE 1
 
-struct port_info {
-    int port_index; // port标识
-    int mode;       // 属性 UB_MODE/UBOE_MODE
-};
-struct die_port_list_info {
-    int die_index;                                  // udie标识
-    int port_nums;                                  // 该udie下可用port数量
-    struct port_info port_list_data[MAX_PORT_NUMS]; // port信息
-};
-struct dcmi_port_list_info {
-    int die_nums;                                          // 可用udie数量
-    struct die_port_list_info die_list_data[MAX_DIE_NUMS]; // udie信息
+struct dcmi_port_info {
+    int udie_id;
+    int port_id;
+    int port_mode;
+    int reserved[8];
 };
 
 #define SERDES_RESERVED_LEN 64
@@ -1496,10 +1515,10 @@ enum {
     DCMI_TOPO_TYPE_PXB,      /* 通过PCIe连接穿过多个PCIe switch */
     DCMI_TOPO_TYPE_PIX,      /* 通过PCIe连接穿过一个PCIe switch */
     DCMI_TOPO_TYPE_SIO,      /* 通过SIO总线连接 */
-    DCMI_TOPO_TYPE_HCCS_SW,  /* 通过交换的HCCS链接 */
+    DCMI_TOPO_TYPE_HCCS_SW,  /* 通过1520交换的HCCS链接 */
     DCMI_TOPO_TYPE_UB,       /* 通过UB总线连接 */
     DCMI_TOPO_TYPE_BUTT,     /* 未知关系 */
-    DCMI_TOPO_TYOE_MAX,
+    DCMI_TOPO_TYPE_MAX,
 };
 
 struct dcmi_network_rdma_bandwidth_info {
@@ -1968,11 +1987,21 @@ struct attest_ctx {
     char challenge[MAX_CHALLENGE_LEN];
 };
 
+#define MAX_PART_NUMBER_LEN 30
+struct dcmi_board_info_v2 {
+    unsigned int board_id;
+    unsigned int pcb_id;
+    unsigned int bom_id;
+    unsigned int slot_id;
+    char part_number[MAX_PART_NUMBER_LEN]; // v2拓展字段
+    unsigned int reserver[4];              // 保留字段
+};
+
 struct dsmi_computing_power_info; // 前向声明
 union tag_sensor_info;
 
 /*----------------------------------------------*
- * Error code description                       *
+ * Error code description           1           *
  *----------------------------------------------*/
 
 #define DCMI_OK 0
@@ -2105,6 +2134,10 @@ DCMIDLLEXPORT int dcmi_get_device_utilization_rate(int card_id, int device_id, i
 
 DCMIDLLEXPORT int dcmi_get_device_multi_utilization_rate(int card_id, int device_id,
                                                          struct dcmi_multi_utilization_info *util_info);
+
+DCMIDLLEXPORT int dcmi_get_device_multi_utilization_rate_period(int card_id, int device_id,
+                                                                struct dcmi_multi_utilization_info *util_info,
+                                                                int period);
 
 DCMIDLLEXPORT int dcmi_get_device_sensor_info(int card_id, int device_id, enum dcmi_manager_sensor_id sensor_id,
                                               union dcmi_sensor_info *sensor_info);
@@ -3356,12 +3389,21 @@ DCMIDLLEXPORT int dcmiv2_get_ubping_mesh_state(int dev_id, unsigned int *state);
 DCMIDLLEXPORT int dcmiv2_stop_ubping_mesh(int dev_id);
 
 /**
- * @brief 查询device的port数量和基本信息
+ * @brief 查询device的port数量
  * @param dev_id            [in]  芯片逻辑ID
- * @param port_list_info    [out] device可用的port数量和基本信息
+ * @param port_count        [out] device的port数量
  * @return 成功返回0，错误返回参考dcmi故障码定义
  */
-DCMIDLLEXPORT int dcmiv2_get_device_port_list_info(int dev_id, struct dcmi_port_list_info *port_list_info);
+DCMIDLLEXPORT int dcmiv2_get_device_port_count(int dev_id, int *port_count);
+
+/**
+ * @brief 查询device的port基本信息
+ * @param dev_id            [in]  芯片逻辑ID
+ * @param port_count        [in]  device可用的port数量
+ * @param port_list_info    [out] device可用的port基本信息
+ * @return 成功返回0，错误返回参考dcmi故障码定义
+ */
+DCMIDLLEXPORT int dcmiv2_get_device_port_list_info(int dev_id, int port_count, struct dcmi_port_info *port_list_info);
 
 /**
  * @brief 获取ub端口信息
@@ -3410,6 +3452,35 @@ DCMIDLLEXPORT int dcmiv2_get_attest_akcert(int dev_id, unsigned char *ak_cert, u
  */
 DCMIDLLEXPORT int dcmiv2_get_attest_evidence(int dev_id, struct attest_ctx *ctx, unsigned char *evidence,
                                              unsigned int *evidence_len);
+
+/**
+ * @brief 获取指定的单板信息——拓展获取PartNumber
+ * @param dev_id              [in]  芯片逻辑ID
+ * @param board_info          [out] 返回指定的单板信息
+ * @return 成功返回0，错误返回参考dcmi故障码定义
+ */
+DCMIDLLEXPORT int dcmiv2_get_device_board_info_ext(int dev_id, struct dcmi_board_info_v2 *board_info);
+
+/**
+ * @brief 获取平滑SMA利用率和UTIL利用率
+ * @param dev_id              [in]  芯片逻辑ID
+ * @param util_info           [out] 返回平滑统计的设备NPU 、AICore 、AIC、AIV利用率信息
+ * @param period              [in] 统计周期，取值1-4，用于控制平滑窗口
+ * @return 成功返回0，错误返回参考dcmi故障码定义
+ */
+DCMIDLLEXPORT int dcmiv2_get_device_multi_utilization_rate_period(int dev_id,
+                                                                  struct dcmi_multi_utilization_info *util_info,
+                                                                  int period);
+/**
+ * @brief 获取指定NPU和网卡的拓扑关系
+ * @param dev_id  [in]  指定设备编号
+ * @param nic_name [in]  网卡名字
+ * @param nic_name_len [in]  网卡名字长度
+ * @param topo_type    [out] NPU和网卡的拓扑关系
+ * @return 成功返回0，错误返回参考dcmi故障码定义
+ */
+DCMIDLLEXPORT int dcmiv2_get_topo_info_by_device_id_and_nic_name(int dev_id, const char *nic_name, int nic_name_len,
+                                                                 int *topo_type);
 #endif
 
 DCMIDLLEXPORT int dcmi_get_hccs_link_bandwidth_info(int card_id, int device_id,

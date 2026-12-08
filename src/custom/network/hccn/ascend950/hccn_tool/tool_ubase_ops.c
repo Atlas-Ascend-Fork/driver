@@ -23,7 +23,13 @@
 #include "tool_dev_info.h"
 #include "tool_bw_ops.h"
 #include "tool_cfg_ops.h"
+#include "tool_lib.h"
+#include "tool_table.h"
+#include "tool_product.h"
+#include "hccn_u_api.h"
 #include "tool_ubase_ops.h"
+
+STATIC int verify_upgrade_lane_param(struct upgrade_lane_param *param);
 
 STATIC void tool_display_credit_info(struct credit_info *data)
 {
@@ -71,7 +77,74 @@ STATIC void tool_credit_print_help(struct command_context *ctx, unsigned int mod
     }
 }
 
-STATIC int tool_upgrade_lane_exec(struct command_context *ctx)
+int tool_set_upgrade_lane_retry(struct command_context *ctx, struct upgrade_lane_param *param)
+{
+    int ret = 0;
+    struct product_channel_msg msg = {0};
+    struct hccn_upgrade_lane_cfg cfg = {0};
+    char conf_value[CONFLINE_LENGTH] = {0};
+
+    if (ctx == NULL || param == NULL) {
+        hccn_err("Invalid parameter, ctx or param is NULL");
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    cfg.uplane_count = param->count;
+    // count: N means interval[0]~interval[N-1] are valid; otherwise fill 0xFF
+    cfg.first_time = (param->count >= 1) ? param->interval[0] : 0xFF;
+    cfg.second_time = (param->count >= 0x2) ? param->interval[1] : 0xFF;
+    cfg.third_time = (param->count >= 0x3) ? param->interval[0x2] : 0xFF;
+
+    SET_PRODUCT_MSG(msg, &cfg, sizeof(cfg), NULL, 0);
+    ret = product_host_device_channel(ctx, CMD_SET_UPGRADE_LANE_RETRY, &msg);
+    if (ret != 0) {
+        hccn_err("Set upgrade lane retry failed. (ret=%d)", ret);
+        return ret;
+    }
+
+    ret = snprintf_s(conf_value, CONFLINE_LENGTH, CONFLINE_LENGTH - 1, "%u,%u,%u,%u", param->count, param->interval[0],
+                     param->interval[1], param->interval[0x2]);
+    if (ret <= 0) {
+        hccn_err("Format upgrade_lane_retry_count conf failed. ret[%d]", ret);
+        return -ENOENT;
+    }
+
+    ret = tool_write_conf(ctx->slot_id, "upgrade_lane_retry_count", conf_value);
+    if (ret != 0) {
+        hccn_warn("Write upgrade_lane_retry_count conf failed. ret[%d]", ret);
+    }
+
+    return ret;
+}
+
+int tool_get_upgrade_lane_retry(struct command_context *ctx, struct upgrade_lane_param *param)
+{
+    int ret = 0;
+    struct product_channel_msg msg = {0};
+    struct hccn_upgrade_lane_cfg cfg = {0};
+
+    if (ctx == NULL || param == NULL) {
+        hccn_err("Invalid parameter, ctx or param is NULL");
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    SET_PRODUCT_MSG(msg, NULL, 0, &cfg, sizeof(cfg));
+    ret = product_host_device_channel(ctx, CMD_GET_UPGRADE_LANE_RETRY, &msg);
+    if (ret != 0) {
+        hccn_err("Get upgrade lane retry failed. (ret=%d)", ret);
+        return ret;
+    }
+
+    param->count = (unsigned char)cfg.uplane_count;
+    param->interval[0] = cfg.first_time;
+    param->interval[1] = cfg.second_time;
+    param->interval[0x2] = cfg.third_time;
+    param->interval_count = (unsigned char)cfg.uplane_count;
+
+    return ret;
+}
+
+STATIC int tool_upgrade_lane_port(struct command_context *ctx)
 {
     struct dsmi_info info = {0};
     unsigned int size = 0;
@@ -95,15 +168,133 @@ STATIC int tool_upgrade_lane_exec(struct command_context *ctx)
     return 0;
 }
 
+STATIC int tool_format_upgrade_lane_interval(const struct upgrade_lane_param *param, unsigned int index,
+                                             char interval_str[], unsigned int str_len)
+{
+    if (index >= sizeof(param->interval) / sizeof(param->interval[0])) {
+        hccn_err("upgrade lane interval index out of range, index:%u", index);
+        return -EINVAL;
+    }
+
+    if (param->count > index && param->interval[index] != 0xFF) {
+        return snprintf_s(interval_str, str_len, str_len, "%u", param->interval[index]);
+    }
+    return snprintf_s(interval_str, str_len, str_len, "%s", "NA");
+}
+
+STATIC int tool_upgrade_lane_npu_get(struct command_context *ctx)
+{
+#define INTERVAL_STR_LEN 16
+#define PARAME_COUNT 5
+    struct upgrade_lane_param param = {0};
+    char interval1_str[INTERVAL_STR_LEN] = {0};
+    char interval2_str[INTERVAL_STR_LEN] = {0};
+    char interval3_str[INTERVAL_STR_LEN] = {0};
+
+    int ret = tool_get_upgrade_lane_retry(ctx, &param);
+    CHK_PRT_RETURN(ret != 0, hccn_err("get upgrade lane retry failed, ret:%d", ret), ret);
+
+    /* 0xFF indicates the value is not used */
+    ret = tool_format_upgrade_lane_interval(&param, 0, interval1_str, sizeof(interval1_str));
+    CHK_PRT_RETURN(ret <= 0, hccn_err("snprintf_s interval1 failed, ret:%d", ret), -EIO);
+
+    ret = tool_format_upgrade_lane_interval(&param, 1, interval2_str, sizeof(interval2_str));
+    CHK_PRT_RETURN(ret <= 0, hccn_err("snprintf_s interval2 failed, ret:%d", ret), -EIO);
+
+    /* index of interval[2], the 3rd lane retry threshold */
+    ret = tool_format_upgrade_lane_interval(&param, 2, interval3_str, sizeof(interval3_str));
+    CHK_PRT_RETURN(ret <= 0, hccn_err("snprintf_s interval3 failed, ret:%d", ret), -EIO);
+    ret = malloc_table_advance("I", 1, TOOL_TABLE_COL_4, "count", TYPE_UINT, "interval1", TYPE_STR, "interval2",
+                               TYPE_STR, "interval3", TYPE_STR);
+    if (ret) {
+        hccn_err("malloc_table_advance failed, ret:%d", ret);
+        return TOOL_TABLE_ERROR;
+    }
+
+    ret = SET_ENTIRE_ROW(0, ctx->npu_info.logic_id, param.count, interval1_str, interval2_str, interval3_str);
+    if (ret) {
+        hccn_err("SET_ENTIRE_ROW failed, ret:%d", ret);
+        clean_table();
+        return TOOL_TABLE_ERROR;
+    }
+
+    print_table();
+    clean_table();
+
+    return 0;
+}
+
+STATIC int tool_upgrade_lane_npu_set(struct command_context *ctx)
+{
+    struct upgrade_lane_param *param = NULL;
+    int ret;
+
+    ret = hccn_check_usr_identify();
+    CHK_PRT_RETURN(
+        ret != 0,
+        hccn_err("permission denied: only root user is allowed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id),
+        TOOL_PUBLIC_ROOT_UNSUPPORT);
+
+    if (ctx->cmd_args == NULL) {
+        hccn_err("cmd_args is NULL");
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    param = (struct upgrade_lane_param *)ctx->cmd_args;
+
+    ret = verify_upgrade_lane_param(param);
+    CHK_PRT_RETURN(ret != 0, hccn_err("verify upgrade_lane param failed, ret:%d", ret), ret);
+
+    ret = tool_set_upgrade_lane_retry(ctx, param);
+    CHK_PRT_RETURN(ret != 0, hccn_err("set upgrade lane retry failed, ret:%d", ret), ret);
+
+    TOOL_PRINT_INFO("Set upgrade lane retry configuration success");
+
+    return 0;
+}
+
+STATIC int tool_upgrade_lane_exec(struct command_context *ctx)
+{
+    struct upgrade_lane_param *param = NULL;
+
+    if (ctx->mode == MODE_GET) {
+        return tool_upgrade_lane_npu_get(ctx);
+    } else if (ctx->mode == MODE_SET) {
+        /* Check if count or interval sub_options are provided */
+        if (ctx->cmd_args != NULL) {
+            param = (struct upgrade_lane_param *)ctx->cmd_args;
+            if (param->interval_count > 0 || (param->count == 0 && ctx->cmd_args != NULL)) {
+                /* NPU granularity SET branch */
+                return tool_upgrade_lane_npu_set(ctx);
+            }
+        }
+        /* Port granularity SET: -u -p must be fully given, otherwise report args num error */
+        if (ctx->dev_mask != DEV_PORT_TYPE) {
+            return TOOL_PRIVATE_ARGS_NUM_ERR;
+        }
+        return tool_upgrade_lane_port(ctx);
+    }
+    return TOOL_PUBLIC_MODE_TYPE_ERR;
+}
+
 STATIC void tool_upgrade_lane_print_help(struct command_context *ctx, unsigned int mode)
 {
     switch (mode) {
         case MODE_ALL:
+            tool_upgrade_lane_print_help(ctx, MODE_GET);
             tool_upgrade_lane_print_help(ctx, MODE_SET);
             break;
+        case MODE_GET:
+            TOOL_PRINT_CMD("-g", "-upgrade_lane", "query NPU upgrade lane retry configuration");
+            tool_print_npu_info(DEV_NPU_ATTR);
+            break;
         case MODE_SET:
-            TOOL_PRINT_CMD("-s", "-upgrade_lane", "try to upgrade lane, but does not guarantee success");
+            TOOL_PRINT_CMD("-s", "-upgrade_lane", "try to upgrade lane, but does not guarantee successful");
             tool_print_npu_info(DEV_PORT_TYPE);
+            TOOL_PRINT_CMD("-s", "-upgrade_lane", "set NPU upgrade lane retry configuration");
+            tool_print_npu_info(DEV_NPU_ATTR);
+            TOOL_PRINT_OPT("-count <num>", "retry count, range [0, 3]");
+            TOOL_PRINT_OPT("-interval <x1,x2,...>", "retry interval for each count, range [1, 10]");
             break;
         default:
             break;
@@ -144,6 +335,11 @@ STATIC int tool_cur_tc_buf_exec(struct command_context *ctx)
     struct dsmi_info info = {0};
     unsigned int i = 0;
     int ret;
+
+    if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
+        hccn_info("only server UBoE board support cur_tc_buf cmd. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
+        return TOOL_UNSUPPORT_BOARD;
+    }
 
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
@@ -187,7 +383,7 @@ STATIC int tc_append_formatted_string(char *target_string, unsigned int max_targ
     int ret = 0;
 
     ret = snprintf_s(tmp_string, TMP_LEN, FORMAT_WIDTH, FORMAT_ITEM, value);
-    CHK_PRT_RETURN(ret <= 0, hccn_err("snprintf_s %d to tmp_string failed, ret:%d", value, ret), -EIO);
+    CHK_PRT_RETURN(ret <= 0, hccn_err("snprintf_s %u to tmp_string failed, ret:%d", value, ret), -EIO);
 
     ret = strncat_s(target_string, max_target_len, tmp_string, strlen(tmp_string) + 1);
     CHK_PRT_RETURN(ret != 0, hccn_err("strncat_s %s failed, ret:%d", tmp_string, ret), ret);
@@ -195,7 +391,7 @@ STATIC int tc_append_formatted_string(char *target_string, unsigned int max_targ
     return 0;
 }
 
-STATIC int tool_display_tc_cfg_info(struct tc_cfg_result *result)
+STATIC int tool_display_tc_cfg_info(struct tc_cfg_result *result, unsigned int result_num)
 {
 #define ROW_LEN 100
     char high_waterline_string[ROW_LEN] = {0};
@@ -206,7 +402,7 @@ STATIC int tool_display_tc_cfg_info(struct tc_cfg_result *result)
     int ret = 0;
 
     TOOL_PRINT_INFO("TC configuration:");
-    for (j = 0; j < DEV_INFO_DEFAULT_BOND_SLAVE_NUM; j++) {
+    for (j = 0; j < result_num; j++) {
         TOOL_PRINT_INFO("%s:", result[j].slave_name);
 
         for (i = 0; i < REAL_USED_TC_NUM; i++) {
@@ -248,15 +444,15 @@ STATIC int tool_get_tc_cfg_exec(struct command_context *ctx)
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_TC_CFG_INFO, &info);
     CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get tc_cfg info failed, ret:%d", ret), ret);
 
-    ret = tool_display_tc_cfg_info(result);
+    ret = tool_display_tc_cfg_info(result, DEV_INFO_DEFAULT_BOND_SLAVE_NUM);
     CHK_PRT_RETURN(ret != 0, hccn_err("tool_display_tc_cfg_info failed, ret:%d", ret), ret);
 
     return 0;
 }
 
 STATIC struct sub_option_entry tc_cfg_opts_param[] = {
-    {"-size", ARG_TYPE_STR, parse_str, MODE_SET, MODE_SET},
-    {"-waterline", ARG_TYPE_STR, parse_str, MODE_SET, MODE_SET},
+    {"-size", ARG_TYPE_STR, parse_str, MODE_SET, MODE_SET, false, .range.int_range = {0, 0}},
+    {"-waterline", ARG_TYPE_STR, parse_str, MODE_SET, MODE_SET, false, .range.int_range = {0, 0}},
 };
 
 void get_tc_cfg_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
@@ -293,7 +489,8 @@ STATIC int tc_str_to_value(char *str, unsigned int *tc_value, unsigned int tc_nu
     unsigned int tc_i = 0;
 
     CHK_PRT_RETURN(*str == ',' || str[strlen(str) - 1] == ',',
-                   TOOL_PRINT_ERR("invalid TC config: string starts or ends with comma"), TOOL_PRIVATE_ARGS_VALUE_ERR);
+                   hccn_err("Invalid input: invalid TC config: string starts or ends with comma"),
+                   TOOL_PRIVATE_ARGS_VALUE_ERR);
     for (i = 0; i < len; i++) {
         if (str[i] == ',') {
             CHK_PRT_RETURN(i == 0 || !isdigit((unsigned char)str[i - 1]),
@@ -309,7 +506,8 @@ STATIC int tc_str_to_value(char *str, unsigned int *tc_value, unsigned int tc_nu
 
         tmp_value = (unsigned int)strtoul(tc_size_str, &end_tc_str_p, 0);
         CHK_PRT_RETURN((end_tc_str_p == tc_size_str) || (*end_tc_str_p != '\0') || (errno == ERANGE),
-                       TOOL_PRINT_ERR("transfer TC cfg value %s failed", tc_size_str), TOOL_PRIVATE_ARGS_VALUE_ERR);
+                       hccn_err("Invalid input: transfer TC cfg value %s failed", tc_size_str),
+                       TOOL_PRIVATE_ARGS_VALUE_ERR);
 
         tc_value[tc_i] = tmp_value;
         tc_size_str = strtok(NULL, ",");
@@ -330,14 +528,14 @@ int tool_tc_cfg_get_size(char *str_tc_buf, struct tc_cfg_info *tc_cfg)
     for (tc_i = 0; tc_i < REAL_USED_TC_NUM; tc_i++) {
         CHK_PRT_RETURN(
             ((tmp_value[tc_i] != 0) && (tmp_value[tc_i] < MIN_RX_TC_SIZE)) || (tmp_value[tc_i] > MAX_TOTAL_RX_TC_SIZE),
-            TOOL_PRINT_ERR("TC size is invalid, tc_i:%d tc_size:%u out of range [%d, %d]", tc_i, tmp_value[tc_i],
-                           MIN_RX_TC_SIZE, MAX_TOTAL_RX_TC_SIZE),
+            hccn_err("Invalid input: TC size is invalid, tc_i:%d tc_size:%u out of range [%d, %d]", tc_i,
+                     tmp_value[tc_i], MIN_RX_TC_SIZE, MAX_TOTAL_RX_TC_SIZE),
             TOOL_PRIVATE_ARGS_VALUE_ERR);
 
         tc_cfg->tc_buffer_size[tc_i] = tmp_value[tc_i];
         total_rx_tc_size += tmp_value[tc_i];
         CHK_PRT_RETURN(total_rx_tc_size > MAX_TOTAL_RX_TC_SIZE,
-                       TOOL_PRINT_ERR("total tc size %u out of range [0, %d]", total_rx_tc_size, MAX_TOTAL_RX_TC_SIZE),
+                       hccn_err("Invalid input: total tc size out of range %d", MAX_TOTAL_RX_TC_SIZE),
                        TOOL_PRIVATE_ARGS_VALUE_ERR);
     }
 
@@ -354,8 +552,7 @@ int tool_tc_cfg_get_waterline(char *str_waterline, struct tc_cfg_info *tc_cfg)
 
     for (tc_i = 0; tc_i < REAL_USED_TC_NUM; tc_i++) {
         CHK_PRT_RETURN(tmp_value[tc_i] > tc_cfg->tc_buffer_size[tc_i],
-                       TOOL_PRINT_ERR("Invalid water line size, tc_i:%d waterline:%u exceeds tc_buff size %u", tc_i,
-                                      tmp_value[tc_i], tc_cfg->tc_buffer_size[tc_i]),
+                       hccn_err("Invalid input: Invalid water line size, tc_i:%d waterline:%u", tc_i, tmp_value[tc_i]),
                        TOOL_PRIVATE_ARGS_VALUE_ERR);
 
         tc_cfg->high_waterline[tc_i] = tmp_value[tc_i];
@@ -400,7 +597,7 @@ STATIC int tool_save_tc_cfg(struct command_context *ctx, struct tc_cfg_info *tc_
     int ret = 0;
 
     ret = sprintf_s(match_list[0], CONFLINE_LENGTH, "tc_cfg_%d=", ctx->slot_id);
-    CHK_PRT_RETURN(ret <= 0, hccn_err("set tc_cfg sprintf match list failed, ret:%d", ret), -EIO);
+    CHK_PRT_RETURN(ret <= 0, hccn_err("set tc_cfg sprintf match list failed, ret:%d)", ret), -EIO);
 
     ret = sprintf_s(cmd_buf, CONFLINE_LENGTH, "tc_cfg_%d=%s " FORMAT_8_UINTS " %s " FORMAT_8_UINTS, ctx->slot_id,
                     "size", PRIORITY_ARGS(tc_cfg->tc_buffer_size), "waterline", PRIORITY_ARGS(tc_cfg->high_waterline));
@@ -409,7 +606,7 @@ STATIC int tool_save_tc_cfg(struct command_context *ctx, struct tc_cfg_info *tc_
 
     cmd_buf[strlen(cmd_buf)] = '\n';
     ret = tool_update_conf(cmd_buf, FILE_OPT_TYPE_MATCH_REPLACES, match_list, 1);
-    CHK_PRT_RETURN(ret != 0, hccn_err("tool_update_conf for tc_cfg failed, ret:%d", ret), TOOL_WRITE_CONF_ERR);
+    CHK_PRT_RETURN(ret != 0, hccn_err("tool_update_conf for tc_cfg failed, ret:%d", ret), ret);
 
     return 0;
 }
@@ -418,6 +615,11 @@ STATIC int tool_tc_cfg_exec(struct command_context *ctx)
 {
     struct tc_cfg_info tc_cfg = {0};
     int ret = 0;
+
+    if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
+        hccn_info("only server UBoE board support ip rule cmd. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
+        return TOOL_UNSUPPORT_BOARD;
+    }
 
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
@@ -465,7 +667,14 @@ STATIC int tool_shaping_exec(struct command_context *ctx)
     unsigned int size_out = sizeof(struct shaping_result);
     struct shaping_result result = {0};
     struct dsmi_info info = {0};
-    int ret, i;
+    unsigned int i;
+    (void)ctx;
+    int ret;
+
+    if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
+        hccn_info("only server UBoE board support shaping cmd. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
+        return TOOL_UNSUPPORT_BOARD;
+    }
 
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
@@ -500,8 +709,8 @@ STATIC void tool_shaping_print_help(struct command_context *ctx, unsigned int mo
 }
 
 STATIC struct sub_option_entry qos_dscp_opts_param[] = {
-    {"-map", ARG_TYPE_NONE, parse_none, MODE_SET, 0},
-    {"-unmap", ARG_TYPE_NONE, parse_none, MODE_SET, 0},
+    {"-map", ARG_TYPE_NONE, parse_none, MODE_SET, 0, false, .range.int_range = {0, 0}},
+    {"-unmap", ARG_TYPE_NONE, parse_none, MODE_SET, 0, false, .range.int_range = {0, 0}},
     {"-qos", ARG_TYPE_INT, parse_int, MODE_BOTH, MODE_SET, true, .range.int_range = {0, HCCL_QOS_MAX_IDX}},
     {"-dscp", ARG_TYPE_INT, parse_int, MODE_SET, 0, true, .range.int_range = {0, DSCP_MAX_IDX}},
 };
@@ -547,7 +756,6 @@ STATIC int qos_dscp_assign(void *args, struct sub_option_entry *opt, value_union
         return 0;
     }
 qos_op_conflict:
-    TOOL_PRINT_ERR("Option -map and -unmap conflict with each other.");
     return TOOL_PRIVATE_ARGS_CONFLICT_ERR;
 }
 
@@ -587,12 +795,13 @@ STATIC int tool_get_qos_dscp_exec(struct command_context *ctx)
 
 STATIC int check_print_qos_ret(struct command_context *ctx, struct qos_dscp_args *qos_args, int ret)
 {
+    (void)ctx;
     switch (ret) {
         case DEV_QOS_UNMAP_REPEAT_ERR:
-            TOOL_PRINT_ERR("Cannot unmap not configured qos[%d].", qos_args->qos_idx);
+            hccn_err("Environment error: Cannot unmap not configured qos[%d].", qos_args->qos_idx);
             break;
         case DEV_QOS_MAP_CONFLICT_ERR:
-            TOOL_PRINT_ERR("Cannot map different qos to the same dscp[%d].", qos_args->dscp_idx);
+            hccn_err("Invalid input: Cannot map different qos to the same dscp[%d].", qos_args->dscp_idx);
             break;
         default:
             break;
@@ -609,7 +818,8 @@ int tool_set_qos_dscp_exec(struct command_context *ctx)
     int ret = 0;
 
     CHK_PRT_RETURN(qos_args->op == OP_UNMAP && (ctx->sub_opt_mask & DSCP_OPT_BIT) != 0,
-                   TOOL_PRINT_ERR("Option -unmap and -dscp conflict with each other."), TOOL_PRIVATE_ARGS_CONFLICT_ERR);
+                   hccn_err("Invalid input: Option -unmap and -dscp conflict with each other."),
+                   TOOL_PRIVATE_ARGS_CONFLICT_ERR);
     CHK_PRT_RETURN(qos_args->op == OP_MAP && (ctx->sub_opt_mask & DSCP_OPT_BIT) == 0,
                    hccn_err("option -dscp must be specified in the map mode"), TOOL_PRIVATE_ARGS_NUM_ERR);
     CHK_PRT_RETURN(qos_args->op == OP_NONE, hccn_err("option -unmap or -map must be specified"),
@@ -659,7 +869,7 @@ STATIC int tool_save_qos_dscp(struct command_context *ctx)
     int ret, i;
 
     ret = tool_read_conf(ctx->slot_id, "qos_dscp", qos_dscp_cfg_string, QOS_DSCP_CFG_LEN);
-    CHK_PRT_GOTO(ret == FILE_OPT_SYS_RD_FILE_NOT_FOUND, hccn_warn("qos_map not saved before"), update);
+    CHK_PRT_GOTO(ret == FILE_OPT_SYS_RD_FILE_NOT_FOUND, hccn_warn("not save qos_map before"), update);
     CHK_PRT_RETURN(ret != 0,
                    hccn_err("read %s for qos_dscp_cfg failed! ret:%d logic_id:%d slot_id:%d", CFGFILE_NAME, ret,
                             ctx->npu_info.logic_id, ctx->slot_id),
@@ -690,12 +900,16 @@ update:
 
     if (strlen(qos_dscp_cfg_string) > 0) {
         qos_dscp_cfg_string[strlen(qos_dscp_cfg_string) - 1] = '\0'; // delete last ','
+        ret = tool_write_conf(ctx->slot_id, "qos_dscp", qos_dscp_cfg_string);
+        CHK_PRT_RETURN(
+            ret != 0,
+            hccn_err("write cfg error, ret:%d slot_id:%d logic_id:%d", ret, ctx->slot_id, ctx->npu_info.logic_id), ret);
+    } else {
+        ret = tool_del_conf(ctx->slot_id, "qos_dscp");
+        CHK_PRT_RETURN(
+            ret != 0,
+            hccn_err("del cfg error, ret:%d slot_id:%d logic_id:%d", ret, ctx->slot_id, ctx->npu_info.logic_id), ret);
     }
-
-    ret = tool_write_conf(ctx->slot_id, "qos_dscp", qos_dscp_cfg_string);
-    CHK_PRT_RETURN(
-        ret != 0, hccn_err("write cfg error, ret:%d slot_id:%d logic_id:%d", ret, ctx->slot_id, ctx->npu_info.logic_id),
-        TOOL_WRITE_CONF_ERR);
 
     return 0;
 }
@@ -731,18 +945,18 @@ STATIC void tool_qos_dscp_print_help(struct command_context *ctx, unsigned int m
             tool_qos_dscp_print_help(ctx, MODE_SET);
             break;
         case MODE_GET:
-            TOOL_PRINT_CMD("-g", "-qos_to_dscp", "get all qos to dscp map info");
+            TOOL_PRINT_CMD("-g", "-qos_to_dscp", "get the all qos to dscp map info");
             tool_print_npu_info(DEV_NPU_ATTR);
-            TOOL_PRINT_OPT("[-qos <qos_level>]", "get the specified qos of dscp map info, range [0, 7]");
+            TOOL_PRINT_OPT("[-qos <qos_level>]", "get the specify qos of dscp map info, range [0, 7]");
             break;
         case MODE_SET:
-            TOOL_PRINT_CMD("-s", "-qos_to_dscp", "set the specified qos of dscp map info");
+            TOOL_PRINT_CMD("-s", "-qos_to_dscp", "set the specify qos of dscp map info");
             tool_print_npu_info(DEV_NPU_ATTR);
             TOOL_PRINT_OPT("-map", "map mode");
             TOOL_PRINT_OPT("-qos <qos_level>", "set qos level, range [0, 7]");
             TOOL_PRINT_OPT("-dscp <dscp_id>", "set dscp value, range [0, 63]");
 
-            TOOL_PRINT_CMD("-s", "-qos_to_dscp", "unmap the specified qos of dscp");
+            TOOL_PRINT_CMD("-s", "-qos_to_dscp", "unmap the specify qos of dscp");
             tool_print_npu_info(DEV_NPU_ATTR);
             TOOL_PRINT_OPT("-unmap", "unmap mode");
             TOOL_PRINT_OPT("-qos <qos_level>", "set qos level, range [0, 7]");
@@ -752,91 +966,438 @@ STATIC void tool_qos_dscp_print_help(struct command_context *ctx, unsigned int m
     }
 }
 
+STATIC struct sub_option_entry pfc_opts_param[] = {
+    {"-bitmap", ARG_TYPE_STR, parse_str, MODE_SET, MODE_SET, false, .range.int_range = {0, 0}},
+};
+
+STATIC void get_pfc_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
+{
+    *sub_opts = pfc_opts_param;
+    *count = ARRAY_SIZE_COMPUTE(pfc_opts_param);
+}
+
+STATIC void *alloc_pfc_args_init(void)
+{
+    return calloc(1, sizeof(struct pfc_cmd_args));
+}
+
+STATIC int pfc_assign(void *args, struct sub_option_entry *opt, value_union *type_val)
+{
+    struct pfc_cmd_args *pfc_args = (struct pfc_cmd_args *)args;
+    int ret = 0;
+
+    if (strcmp(opt->name, "-bitmap") == 0) {
+        CHK_PRT_RETURN(
+            strlen(type_val->str_val) != PFC_CFG_STR_LEN,
+            hccn_err("input pfc_cfg bitmap length %zu, expect %d", strlen(type_val->str_val), PFC_CFG_STR_LEN),
+            TOOL_PRIVATE_ARGS_NUM_ERR);
+
+        ret = strncpy_s(pfc_args->pfc_enabled, PFC_CFG_STR_LEN + 1, type_val->str_val, strlen(type_val->str_val));
+        CHK_PRT_RETURN(ret != 0,
+                       hccn_err("strncpy_s pfc_enabled failed! ret:%d, str_len:%zu", ret, strlen(type_val->str_val)),
+                       TOOL_PRIVATE_ARGS_PARSE_ERR);
+    }
+    return 0;
+}
+
+STATIC int parse_upgrade_lane_interval_str(const char *interval_str, unsigned int interval[], unsigned char *count)
+{
+    char *str_copy = NULL;
+    char *token = NULL;
+    char *saveptr = NULL;
+    unsigned char idx = 0;
+
+    if (interval_str == NULL || interval == NULL || count == NULL) {
+        hccn_err("Invalid parameter");
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    str_copy = strdup(interval_str);
+    if (str_copy == NULL) {
+        hccn_err("strdup failed");
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    token = strtok_r(str_copy, ",", &saveptr);
+    while (token != NULL && idx < UPGRADE_LANE_MAX_COUNT) {
+        char *endptr = NULL;
+        unsigned long val = strtoul(token, &endptr, 10);
+        if (*endptr != '\0') {
+            hccn_err("Invalid interval value: %s", token);
+            free(str_copy);
+            return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        }
+        if (val > UPGRADE_LANE_MAX_INTERVAL) {
+            hccn_err("Interval value out of range: %lu, expected 0-10", val);
+            free(str_copy);
+            return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        }
+        interval[idx++] = (unsigned int)val;
+        token = strtok_r(NULL, ",", &saveptr);
+    }
+
+    if (token != NULL && idx == UPGRADE_LANE_MAX_COUNT) {
+        hccn_err("Too many interval values, max is 3");
+        free(str_copy);
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    *count = idx;
+    free(str_copy);
+    return 0;
+}
+
+STATIC int verify_upgrade_lane_param(struct upgrade_lane_param *param)
+{
+    unsigned int i;
+
+    if (param == NULL) {
+        hccn_err("param is NULL");
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    /* Special case: count=0 means no retry, interval must be 0 */
+    if (param->count == 0) {
+        if (param->interval_count == 0) {
+            /* No interval provided, default to 0 */
+            param->interval[0] = 0;
+            param->interval_count = 1;
+        } else if (param->interval_count == 1 && param->interval[0] == 0) {
+            /* Explicit interval=0 is OK */
+        } else {
+            hccn_err("count=0 but interval_count=%d, expected 1 with value 0", param->interval_count);
+            return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        }
+        return 0;
+    }
+
+    /* count > 0: check interval count matches count */
+    if (param->interval_count != param->count) {
+        hccn_err("count=%d but %d intervals provided, expected %d", param->count, param->interval_count, param->count);
+        return TOOL_PRIVATE_ARGS_VALUE_ERR;
+    }
+
+    /* Check interval values are in range 1-10 for count > 0 */
+    for (i = 0; i < param->count; i++) {
+        if (param->interval[i] < 1 || param->interval[i] > UPGRADE_LANE_MAX_INTERVAL) {
+            hccn_err("interval[%u]=%u out of range [1, 10]", i, param->interval[i]);
+            return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        }
+    }
+
+    /* Check strictly increasing constraint X1 < X2 < X3 */
+    for (i = 1; i < param->count; i++) {
+        if (param->interval[i] <= param->interval[i - 1]) {
+            hccn_err("interval[%u]=%u must be greater than interval[%u]=%u", i, param->interval[i], i - 1,
+                     param->interval[i - 1]);
+            return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        }
+    }
+
+    return 0;
+}
+
+STATIC struct sub_option_entry upgrade_lane_opts_param[] = {
+    {"-count", ARG_TYPE_INT, parse_int, MODE_SET, 0, false, .range.int_range = {0, UPGRADE_LANE_MAX_COUNT}},
+    {"-interval", ARG_TYPE_STR, parse_str, MODE_SET, 0, false},
+};
+
+STATIC void get_upgrade_lane_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
+{
+    *sub_opts = upgrade_lane_opts_param;
+    *count = ARRAY_SIZE_COMPUTE(upgrade_lane_opts_param);
+}
+
+STATIC void *alloc_upgrade_lane_init(void)
+{
+    return calloc(1, sizeof(struct upgrade_lane_param));
+}
+
+STATIC int upgrade_lane_assign(void *args, struct sub_option_entry *opt, value_union *type_val)
+{
+    struct upgrade_lane_param *param = (struct upgrade_lane_param *)args;
+    int ret = 0;
+
+    if (strcmp(opt->name, "-count") == 0) {
+        param->count = (unsigned char)type_val->int_val;
+    } else if (strcmp(opt->name, "-interval") == 0) {
+        ret = parse_upgrade_lane_interval_str(type_val->str_val, param->interval, &param->interval_count);
+        if (ret != 0) {
+            hccn_err("parse upgrade_lane interval failed, ret:%d", ret);
+            return ret;
+        }
+    }
+    return 0;
+}
+
+STATIC int tool_get_pfc_info(struct command_context *ctx)
+{
+    char pfc_enabled[PRIORITY_NUM] = {0};
+    unsigned int size_out = PRIORITY_NUM;
+    struct dsmi_info info = {0};
+    int ret;
+
+    DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), NULL, 0, pfc_enabled, &size_out);
+
+    ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_PFC_CFG, &info);
+    CHK_PRT_RETURN(ret != 0,
+                   hccn_err("dsmi get pfc info failed, logic_id:%d dev_name:%s ret:%d", ctx->npu_info.logic_id,
+                            ctx->dev_name, ret),
+                   ret);
+
+    TOOL_PRINT_INFO("[dev_name:%s]", ctx->dev_name);
+    TOOL_PRINT_INFO("priority   0 1 2 3 4 5 6 7");
+    TOOL_PRINT_INFO("enabled    %d %d %d %d %d %d %d %d", PRIORITY_ARGS(pfc_enabled));
+
+    return 0;
+}
+
+STATIC int tool_get_pfc_exec(struct command_context *ctx, struct netdev_info *ndev_info)
+{
+    unsigned int i, err_count = 0;
+    int ret = 0;
+
+    TOOL_PRINT_INFO("PFC configuration:");
+
+    for (i = 0; i < DEV_INFO_DEFAULT_BOND_SLAVE_NUM; i++) {
+        (void)memset_s(ctx->dev_name, MAX_DEV_NAME_LEN, 0, MAX_DEV_NAME_LEN);
+        ret = strncpy_s(ctx->dev_name, MAX_DEV_NAME_LEN, ndev_info->bond_info.slaves_ifname[i],
+                        strlen(ndev_info->bond_info.slaves_ifname[i]));
+        CHK_PRT_RETURN(ret != 0, hccn_err("copy slave_name to ctx->dev_name failed, ret:%d", ret), ret);
+
+        ret = tool_get_pfc_info(ctx);
+        if (ret != 0) {
+            err_count++;
+            hccn_err("tool get pfc info failed, ret:%d dev_name:%s err_count:%u", ret, ctx->dev_name, err_count);
+            TOOL_PRINT_ERR("[dev_name:%s] get the pfc result failed!", ctx->dev_name);
+        }
+    }
+
+    return (err_count == DEV_INFO_DEFAULT_BOND_SLAVE_NUM) ? ret : 0;
+}
+
+STATIC int tool_pfc_str2char(const char pfc_str[], char pfc_enabled[PRIORITY_NUM], int pfc_enabled_len)
+{
+#define PFC_CONF_INDEX 2
+    int priority_i = 0;
+    int str_i = 0;
+
+    for (str_i = 0; str_i < PFC_CFG_STR_LEN && priority_i < pfc_enabled_len; str_i++) {
+        if (str_i % PFC_CONF_INDEX == 1) {
+            if (pfc_str[str_i] == ',') {
+                continue;
+            }
+            CHK_PRT_RETURN((pfc_str[str_i] >= '0') && (pfc_str[str_i] <= '9'),
+                           hccn_err("Invalid input: Option -bitmap value range [0, 1]"), TOOL_PRIVATE_ARGS_VALUE_ERR);
+            CHK_PRT_RETURN(pfc_str[str_i] != ',', hccn_err("Invalid input: Option -bitmap must be separated by comma"),
+                           TOOL_PRIVATE_ARGS_VALUE_ERR);
+        } else if ((str_i % PFC_CONF_INDEX == 0) && (pfc_str[str_i] != '0') && (pfc_str[str_i] != '1')) {
+            CHK_PRT_RETURN(pfc_str[str_i] == ',', hccn_err("Invalid input: Option -bitmap contains redundant comma"),
+                           TOOL_PRIVATE_ARGS_VALUE_ERR);
+
+            hccn_err("Invalid input: Option -bitmap value range [0, 1], [%c] is invalid", pfc_str[str_i]);
+            return TOOL_PRIVATE_ARGS_VALUE_ERR;
+        } else {
+            pfc_enabled[priority_i++] = pfc_str[str_i] - '0';
+        }
+    }
+
+    return 0;
+}
+
+int tool_set_pfc_exec(struct command_context *ctx, struct netdev_info *ndev_info)
+{
+    char pfc_enabled[PRIORITY_NUM] = {0};
+    struct dsmi_info info = {0};
+    unsigned int size_out = 0;
+    unsigned int i = 0;
+    int ret = 0;
+
+    ret = hccn_check_usr_identify();
+    CHK_PRT_RETURN(
+        ret != 0,
+        hccn_err("permission denied: only root user is allowed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id),
+        TOOL_PUBLIC_ROOT_UNSUPPORT);
+
+    ret = tool_pfc_str2char((char *)ctx->cmd_args, pfc_enabled, PRIORITY_NUM);
+    CHK_PRT_RETURN(ret != 0, hccn_err("invalid input pfc cfg"), ret);
+
+    for (i = 0; i < DEV_INFO_DEFAULT_BOND_SLAVE_NUM; i++) {
+        size_out = 0;
+        (void)memset_s(ctx->dev_name, MAX_DEV_NAME_LEN, 0, MAX_DEV_NAME_LEN);
+        ret = strncpy_s(ctx->dev_name, MAX_DEV_NAME_LEN, ndev_info->bond_info.slaves_ifname[i],
+                        strlen(ndev_info->bond_info.slaves_ifname[i]));
+        CHK_PRT_RETURN(ret != 0, hccn_err("copy slave_name to ctx->dev_name failed, ret:%d", ret), ret);
+
+        DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), pfc_enabled, PRIORITY_NUM, NULL, &size_out);
+
+        ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_SET_PFC_CFG, &info);
+        CHK_PRT_RETURN(ret != 0, hccn_err("[dev_name:%s] set the pfc_cfg failed!", ctx->dev_name), ret);
+    }
+
+    return 0;
+}
+
+STATIC int tool_pfc_exec(struct command_context *ctx)
+{
+    struct pfc_cmd_args *pfc_args = (struct pfc_cmd_args *)ctx->cmd_args;
+    struct netdev_info ndev_info = {0};
+    int ret = 0;
+
+    if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
+        hccn_info("only server UBoE board support pfc cmd. (mainboard_id=0x%x)", ctx->npu_info.mainboard_id);
+        return TOOL_UNSUPPORT_BOARD;
+    }
+
+    CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
+
+    ret = tool_get_bond_slaves(ctx, &ndev_info);
+    CHK_PRT_RETURN(ret != 0, hccn_err("get bond slaves failed, ret:%d", ret), TOOL_INNER_ERR);
+
+    if (ctx->mode == MODE_GET) {
+        return tool_get_pfc_exec(ctx, &ndev_info);
+    } else {
+        ret = tool_set_pfc_exec(ctx, &ndev_info);
+        CHK_PRT_RETURN(ret != 0, TOOL_PRINT_ERR("[dev_name:%s] set the pfc_cfg failed!", ctx->dev_name), ret);
+
+        ret = tool_write_conf(ctx->slot_id, "bitmap", pfc_args->pfc_enabled);
+        CHK_PRT_RETURN(
+            ret != 0,
+            hccn_err("write cfg error, ret:%d slot_id:%d logic_id:%d)", ret, ctx->slot_id, ctx->npu_info.logic_id),
+            ret);
+    }
+
+    return 0;
+}
+
+STATIC void tool_pfc_print_help(struct command_context *ctx, unsigned int mode)
+{
+    switch (mode) {
+        case MODE_ALL:
+            tool_pfc_print_help(ctx, MODE_GET);
+            tool_pfc_print_help(ctx, MODE_SET);
+            break;
+        case MODE_GET:
+            TOOL_PRINT_CMD("-g", "-pfc", "get pfc cfg");
+            tool_print_npu_info(DEV_DEV_ATTR);
+            tool_print_dev_info(DEV_BOND_DEV);
+            break;
+        case MODE_SET:
+            TOOL_PRINT_CMD("-s", "-pfc", "set pfc cfg");
+            tool_print_npu_info(DEV_DEV_ATTR);
+            tool_print_dev_info(DEV_BOND_DEV);
+            TOOL_PRINT_OPT("-bitmap <bit_arr>", "each bit corresponds to one priority, such as 0,0,0,0,1,0,0,0");
+            break;
+        default:
+            break;
+    }
+}
+
 STATIC struct cmd_entry g_ubase_cmds[] = {
-    {
-        "-credit",
-        NULL,
-        MODE_GET,
-        NULL,
-        NULL,
-        tool_credit_exec,
-        {DEV_PORT_TYPE},
-        tool_credit_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-upgrade_lane",
-        NULL,
-        MODE_SET,
-        NULL,
-        NULL,
-        tool_upgrade_lane_exec,
-        {DEV_PORT_TYPE},
-        tool_upgrade_lane_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-cur_tc_buf",
-        get_cur_tc_buf_sub_opts,
-        MODE_GET,
-        alloc_cur_tc_buf_init,
-        cur_tc_buf_assign,
-        tool_cur_tc_buf_exec,
-        {DEV_DEV_ATTR},
-        tool_cur_tc_buf_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-tc_cfg",
-        get_tc_cfg_sub_opts,
-        MODE_BOTH,
-        alloc_tc_cfg_args_init,
-        set_tc_cfg_assign,
-        tool_tc_cfg_exec,
-        {DEV_DEV_ATTR},
-        tool_tc_cfg_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-bandwidth",
-        get_bandwidth_sub_opts,
-        MODE_GET,
-        alloc_bandwidth_args_init,
-        bandwidth_assign,
-        tool_bandwidth_exec,
-        {DEV_PORT_TYPE, DEV_DEV_ATTR},
-        tool_bandwidth_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-shaping",
-        NULL,
-        MODE_GET,
-        NULL,
-        NULL,
-        tool_shaping_exec,
-        {DEV_DEV_ATTR},
-        tool_shaping_print_help,
-        NULL,
-        0,
-    },
-    {
-        "-qos_to_dscp",
-        get_qos_dscp_sub_opts,
-        MODE_BOTH,
-        alloc_qos_dscp_args_init,
-        qos_dscp_assign,
-        tool_qos_dscp_exec,
-        {DEV_NPU_ATTR},
-        tool_qos_dscp_print_help,
-        NULL,
-        0,
-    },
+    {"-credit",
+     NULL,
+     MODE_GET,
+     NULL,
+     NULL,
+     tool_credit_exec,
+     {DEV_PORT_TYPE},
+     tool_credit_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-upgrade_lane",
+     get_upgrade_lane_sub_opts,
+     MODE_BOTH,
+     alloc_upgrade_lane_init,
+     upgrade_lane_assign,
+     tool_upgrade_lane_exec,
+     {DEV_NPU_ATTR, DEV_PORT_TYPE},
+     tool_upgrade_lane_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-cur_tc_buf",
+     get_cur_tc_buf_sub_opts,
+     MODE_GET,
+     alloc_cur_tc_buf_init,
+     cur_tc_buf_assign,
+     tool_cur_tc_buf_exec,
+     {DEV_DEV_ATTR},
+     tool_cur_tc_buf_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-tc_cfg",
+     get_tc_cfg_sub_opts,
+     MODE_BOTH,
+     alloc_tc_cfg_args_init,
+     set_tc_cfg_assign,
+     tool_tc_cfg_exec,
+     {DEV_DEV_ATTR},
+     tool_tc_cfg_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-bandwidth",
+     get_bandwidth_sub_opts,
+     MODE_GET,
+     alloc_bandwidth_args_init,
+     bandwidth_assign,
+     tool_bandwidth_exec,
+     {DEV_PORT_TYPE, DEV_DEV_ATTR},
+     tool_bandwidth_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-shaping",
+     NULL,
+     MODE_GET,
+     NULL,
+     NULL,
+     tool_shaping_exec,
+     {DEV_DEV_ATTR},
+     tool_shaping_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-qos_to_dscp",
+     get_qos_dscp_sub_opts,
+     MODE_BOTH,
+     alloc_qos_dscp_args_init,
+     qos_dscp_assign,
+     tool_qos_dscp_exec,
+     {DEV_NPU_ATTR},
+     tool_qos_dscp_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
+    {"-pfc",
+     get_pfc_sub_opts,
+     MODE_BOTH,
+     alloc_pfc_args_init,
+     pfc_assign,
+     tool_pfc_exec,
+     {DEV_DEV_ATTR},
+     tool_pfc_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
 };
 
 void tool_get_ubase_cmds(struct cmd_entry **cmds, unsigned int *count)

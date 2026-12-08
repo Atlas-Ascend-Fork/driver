@@ -38,7 +38,7 @@
         <file value="device_share_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
         <file value="task_op_timeout_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
     </file_info>
-    <file_info value="tools" copy_type="delivery" src_path="lib/tools" dst_path="driver/tools" pkg_mod="555"
+    <file_info value="tools" copy_type="delivery" src_path="bin" dst_path="driver/tools" pkg_mod="555"
     install_mod="555" install_own="root:root">
         <file value="npu-smi" file_type="executable" install_mod="555" install_own="root:root" install_type="run;devel" install_path="/usr/local/bin"/>
         <file value="npu-smi" file_type="executable" install_mod="555" install_own="root:root" install_type="run;devel" install_path="/usr/local/sbin"/>

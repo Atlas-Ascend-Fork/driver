@@ -10,7 +10,7 @@
 # ------------------------------------------------------------------------------------------------------------
 # find ofed symvers
 
-set -e
+# find_ofed_symvers.sh 
 
 if [ $# -ne 2 ]; then
     echo "Usage: $0 <kernel_release> <arch>" >&2

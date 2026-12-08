@@ -12,8 +12,9 @@
 #define DSMI_COMMON_H
 
 #include "comm_channel.h"
+#include "comm_channel_ext.h"
 
 int dsmi_get_ub_ping_info(struct command_context *ctx, struct ub_ping_operate *ping_args,
-    struct ub_ping_result* ping_result, bool flag);
+                          struct ub_ping_result *ping_result, bool flag);
 
 #endif

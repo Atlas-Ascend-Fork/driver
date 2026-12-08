@@ -556,11 +556,11 @@ STATIC int tool_print_cdr_reg_info_last_row(struct scdr_reg_info *reg_info, unsi
     }
 
     while (*value_index < reg_info->nums) {
-        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_BUF_LEN - strlen(addr), "0x%-10x | ", *address);
+        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_INFO_MARGIN + strlen(addr), "0x%-10x | ", *address);
         if (ret < 0) {
             return ret;
         }
-        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_BUF_LEN - strlen(value), "0x%-10x | ",
+        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_INFO_MARGIN + strlen(value), "0x%-10x | ",
                         reg_info->value[*value_index]);
         if (ret < 0) {
             return ret;
@@ -570,11 +570,11 @@ STATIC int tool_print_cdr_reg_info_last_row(struct scdr_reg_info *reg_info, unsi
     }
     while (*value_index < (num_rows * MAX_SHOW_REG_INFO_COL_NUM)) {
         // 画剩余的边框
-        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_BUF_LEN - strlen(addr), "%-12s | ", null_str);
+        ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_INFO_MARGIN + strlen(addr), "%-12s | ", null_str);
         if (ret < 0) {
             return ret;
         }
-        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_BUF_LEN - strlen(value), "%-12s | ", null_str);
+        ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_INFO_MARGIN + strlen(value), "%-12s | ", null_str);
         if (ret < 0) {
             return ret;
         }
@@ -614,11 +614,11 @@ STATIC int tool_show_cdr_reg_info(struct scdr_reg_info *reg_info)
             return ret;
         }
         for (col = 0; col < MAX_SHOW_REG_INFO_COL_NUM; ++col) {
-            ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_BUF_LEN - strlen(addr), "0x%-10x | ", address);
+            ret = sprintf_s(addr + strlen(addr), TOOL_CDR_REG_INFO_MARGIN + strlen(addr), "0x%-10x | ", address);
             if (ret < 0) {
                 return ret;
             }
-            ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_BUF_LEN - strlen(value), "0x%-10x | ",
+            ret = sprintf_s(value + strlen(value), TOOL_CDR_REG_INFO_MARGIN + strlen(value), "0x%-10x | ",
                             reg_info->value[value_index]);
             if (ret < 0) {
                 return ret;
@@ -994,25 +994,24 @@ int tool_scdr_reset_delay_time_recovery(struct tool_param *param)
 #endif
 }
 
-static int tool_print_scdr_esd(struct sds_esd_info_array *result, const int master_die_flag)
+static int tool_print_scdr_esd(struct sds_esd_info_array *result, const int host_start_idx)
 {
     int lane_id;
     int lane_num = ESD_MAX_DISPLAY_LANE / 2;
-    int host_start_index = 0 + (1 - master_die_flag) * lane_num;
-    int media_start_index = ESD_MAX_DISPLAY_LANE + (1 - master_die_flag) * lane_num;
+    int media_start_idx = host_start_idx + 8; // index offset from host to media port
     int i;
 
     // 分别检查host和media
     for (i = 0; i < lane_num; i++) {
-        lane_id = host_start_index + i;
+        lane_id = host_start_idx + i;
         if (result->info[lane_id].sds_init_flag == 0) {
-            roce_err("result->info[%d].sds_init_flag=%d)", lane_id, result->info[lane_id].sds_init_flag);
+            roce_err("result->info[%d].sds_init_flag=%d", lane_id, result->info[lane_id].sds_init_flag);
             return UDA_DSMI_EXE_ERR; // about 0.1%
         }
 
-        lane_id = media_start_index + i;
+        lane_id = media_start_idx + i;
         if (result->info[lane_id].sds_init_flag == 0) {
-            roce_err("result->info[%d].sds_init_flag=%d)", lane_id, result->info[lane_id].sds_init_flag);
+            roce_err("result->info[%d].sds_init_flag=%d", lane_id, result->info[lane_id].sds_init_flag);
             return UDA_DSMI_EXE_ERR; // about 0.1%
         }
     }
@@ -1025,14 +1024,14 @@ static int tool_print_scdr_esd(struct sds_esd_info_array *result, const int mast
 
     // 打印host
     for (i = 0; i < lane_num; i++) {
-        lane_id = host_start_index + i;
+        lane_id = host_start_idx + i;
         TOOL_PRINT_INFO("host\t %2d\t %s\t\t %2d", // 格式化数字对齐
                         i, (result->info[lane_id].sds_esd_flag == 1) ? "PASS" : "FAIL", result->info[lane_id].offset);
     }
 
     // 打印media
     for (i = 0; i < lane_num; i++) {
-        lane_id = media_start_index + i;
+        lane_id = media_start_idx + i;
         TOOL_PRINT_INFO("media\t %2d\t %s\t\t %2d", // 格式化数字对齐
                         i, (result->info[lane_id].sds_esd_flag == 1) ? "PASS" : "FAIL", result->info[lane_id].offset);
     }
@@ -1040,7 +1039,7 @@ static int tool_print_scdr_esd(struct sds_esd_info_array *result, const int mast
     return 0;
 }
 
-static int tool_get_scdr_esd_cmd(int argc, char **argv, struct tool_param *param, const int master_die_flag)
+static int tool_get_scdr_esd_cmd(int argc, char **argv, struct tool_param *param, const int host_start_idx)
 {
     struct sds_esd_info_array result = {0};
     int ret;
@@ -1055,7 +1054,7 @@ static int tool_get_scdr_esd_cmd(int argc, char **argv, struct tool_param *param
         roce_err("Failed to get scdr esd status. (ret=%d; logic_id=%d)", ret, param->logic_id);
         return ret == EOPNOTSUPP ? UDA_DSMI_CDR_NOT_SUPPORT_ERROR : dsmi_analysis_dsmi_ret_to_uda(ret);
     }
-    ret = tool_print_scdr_esd(&result, master_die_flag);
+    ret = tool_print_scdr_esd(&result, host_start_idx);
     if (ret != 0) {
         roce_err("Failed to print scdr esd information. (ret=%d; logic_id=%d)", ret, param->logic_id);
         return dsmi_analysis_dsmi_ret_to_uda(ret);
@@ -1067,7 +1066,7 @@ int tool_scdr_esd_cmd_execute(int argc, char **argv, struct tool_param *param)
 {
     int ret;
     int logic_id = param->logic_id;
-    int master_die_flag = 1; // 默认为主die
+    int host_start_idx = (param->phy_id >= 8) ? 4 : 0; // front 8p uses 0 for host index, rear 8p uses 4
     struct tool_param temp_param;
 
     if (argc < ARGC_NUM_1 || argv == NULL) {
@@ -1091,7 +1090,6 @@ int tool_scdr_esd_cmd_execute(int argc, char **argv, struct tool_param *param)
     temp_param.phy_id = atlas_900_a3_superpod_phy_id_convert(param->phy_id);
     if (temp_param.phy_id != param->phy_id) {
         // 从die，需要做logic_id 转换，将转换后的id存储在temp_param
-        master_die_flag = 0;
         // master die display the front 4 lane for 0~7 npu or guest die display the rear 4 lane for 8~15 npu
         ret = dsmi_get_logicid_from_phyid(temp_param.phy_id, &temp_param.logic_id);
         if (ret) {
@@ -1113,7 +1111,7 @@ int tool_scdr_esd_cmd_execute(int argc, char **argv, struct tool_param *param)
             roce_err("Hccn tool esd query command aborted by user.");
             return ret;
         }
-        ret = tool_get_scdr_esd_cmd(argc - 1, argv + 1, &temp_param, master_die_flag);
+        ret = tool_get_scdr_esd_cmd(argc - 1, argv + 1, &temp_param, host_start_idx);
         if (ret != 0) {
             roce_err("Get scdr esd cmd fail. (ret=%d; logic_id=%d, temp_logic_id=%d)", ret, logic_id,
                      temp_param.logic_id);

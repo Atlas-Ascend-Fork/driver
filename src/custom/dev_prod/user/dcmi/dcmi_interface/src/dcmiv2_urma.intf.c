@@ -12,25 +12,27 @@
 #include <errno.h>
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_log.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
 
-int dcmiv2_get_eid_list_by_urma_dev_index(int dev_id, unsigned int dev_index,
-    dcmi_urma_eid_info_t *eid_list, unsigned int *eid_cnt)
+int dcmiv2_get_eid_list_by_urma_dev_index(int dev_id, unsigned int dev_index, dcmi_urma_eid_info_t *eid_list,
+                                          unsigned int *eid_cnt)
 {
     int ret, card_id, device_id;
     enum dcmi_unit_type device_type = NPU_TYPE;
 
-    if ((eid_list == NULL) || (eid_cnt == NULL) || (dev_index >= DCMI_URMA_EID_MAX_COUNT)
-        || ((*eid_cnt) > DCMI_URMA_EID_MAX_COUNT)) {
+    if ((eid_list == NULL) || (eid_cnt == NULL) || (dev_index >= DCMI_URMA_EID_MAX_COUNT) ||
+        ((*eid_cnt) > DCMI_URMA_EID_MAX_COUNT)) {
         gplog(LOG_ERR, "Input param is invalid.");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This device does not support get urma eid list.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -65,7 +67,7 @@ int dcmiv2_get_urma_device_cnt(int dev_id, unsigned int *dev_cnt)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This device does not support get urma device cnt.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }

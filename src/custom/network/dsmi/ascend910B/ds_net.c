@@ -8,17 +8,17 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "ds_net.h"
 #include "securec.h"
 #include "user_log.h"
 #include <arpa/inet.h>
 #include <unistd.h>
+#include "dsmi_device_info.h"
 #include "dms_user_interface.h"
 #include "ascend_hal.h"
 #include "hccn_comm.h"
 #include "tool.h"
-
-int dsmi_get_mainboard_id(unsigned int device_id, unsigned int *mainboard_id);
+#include "rdfx_tls.h"
+#include "ds_net.h"
 
 int dsmi_inet_ntop_ipv4_address(const unsigned int *address)
 {
@@ -110,6 +110,7 @@ int dsmi_get_net_detect_ip_address(int logic_id, int port_id, struct ipv_addr *i
     size = sizeof(struct ipv_addr);
     DSMI_SET_TRANS_DATA(trans_data, DS_GET_NET_DETECT, (char *)ip_address, sizeof(struct ipv_addr), (char *)ip_address,
                         &size);
+    ret = memcpy_s(trans_data.outbuf, sizeof(struct ipv_addr), ip_address, sizeof(struct ipv_addr));
     ret = dsmi_network_transmission_channel(logic_id, &trans_data);
     if (ret) {
         roce_err("dsmi_get_net_detect_ip_address fail ret[%d] logic_id[%d]", ret, logic_id);
@@ -387,7 +388,7 @@ int dsmi_get_mac_address(int logic_id, int port, unsigned char *mac_addr)
     return trans_data.result;
 }
 
-static const char *g_ds_mac_filter_list[] = {
+static char *g_ds_mac_filter_list[] = {
     "09:00:2B:00:00:04", "09:00:2B:00:00:05", "03:00:00:00:00:08", "03:00:00:00:00:10", "03:00:00:00:00:40",
     "03:00:00:00:01:00", "03:00:00:00:02:00", "03:00:00:00:04:00", "03:00:00:00:08:00", "03:00:00:00:10:00",
     "03:00:00:00:20:00", "03:00:00:00:40:00", "03:00:00:40:00:00", "00:00:00:00:00:00", "FF:FF:FF:FF:FF:FF",
@@ -457,7 +458,7 @@ int dsmi_set_mac_address(int logic_id, int port, const unsigned char *mac_addr)
               port, mac_addr[0x0], mac_addr[0x1], mac_addr[0x2], mac_addr[0x3], mac_addr[0x4], mac_addr[0x5]);
 
     size = 0;
-    DSMI_SET_TRANS_DATA(trans_data, DS_SET_MAC_ADDRESS, (const char *)mac_addr, DS_MAC_ADDR_LEN, NULL, &size);
+    DSMI_SET_TRANS_DATA(trans_data, DS_SET_MAC_ADDRESS, (char *)mac_addr, DS_MAC_ADDR_LEN, NULL, &size);
 
     ret = dsmi_network_transmission_channel(logic_id, &trans_data);
     if (ret) {
@@ -609,7 +610,7 @@ int dsmi_get_mtu(int logic_id, int port_id, unsigned int *mtu)
         return trans_data.result;
     }
 
-    *mtu = (unsigned int)strtol(mtu_s, NULL, NUMBER_BASE);
+    *mtu = strtol(mtu_s, NULL, NUMBER_BASE);
 
     return trans_data.result;
 }
@@ -626,7 +627,7 @@ int dsmi_set_dscp_map(int logic_id, unsigned int port_id, unsigned char dscp_val
         return -EINVAL;
     }
     if ((port_id) < 0 || (port_id) > MAX_PORT_ID) {
-        roce_err("port id:%d is invalid! expect [0 - 7]", port_id);
+        roce_err("port id:%u is invalid! expect [0 - 7]", port_id);
         return (-EINVAL);
     }
     if (dscp_val > DSCP_MAX) {
@@ -670,7 +671,7 @@ int dsmi_get_dscp_map(int logic_id, unsigned int port_id, unsigned char dscp_val
         return -EINVAL;
     }
     if ((port_id) < 0 || (port_id) > MAX_PORT_ID) {
-        roce_err("port id:%d is invalid! expect [0 - 7]", port_id);
+        roce_err("port id:%u is invalid! expect [0 - 7]", port_id);
         return (-EINVAL);
     }
     DSMI_CHECK_PTR_VALID_RETURN_VAL(tc_val, -EINVAL);
@@ -703,7 +704,7 @@ int dsmi_set_port_shaping(int logic_id, unsigned int port_id, int bw_limit)
     int ret;
 
     if ((logic_id > DS_MAX_LOGIC_ID) || (logic_id < 0) || (port_id > MAX_PORT_ID) || (port_id < 0)) {
-        roce_err("Logic id or port id is invalid. (logic_id:%d; port_id:%d)", logic_id, port_id);
+        roce_err("Logic id or port id is invalid. (logic_id:%d; port_id:%u)", logic_id, port_id);
         return -EINVAL;
     }
     shaping_param.port_id = port_id;
@@ -736,7 +737,7 @@ int dsmi_get_route_table(int logic_id, int port_id, char *route, unsigned int le
     }
     DSMI_CHECK_PTR_VALID_RETURN_VAL(route, -EINVAL);
     if (len == 0) {
-        roce_err("len is invalid len[%d]", len);
+        roce_err("len is invalid len[%u]", len);
         return -EINVAL;
     }
 
@@ -920,7 +921,7 @@ int dsmi_get_eth_reg_info(int logic_id, int port_id, char *info, unsigned int le
     }
     DSMI_CHECK_PTR_VALID_RETURN_VAL(info, -EINVAL);
     if (len == 0) {
-        roce_err("len is invalid len[%d]", len);
+        roce_err("len is invalid len[%u]", len);
         return -EINVAL;
     }
 
@@ -996,7 +997,7 @@ int dsmi_get_optical_info(int logic_id, int port_id, struct ds_optical_info *inf
     return trans_data.result;
 }
 
-int dsmi_get_netdev_stat(int logic_id, int port, struct ds_port_stat_info *stat)
+DLLEXPORT int dsmi_get_netdev_stat(int logic_id, int port, struct ds_port_stat_info *stat)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1036,7 +1037,7 @@ int dsmi_get_tls_cfg(int logic_id, int port_id, struct tls_cert_show_info show_i
     }
     DSMI_CHECK_PTR_VALID_RETURN_VAL(show_info, -EINVAL);
 
-    size = (unsigned int)sizeof(struct tls_cert_show_info) * num;
+    size = sizeof(struct tls_cert_show_info) * num;
     DSMI_SET_TRANS_DATA(trans_data, DS_GET_TLS_CFG, NULL, 0, (char *)show_info, &size);
 
     ret = dsmi_network_transmission_channel(logic_id, &trans_data);
@@ -1163,7 +1164,7 @@ int dsmi_set_tls_enable(int logic_id, struct tls_enable_info *enable_info)
         return ret;
     }
 
-    roce_info("dsmi set tls enable info: device id[%d] enable[%d]", logic_id, enable);
+    roce_info("dsmi set tls enable info: device id[%d] enable[%u]", logic_id, enable);
 
     size = 0;
     DSMI_SET_TRANS_DATA(trans_data, DS_SET_TLS_ENABLE, (char *)(enable_info), sizeof(struct tls_enable_info), NULL,
@@ -1363,7 +1364,7 @@ static int dsmi_cmd_get_outbuf_from_every_pkt(struct ds_trans_data *trans_data,
         }
 
         roce_info("dsmi get one piece len %u, offset %d", ds_common_rsp->rsp_head.one_piece_len, *offset);
-        *offset += (int)ds_common_rsp->rsp_head.one_piece_len;
+        *offset += ds_common_rsp->rsp_head.one_piece_len;
         *recv_len -= ds_common_rsp->rsp_head.one_piece_len;
     }
 
@@ -1385,7 +1386,7 @@ static int dsmi_set_send_cfg(struct ds_common_req_param *ds_cmd, int len, unsign
         roce_info("copy_size:%d", *copy_size);
         if (off_set == 0) {
             ds_cmd->req_head.data_frag = DS_FIRST_PKT;
-        } else if (*copy_size == (unsigned int)len) {
+        } else if (*copy_size == len) {
             ds_cmd->req_head.data_frag = DS_LAST_PKT;
         } else {
             ds_cmd->req_head.data_frag = DS_MIDDLE_PKT;
@@ -1418,7 +1419,7 @@ static int dsmi_send(int logic_id, struct ds_trans_data *trans_data, struct ds_c
 
     ds_common_cmd->req_head.snd_rcv_op = DS_SEND_OP; /* set send flag to device */
     while (true) {
-        ret = dsmi_set_send_cfg(ds_common_cmd, (int)len, &copy_size, buf_tmp, (int)off_set);
+        ret = dsmi_set_send_cfg(ds_common_cmd, len, &copy_size, buf_tmp, (int)off_set);
         if (ret) {
             roce_err("dev %d set send cfg failed ret %d", logic_id, ret);
             goto out;
@@ -1752,7 +1753,7 @@ int dsmi_get_netdev_status(int logic_id, int port_id, char *status, unsigned int
         return -EINVAL;
     }
     if (len == 0) {
-        roce_err("len is invalid len[%d]", len);
+        roce_err("len is invalid len[%u]", len);
         return -EINVAL;
     }
 
@@ -1958,10 +1959,10 @@ int dsmi_get_eth_test_info(int logic_id, char mode)
     // when trans_data.result == 0, data in outbuf is supposed to be string
     // but just in case, set a \0 here to avoid strlen overbound
     outbuf[ETH_SELF_TEST_OUTBUFF_LEN - 1] = '\0';
-    size_out = (int)strlen(outbuf);
+    size_out = strlen(outbuf);
     while (size_out && (outbuf[size_out - 1] == '\n')) {
         outbuf[size_out - 1] = '\0';
-        size_out = (int)strlen(outbuf);
+        size_out = strlen(outbuf);
     }
     DSMI_PRINT_INFO("%s", outbuf);
 
@@ -1984,7 +1985,7 @@ int dsmi_get_rdma_hw_stats(int logic_id, int port_id, struct ds_rdma_hw_stats *s
     }
     DSMI_CHECK_PTR_VALID_RETURN_VAL(stats, -EINVAL);
 
-    size = (unsigned int)((unsigned int)stats->num_counters * sizeof(unsigned long long));
+    size = (unsigned int)(stats->num_counters * sizeof(unsigned long long));
     DSMI_SET_TRANS_DATA(trans_data, DS_GET_RDMA_HW_STATS_DATA, (char *)stats, sizeof(*stats), (char *)(stats->value),
                         &size);
 
@@ -2027,7 +2028,7 @@ int dsmi_acquire_dhcp_ip(int logic_id, int port_id, const struct udhcpc_param *u
         return -EINVAL;
     }
 
-    DSMI_SET_TRANS_DATA(trans_data, DS_ACQUIRE_DHCP_IP, (const char *)udhcpc_param, sizeof(struct udhcpc_param), outbuf,
+    DSMI_SET_TRANS_DATA(trans_data, DS_ACQUIRE_DHCP_IP, (char *)udhcpc_param, sizeof(struct udhcpc_param), outbuf,
                         &len);
     ret = dsmi_network_transmission_channel(logic_id, &trans_data);
     if (ret) {
@@ -2068,7 +2069,7 @@ int dsmi_release_dhcp_ip(int logic_id, int port_id, const struct udhcpc_param *u
         return -EINVAL;
     }
 
-    DSMI_SET_TRANS_DATA(trans_data, DS_RELEASE_DHCP_IP, (const char *)udhcpc_param, sizeof(struct udhcpc_param), outbuf,
+    DSMI_SET_TRANS_DATA(trans_data, DS_RELEASE_DHCP_IP, (char *)udhcpc_param, sizeof(struct udhcpc_param), outbuf,
                         &len);
     ret = dsmi_network_transmission_channel(logic_id, &trans_data);
     if (ret) {
@@ -2140,7 +2141,7 @@ int dsmi_set_dcqcn_info(int logic_id, struct ds_dcqcn_info *info)
     return trans_data.result;
 }
 
-int dsmi_get_bandwidth(int logic_id, int port, struct bandwidth_t *bandwidth_info)
+DLLEXPORT int dsmi_get_bandwidth(int logic_id, int port, struct bandwidth_t *bandwidth_info)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -2185,7 +2186,7 @@ int dsmi_get_link_cnt(int logic_id, int port_id, unsigned int *link_cnt)
     DSMI_SET_TRANS_DATA(trans_data, DS_GET_LINK_CNT, NULL, 0, (char *)&link_cnt_temp, &size_out);
 
     /* is_atlas_9000_a3 */
-    ret = dsmi_get_phyid_from_logicid((unsigned int)logic_id, &phy_id);
+    ret = dsmi_get_phyid_from_logicid(logic_id, &phy_id);
     if (ret != 0) {
         roce_err("Call dsmi get phyid from logicid failed. (ret=%d, logic_id=%d)", ret, logic_id);
         return ret;
@@ -2208,7 +2209,7 @@ int dsmi_get_link_cnt(int logic_id, int port_id, unsigned int *link_cnt)
         return trans_data.result;
     }
 
-    link_cnt_temp = (unsigned int)strtoul(trans_data.outbuf, NULL, UNSIGNED_INT_RADIX);
+    link_cnt_temp = strtoul(trans_data.outbuf, NULL, UNSIGNED_INT_RADIX);
     if (mainboard_id == ATLAS_9000_A3_MAINBOARD_ID || mainboard_id == ATLAS_9000_A3_MAINBOARD_ID_2) {
         *link_cnt = link_cnt_temp / CHIP_DIE_CNT;
     } else {

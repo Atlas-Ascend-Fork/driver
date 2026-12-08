@@ -15,8 +15,8 @@
 #include <string.h>
 #include "ossl_user_linux.h"
 #include "cfg.h"
-#include "ds_net_ext.h"
 #include "ds_net.h"
+#include "ds_net_ext.h"
 #include "ds_net_tool_ext.h"
 
 #define DUPLEX_HALF 0X00
@@ -66,6 +66,8 @@
 #define NUM_ARRAY "0123456789"
 #define INET6_CONF_PREFIX 9
 
+/* 采用自己的定义，解决跟dsmi_mon_api.h中定义冲突问题 */
+#undef MAX_IP_LEN
 #define MAX_IP_LEN 20
 
 #define MAX_IPV6_LEN 48

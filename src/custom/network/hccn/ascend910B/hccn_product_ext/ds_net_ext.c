@@ -18,7 +18,6 @@
 #include "ascend_hal.h"
 #include "ds_net.h"
 #include "hccn_dfx_struct.h"
-#include "tool_cdr.h"
 #include "ds_net_ext.h"
 #include "tool.h"
 #include "hccn_comm.h"
@@ -889,7 +888,8 @@ int dsmi_get_hccs_ping_result(int logic_id, hccs_ping_operate_info *operate_info
     return ret;
 }
 
-int dsmi_hccs_ping(int logic_id, int port_id, hccs_ping_operate_info *operate_info, hccs_ping_reply_info *reply_info)
+DLLEXPORT int dsmi_hccs_ping(int logic_id, int port_id, hccs_ping_operate_info *operate_info,
+                             hccs_ping_reply_info *reply_info)
 {
     int ret, reply_len;
     struct ds_trans_data trans_data = {0};
@@ -1171,7 +1171,7 @@ int dsmi_get_cdr_snr_cmd(int logic_id, int port, struct cdr_snr_info *cdr_snr_in
     return 0;
 }
 
-int dsmi_set_cdr_mode_cmd(int logic_id, int port, struct ds_cdr_mode_info *info)
+DLLEXPORT int dsmi_set_cdr_mode_cmd(int logic_id, int port, struct ds_cdr_mode_info *info)
 {
     struct ds_trans_data trans_data = {0};
     unsigned int size_out = 0;
@@ -1197,7 +1197,7 @@ int dsmi_set_cdr_mode_cmd(int logic_id, int port, struct ds_cdr_mode_info *info)
     return trans_data.result;
 }
 
-int dsmi_set_prbs_flag(int logic_id, int prbs_flag)
+DLLEXPORT int dsmi_set_prbs_flag(int logic_id, int prbs_flag)
 {
     struct ds_trans_data trans_data = {0};
     int ret;
@@ -1224,7 +1224,7 @@ int dsmi_set_prbs_flag(int logic_id, int prbs_flag)
     return trans_data.result;
 }
 
-int dsmi_prbs_adapt_in_order(unsigned int mode, unsigned int logic_id, unsigned char master_flag)
+DLLEXPORT int dsmi_prbs_adapt_in_order(unsigned int mode, unsigned int logic_id, unsigned char master_flag)
 {
     int ret = 0;
     unsigned int size = 0;
@@ -1234,17 +1234,17 @@ int dsmi_prbs_adapt_in_order(unsigned int mode, unsigned int logic_id, unsigned 
     mode_info.mode = mode;
     mode_info.master_flag = master_flag;
 
-    roce_info("prbs adapt in order start. (mode=%u, logic_id=%u, master_flag=%d)", mode, logic_id, master_flag);
+    roce_info("prbs adapt in order start. (mode=%u, logic_id=%u, master_flag=%u)", mode, logic_id, master_flag);
     DSMI_SET_TRANS_DATA(trans_data, DS_SET_PRBS_ADAPT_IN_ORDER, (char *)&mode_info, sizeof(struct prbs_adapt_mode_info),
                         NULL, &size);
     ret = dsmi_network_transmission_channel(logic_id, &trans_data);
     if (ret) {
-        roce_err("dsmi set prbs adapt in order failed. (mode=%u, ret=%d; logic_id=%d)", mode, ret, logic_id);
+        roce_err("dsmi set prbs adapt in order failed. (mode=%u, ret=%d; logic_id=%u)", mode, ret, logic_id);
         return ret;
     }
 
     if (trans_data.result != 0) {
-        roce_err("dsmi set prbs adapt in order failed. (mode=%u, result=%d; logic_id=%d)", mode, trans_data.result,
+        roce_err("dsmi set prbs adapt in order failed. (mode=%u, result=%d; logic_id=%u)", mode, trans_data.result,
                  logic_id);
     }
 
@@ -1307,7 +1307,7 @@ int dsmi_get_eth_down_data(int logic_id, struct ds_link_down_data *down_data)
     return trans_data.result;
 }
 
-int dsmi_get_traceroute_status(int logic_id, int *troute_status)
+DLLEXPORT int dsmi_get_traceroute_status(int logic_id, int *troute_status)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1341,7 +1341,8 @@ int dsmi_get_traceroute_status(int logic_id, int *troute_status)
     return 0;
 }
 
-int dsmi_start_traceroute(int logic_id, struct dsmi_traceroute_info *traceroute_info_send, int *troute_start_result)
+DLLEXPORT int dsmi_start_traceroute(int logic_id, struct dsmi_traceroute_info *traceroute_info_send,
+                                    int *troute_start_result)
 {
     int ret;
     unsigned int size = ARGC_NUM_10;
@@ -1376,7 +1377,7 @@ int dsmi_start_traceroute(int logic_id, struct dsmi_traceroute_info *traceroute_
     return trans_data.result;
 }
 
-int dsmi_get_extra_statistics_info(int logic_id, int port_id, struct ds_extra_statistics_info *info)
+DLLEXPORT int dsmi_get_extra_statistics_info(int logic_id, int port_id, struct ds_extra_statistics_info *info)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1457,7 +1458,7 @@ int dsmi_clear_extra_statistics_info(int logic_id, int port)
     return trans_data.result;
 }
 
-int dsmi_get_traceroute_info(int logic_id, char *troute_info_show, unsigned int info_size, int cmd_type)
+DLLEXPORT int dsmi_get_traceroute_info(int logic_id, char *troute_info_show, unsigned int info_size, int cmd_type)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1485,7 +1486,7 @@ int dsmi_get_traceroute_info(int logic_id, char *troute_info_show, unsigned int 
     return trans_data.result;
 }
 
-int dsmi_reset_traceroute(int logic_id, int *troute_reset)
+DLLEXPORT int dsmi_reset_traceroute(int logic_id, int *troute_reset)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1820,7 +1821,7 @@ int dsmi_set_downgrade_lane_info(int logic_id, struct downgrade_lane_info *info)
     return trans_data.result;
 }
 
-int dsmi_get_pfc_duration_info(int logic_id, struct pfc_duration_info *info)
+DLLEXPORT int dsmi_get_pfc_duration_info(int logic_id, struct pfc_duration_info *info)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1850,7 +1851,7 @@ int dsmi_get_pfc_duration_info(int logic_id, struct pfc_duration_info *info)
     return trans_data.result;
 }
 
-int dsmi_clear_pfc_duration(int logic_id, int mode)
+DLLEXPORT int dsmi_clear_pfc_duration(int logic_id, int mode)
 {
     struct ds_trans_data trans_data = {0};
     int ret;
@@ -1880,7 +1881,7 @@ int dsmi_clear_pfc_duration(int logic_id, int mode)
 
     return trans_data.result;
 }
-int dsmi_get_tc_stat(int logic_id, struct ds_tc_stat_data *stat)
+DLLEXPORT int dsmi_get_tc_stat(int logic_id, struct ds_tc_stat_data *stat)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1908,7 +1909,7 @@ int dsmi_get_tc_stat(int logic_id, struct ds_tc_stat_data *stat)
     return trans_data.result;
 }
 
-int dsmi_clear_tc_stat(int logic_id)
+DLLEXPORT int dsmi_clear_tc_stat(int logic_id)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -1988,7 +1989,7 @@ int dsmi_get_serdes_info_flash(int logic_id, struct ds_serdes_info *serdes_info)
     return trans_data.result;
 }
 
-int dsmi_get_qpn_list(int logic_id, int port_id, struct ds_qpn_list *list)
+DLLEXPORT int dsmi_get_qpn_list(int logic_id, int port_id, struct ds_qpn_list *list)
 {
     int ret;
     struct ds_trans_data trans_data = {0};
@@ -2133,7 +2134,7 @@ static int dsmi_parse_qp_info(unsigned int qpn, char *context, struct ds_qp_info
     qp_info->send_psn = send_psn;
     qp_info->recv_psn = recv_psn;
 
-    ret = memcpy_s(qp_info->ip, IP_ADDRESS_LEN, ip, strlen(ip) + 1);
+    ret = memcpy_s(qp_info->ip, IP_ADDRESS_LEN, ip, strlen(ip));
     if (ret != 0) {
         roce_err("Dsmi memcpy_s ip addrress of qp info failed. (ret=%d)\n", ret);
         return -ENOMEM;
@@ -2142,7 +2143,7 @@ static int dsmi_parse_qp_info(unsigned int qpn, char *context, struct ds_qp_info
     return 0;
 }
 
-int dsmi_get_qp_info(int logic_id, int port_id, unsigned int qpn, struct ds_qp_info *qp_info)
+DLLEXPORT int dsmi_get_qp_info(int logic_id, int port_id, unsigned int qpn, struct ds_qp_info *qp_info)
 {
     int ret;
     char context[INFO_PAYLOAD_LEN] = {0};
@@ -2222,7 +2223,7 @@ int dsmi_get_roce_cw_bad_cnt_thd(int logic_id, struct ds_cw_bad_cnt_thd *info)
     return trans_data.result;
 }
 
-int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag)
+DLLEXPORT int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag)
 {
     unsigned int size_out = 0;
     struct ds_trans_data trans_data = {0};
@@ -2242,6 +2243,34 @@ int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag)
 
     if (trans_data.result != 0) {
         roce_err("Dsmi set device offline net down flag failed. (result=%d)", trans_data.result);
+    }
+    return trans_data.result;
+}
+
+int dsmi_get_network_health_all(int logic_id, struct ds_network_health_all_info *result)
+{
+    int ret;
+    struct ds_trans_data trans_data = {0};
+    unsigned int size_out = sizeof(struct ds_network_health_all_info);
+    // 参数校验
+    if (logic_id < 0 || logic_id > DS_MAX_LOGIC_ID) {
+        roce_err("Logic id is invalid. (logic_id=%d)", logic_id);
+        return -EINVAL;
+    }
+    DSMI_CHECK_PTR_VALID_RETURN_VAL(result, -EINVAL);
+
+    // 初始化传输数据（GET 操作）
+    DSMI_SET_TRANS_DATA(trans_data, DS_GET_NETWORK_HEALTH_ALL, NULL, 0, (char *)result, &size_out);
+    // 调用通信通道
+    ret = dsmi_network_transmission_channel(logic_id, &trans_data);
+    if (ret) {
+        roce_err("dsmi get network health all fail ret[%d] logic_id[%d]", ret, logic_id);
+        return ret;
+    }
+
+    // 检查执行结果
+    if (trans_data.result != 0) {
+        roce_err("dsmi get network health all result[%d] logic_id[%d]", trans_data.result, logic_id);
     }
     return trans_data.result;
 }

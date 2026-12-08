@@ -31,6 +31,7 @@ int show_custom_op_secverify_enable_risk(void);
 int show_op_timeout_risk(void);
 int show_device_share_config_recover_risk(void);
 int show_qos_master_config_risk(void);
+int show_qos_mata_config_risk(void);
 void show_power_state_status(struct npu_smi_operate_info *operate_info);
 void print_mac_addr_result(int ret, struct npu_smi_operate_info *operate_info);
 void print_p2p_mem_cfg_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info);

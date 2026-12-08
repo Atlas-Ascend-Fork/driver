@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -18,7 +18,9 @@ extern "C" {
 #endif
 #endif /* __cplusplus */
 
-#define MCU_RETRY_TOTAL_TIMES 2
+#define MCU_RETRY_TOTAL_TIMES 3
+#define MCU_RESET_TIME 1 // 1代表第二次升级MCU重试
+#define MCU_RESET_WAITE_SECOND_NUM 180
 
 #define VOL_MOD_NUM_LEN 1
 #define VOL_MOD_NAME_LEN 10
@@ -28,8 +30,9 @@ extern "C" {
 #define VOL_MOD_VALUE_INVALID 0x7fff
 #define VOL_MOD_VALUE_ERROR 0x7ffd
 
-int npu_upgrade_main(struct npu_smi_operate_info* operate_info, int argc, char** argv);
-void print_upgrade_result(int ret, struct npu_smi_operate_info* operate_info);
+int npu_upgrade_main(struct npu_smi_operate_info *operate_info, int argc, char **argv);
+void print_upgrade_result(int ret, struct npu_smi_operate_info *operate_info);
+int dcmi_set_mcu_upgrade_reset_stage(int card_id, enum dcmi_upgrade_type input_type);
 
 #ifdef __cplusplus
 #if __cplusplus

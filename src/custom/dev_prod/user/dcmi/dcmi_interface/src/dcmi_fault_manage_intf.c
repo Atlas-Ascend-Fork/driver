@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_basic_info_intf.h"
 #include "dcmi_common.h"
@@ -29,6 +30,7 @@
 #include "dcmi_inner_info_get.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_fault_manage_intf.h"
 
 struct err_code_map_node g_err_code_map[DCMI_ERR_CODE_MAX_NUM] = {
@@ -71,7 +73,7 @@ int dcmi_get_device_errorcode_950(int card_id, int device_id, int *error_count, 
                                   unsigned int list_len)
 {
     int ret, remain, ao_count;
-    int ao_err_code_count = 0;
+    int ao_err_code_count = 0, i = 0;
     unsigned int ao_err_code_list[DCMI_ERROR_CODE_MAX_COUNT] = {0};
 
     ret = dcmi_get_npu_device_errorcode(card_id, device_id, error_count, error_code_list, list_len);
@@ -79,13 +81,19 @@ int dcmi_get_device_errorcode_950(int card_id, int device_id, int *error_count, 
         gplog(LOG_ERR, "dcmi_get_npu_device_errorcode failed. err is %d.", ret);
         return ret;
     }
+    for (i = 0; i < *error_count; i++) {
+        if (error_code_list[i] == DEVICE_HEARTBEAT_LOSS) {
+            return DCMI_OK;
+        }
+    }
+
     ret = dcmi_mcu_get_device_errorcode(card_id, &ao_err_code_count, ao_err_code_list, list_len);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_mcu_get_device_errorcode failed. err is %d.", ret);
         return ret;
     }
 
-    remain = list_len - *error_count;
+    remain = (int)list_len - *error_count;
     ao_count = (ao_err_code_count < remain) ? ao_err_code_count : remain;
 
     if (ao_count > 0) {
@@ -141,7 +149,7 @@ int dcmi_get_device_errorcode_v2(int card_id, int device_id, int *error_count, u
     }
 
 #ifndef ENABLE_EQUIPMENT
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -185,7 +193,7 @@ int dcmi_get_device_errorcode_string(int card_id, int device_id, unsigned int er
     }
 
 #ifndef ENABLE_EQUIPMENT
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -200,7 +208,7 @@ int dcmi_get_device_errorcode_string(int card_id, int device_id, unsigned int er
     if (device_type == NPU_TYPE) {
         return dcmi_get_npu_device_errorcode_string(card_id, device_id, error_code, error_info, buf_size);
     } else if (device_type == MCU_TYPE) {
-        return dcmi_mcu_get_device_errorcode_string(card_id, error_code, error_info, buf_size);
+        return dcmi_mcu_get_device_errorcode_string(error_code, error_info, buf_size);
     } else {
         gplog(LOG_ERR, "device_type %d is error.", device_type);
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -221,7 +229,7 @@ int dcmi_get_driver_errorcode(int *error_count, unsigned int *error_code_list, u
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -272,7 +280,8 @@ int dcmi_get_fault_event(int card_id, int device_id, int timeout, struct dcmi_ev
     enum dcmi_unit_type device_type = NPU_TYPE;
 
     if (dcmi_check_run_in_docker() && dcmi_check_run_not_root()) {
-        gplog(LOG_OP, "Operation not permitted. Only root is allowed in Docker.");
+        gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
+                      " or privileged docker can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
@@ -285,7 +294,12 @@ int dcmi_get_fault_event(int card_id, int device_id, int timeout, struct dcmi_ev
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_310() || dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_board_chip_type_is_ascend_310()) {
+        gplog(LOG_OP, "Operation not support.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "Operation not support.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -317,9 +331,9 @@ int dcmi_subscribe_fault_event(int card_id, int device_id, struct dcmi_event_fil
     int err;
     enum dcmi_unit_type device_type = NPU_TYPE;
 
-    /* 需求设计上该接口支持物理root和普通用户，虚拟机root和普通用户，容器只支持root用户 */
     if (dcmi_check_run_in_docker() && dcmi_check_run_not_root()) {
-        gplog(LOG_OP, "Operation not permitted. Only root is allowed in Docker.");
+        gplog(LOG_OP, "Operation not permitted, only root user on physical or virtual machine"
+                      " or privileged docker can call this api.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
@@ -361,7 +375,7 @@ int dcmi_get_device_pcie_error_cnt(int card_id, int device_id, struct dcmi_chip_
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -372,8 +386,7 @@ int dcmi_get_device_pcie_error_cnt(int card_id, int device_id, struct dcmi_chip_
         return err;
     }
 
-    if (dcmi_board_chip_type_is_ascend_910() == TRUE || dcmi_board_chip_type_is_ascend_910b() == TRUE ||
-        dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
+    if (dcmi_board_chip_type_is_ascend_910() == TRUE || dcmi_board_chip_type_is_ascend_910b() == TRUE) {
         gplog(LOG_ERR, "This device does not support.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -566,17 +579,9 @@ int dcmi_get_npu_device_errorcode(int card_id, int device_id, int *error_count, 
     /* 调用点使用的list_len为 dsmi_get_device_errorcode的最大错误码个数128，此处不做有效性判断 */
     (void)list_len;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-#ifndef ENABLE_EQUIPMENT
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-#else
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-#endif
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. err is %d.", ret);
         return ret;
     }
 
@@ -594,17 +599,9 @@ int dcmi_get_npu_device_errorcode_string(int card_id, int device_id, int error_c
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-#ifndef ENABLE_EQUIPMENT
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-#else
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-#endif
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. err is %d.", ret);
         return ret;
     }
 
@@ -636,7 +633,7 @@ int dcmi_subscribe_npu_fault_event(int card_id, int device_id, struct dcmi_event
         }
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = dcmi_get_card_list(&card_num, card_list, sizeof(card_list) / sizeof(card_list[0]));
         if (card_num <= 0 || ret != DCMI_OK) {
             gplog(LOG_ERR, "call dcmi_get_card_list failed. err is %d.", ret);

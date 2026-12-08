@@ -19,12 +19,11 @@
 #include "dev_info_data.h"
 #include "tool_dev_info.h"
 #include "ubase_cmd_data.h"
+#include "tool_lib.h"
 
-struct sub_option_entry bandwidth_opts_param[] = {
-    {
-        "-time", ARG_TYPE_INT, parse_int, MODE_GET, MODE_NONE,
-        false, .range.int_range = {0, MAX(BW_MAX_TIME_VAL, PK_BW_MAX_TIME_VAL)}
-    },
+static struct sub_option_entry bandwidth_opts_param[] = {
+    {"-time", ARG_TYPE_INT, parse_int, MODE_GET, MODE_NONE, false,
+     .range.int_range = {0, MAX(BW_MAX_TIME_VAL, PK_BW_MAX_TIME_VAL)}},
 };
 
 void get_bandwidth_sub_opts(struct sub_option_entry **sub_opts, unsigned int *count)
@@ -60,19 +59,19 @@ int tool_peak_bw_exec(struct command_context *ctx)
     if (ctx->cmd_args != NULL) {
         bw_args = *((struct bandwidth_cmd_args *)ctx->cmd_args);
         CHK_PRT_RETURN(bw_args.time_interval < PK_BW_MIN_TIME_VAL || bw_args.time_interval > PK_BW_MAX_TIME_VAL,
-            TOOL_PRINT_ERR("Option [-time %d] is out of range [%d, %d].",
-            (int)bw_args.time_interval, PK_BW_MIN_TIME_VAL, PK_BW_MAX_TIME_VAL), TOOL_PRIVATE_ARGS_VALUE_ERR);
+                       hccn_err("Option [-time %d] is out of range [%d, %d].", (int)bw_args.time_interval,
+                                PK_BW_MIN_TIME_VAL, PK_BW_MAX_TIME_VAL),
+                       TOOL_PRIVATE_ARGS_VALUE_ERR);
     }
 
-    ctx->result = (char *)&peak_bw;
     DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)&bw_args,
-        sizeof(struct bandwidth_cmd_args), ctx->result, &size);
+                   sizeof(struct bandwidth_cmd_args), (char *)&peak_bw, &size);
 
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_PEAK_BANDWIDTH, &info);
     CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get peak bandwidth failed, ret:%d", ret), ret);
 
-    TOOL_PRINT_INFO("Peak Bandwidth TX: %10.02f MB/sec\nPeak Bandwidth RX: %10.02f MB/sec",
-        peak_bw.tx_bandwidth, peak_bw.rx_bandwidth);
+    TOOL_PRINT_INFO("Peak Bandwidth TX: %10.02f MB/sec\nPeak Bandwidth RX: %10.02f MB/sec", peak_bw.tx_bandwidth,
+                    peak_bw.rx_bandwidth);
 
     return 0;
 }
@@ -87,7 +86,7 @@ void tool_peak_bw_print_help(struct command_context *ctx, unsigned int mode)
             TOOL_PRINT_CMD("-g", "-peak_bw", "get tx/rx peak bandwidth");
             tool_print_npu_info(DEV_PORT_TYPE);
             TOOL_PRINT_OPT("[-time <time_val>]", "specify time period to measure bandwidth, "
-                "default 200ms, range [1, 226] ms");
+                                                 "default 200ms, range [1, 226] ms");
             break;
         default:
             break;
@@ -101,15 +100,13 @@ int tool_ub_bandwidth_exec(struct command_context *ctx, struct bandwidth_cmd_arg
     struct dsmi_info info = {0};
     int ret;
 
-    ctx->result = (char *)&bw_t;
     DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)bw_args,
-        sizeof(struct bandwidth_cmd_args), ctx->result, &size);
+                   sizeof(struct bandwidth_cmd_args), (char *)&bw_t, &size);
 
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_UB_BANDWIDTH, &info);
     CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get ub bandwidth failed, ret:%d", ret), ret);
 
-    TOOL_PRINT_INFO("Bandwidth TX: %10.02f MB/sec\nBandwidth RX: %10.02f MB/sec",
-        bw_t.tx_bandwidth, bw_t.rx_bandwidth);
+    TOOL_PRINT_INFO("Bandwidth TX: %10.02f MB/sec\nBandwidth RX: %10.02f MB/sec", bw_t.tx_bandwidth, bw_t.rx_bandwidth);
 
     return 0;
 }
@@ -121,16 +118,14 @@ STATIC int tool_get_uboe_bandwidth(struct command_context *ctx, struct bandwidth
     struct dsmi_info info = {0};
     int ret;
 
-    ctx->result = (char *)&bw_t;
     DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)bw_args,
-        sizeof(struct bandwidth_cmd_args), ctx->result, &size_out);
+                   sizeof(struct bandwidth_cmd_args), (char *)&bw_t, &size_out);
 
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_UBOE_BANDWIDTH, &info);
     CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get uboe bandwidth failed, ret:%d name:%s", ret, ctx->dev_name), ret);
 
     TOOL_PRINT_INFO("[dev_name: %s] get bandwidth result:", ctx->dev_name);
-    TOOL_PRINT_INFO("Bandwidth TX: %10.02f MB/sec\nBandwidth RX: %10.02f MB/sec",
-        bw_t.tx_bandwidth, bw_t.rx_bandwidth);
+    TOOL_PRINT_INFO("Bandwidth TX: %10.02f MB/sec\nBandwidth RX: %10.02f MB/sec", bw_t.tx_bandwidth, bw_t.rx_bandwidth);
 
     return 0;
 }
@@ -139,18 +134,18 @@ STATIC int tool_uboe_bandwidth_exec(struct command_context *ctx, struct bandwidt
 {
     struct netdev_info ndev_info = {0};
     unsigned int err_count = 0;
+    unsigned int i;
     int ret;
-    int i;
 
     CHECK_BOND_DEV_RETURN(ctx->dev_name, ctx->slot_id);
 
     ret = tool_get_bond_slaves(ctx, &ndev_info);
-    CHK_PRT_RETURN(ret != 0, hccn_err("get bond slaves failed, ret:%d", ret), ret);
+    CHK_PRT_RETURN(ret != 0, hccn_err("get bond slaves failed, ret:%d", ret), TOOL_INNER_ERR);
 
     for (i = 0; i < DEV_INFO_DEFAULT_BOND_SLAVE_NUM; i++) {
         (void)memset_s(ctx->dev_name, MAX_DEV_NAME_LEN, 0, MAX_DEV_NAME_LEN);
-        ret = strncpy_s(ctx->dev_name, MAX_DEV_NAME_LEN,
-            ndev_info.bond_info.slaves_ifname[i], strlen(ndev_info.bond_info.slaves_ifname[i]));
+        ret = strncpy_s(ctx->dev_name, MAX_DEV_NAME_LEN, ndev_info.bond_info.slaves_ifname[i],
+                        strlen(ndev_info.bond_info.slaves_ifname[i]));
         CHK_PRT_RETURN(ret != 0, hccn_err("copy slave_name to ctx->dev_name failed, ret:%d", ret), ret);
 
         ret = tool_get_uboe_bandwidth(ctx, bw_args);
@@ -172,8 +167,9 @@ int tool_bandwidth_exec(struct command_context *ctx)
     if (ctx->cmd_args != NULL) {
         bw_args = *((struct bandwidth_cmd_args *)ctx->cmd_args);
         CHK_PRT_RETURN(bw_args.time_interval < BW_MIN_TIME_VAL || bw_args.time_interval > BW_MAX_TIME_VAL,
-            TOOL_PRINT_ERR("Option [-time %d] is out of range [%d, %d].",
-            (int)bw_args.time_interval, BW_MIN_TIME_VAL, BW_MAX_TIME_VAL), TOOL_PRIVATE_ARGS_VALUE_ERR);
+                       hccn_err("Option [-time %d] is out of range [%d, %d].", (int)bw_args.time_interval,
+                                BW_MIN_TIME_VAL, BW_MAX_TIME_VAL),
+                       TOOL_PRIVATE_ARGS_VALUE_ERR);
     }
 
     if (ctx->dev_mask == DEV_PORT_TYPE) {
@@ -197,13 +193,13 @@ void tool_bandwidth_print_help(struct command_context *ctx, unsigned int mode)
             TOOL_PRINT_CMD("-g", "-bandwidth", "get ub tx/rx bandwidth");
             tool_print_npu_info(DEV_PORT_TYPE);
             TOOL_PRINT_OPT("[-time <time_val>]", "specify time period to measure ub bandwidth, "
-                "default 1000ms, range [100, 10000] ms");
+                                                 "default 1000ms, range [100, 10000] ms");
 
             TOOL_PRINT_CMD("-g", "-bandwidth", "get uboe tx/rx bandwidth");
             tool_print_npu_info(DEV_DEV_ATTR);
             tool_print_dev_info(DEV_BOND_DEV);
             TOOL_PRINT_OPT("[-time <time_val>]", "specify time period to measure uboe bandwidth, "
-                "default 1000ms, range [100, 10000] ms");
+                                                 "default 1000ms, range [100, 10000] ms");
             break;
         default:
             break;

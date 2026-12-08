@@ -624,7 +624,7 @@ void print_mapping_info_910_93(struct npu_mapping_info *npu_mapping_info)
         }
         if (npu_mapping_info->card_info[card_index].mcu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
-                   npu_mapping_info->card_info[card_index].mcu_id, "-", "-", "MCU");
+                   npu_mapping_info->card_info[card_index].mcu_id, "-", "-", "Mcu");
         }
         if (npu_mapping_info->card_info[card_index].cpu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
@@ -638,30 +638,28 @@ void print_mapping_info_910_93(struct npu_mapping_info *npu_mapping_info)
 void print_mapping_info_950(struct npu_mapping_info *npu_mapping_info)
 {
     int card_index, chip_index = 0;
-    int start = 0;
+    int slot_id = -1;
+    unsigned int npu_slot_id = 0;
+    unsigned int tmp_chip_id = 0;
 
     if (npu_mapping_info->card_count < 1) {
         printf("There is no NPU card on this server.\n");
         return;
     }
 
-    for (start = 0; start < npu_mapping_info->card_count; start++) {
-        if (g_board_details.card_info[start].slot_id != -1) {
-            break;
-        }
-    }
-
-    if (start >= MAX_CARD_NUM_IN_BROAD) {
-        start = 0;
-    }
-
     printf("\t%-30s %-30s %-30s %-30s %-30s\n", "NPU ID", "Slot ID", "Chip ID", "Chip Phy-ID", "Chip Name");
     for (card_index = 0; card_index < npu_mapping_info->card_count; card_index++) {
-        printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id,
-               g_board_details.card_info[start].slot_id, chip_index,
+        if (dcmiv2_get_slot_id_and_chip_id_by_dev_id(npu_mapping_info->card_info[card_index].card_id, &npu_slot_id,
+                                                     &tmp_chip_id) == DCMI_OK) {
+            slot_id = (int)npu_slot_id;
+        } else {
+            slot_id = -1;
+            gplog(LOG_ERR, "Call dcmiv2_get_slot_id_and_chip_id_by_dev_id from dev%d convert slotid failed.",
+                  npu_mapping_info->card_info[card_index].card_id);
+        }
+        printf("\t%-30d %-30d %-30d %-30d %s\n", npu_mapping_info->card_info[card_index].card_id, slot_id, chip_index,
                npu_mapping_info->card_info[card_index].chip_phy_id[chip_index],
                npu_mapping_info->card_info[card_index].chip_info[chip_index].chip_name);
-        start++;
     }
     return;
 }
@@ -726,7 +724,7 @@ void print_mapping_info(struct npu_mapping_info *npu_mapping_info)
         }
         if (npu_mapping_info->card_info[card_index].mcu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
-                   npu_mapping_info->card_info[card_index].mcu_id, "-", "MCU");
+                   npu_mapping_info->card_info[card_index].mcu_id, "-", "Mcu");
         }
         if (npu_mapping_info->card_info[card_index].cpu_id != -1) {
             printf("\t%-30d %-30d %-30s %-30s\n", npu_mapping_info->card_info[card_index].card_id,
@@ -1381,8 +1379,8 @@ void print_common_info(struct npu_card_common_info *card_common_info)
             printf("\t%-30s : %u\n", "Aicore Usage Rate(%)", (card_common_info->chip_common_info[i].npu_usage));
         }
         if (get_aicore_freq_support_type()) {
-            printf("\t%-30s : %u\n", "Aicore Freq(MHz)", (card_common_info->chip_common_info[i].aicore_info.freq));
-            printf("\t%-30s : %u\n", "Aicore curFreq(MHz)",
+            printf("\t%-30s : %u\n", "Aicore Freq(MHZ)", (card_common_info->chip_common_info[i].aicore_info.freq));
+            printf("\t%-30s : %u\n", "Aicore curFreq(MHZ)",
                    (card_common_info->chip_common_info[i].aicore_info.cur_freq));
         }
 
@@ -1623,7 +1621,7 @@ void print_npu_topo_type_legend()
     printf("  PHB  = Path traversing PCIe and the PCIe host bridge of a CPU.\n");
     if (npu_get_chip_type() == NPU_CHIP_910B || npu_get_chip_type() == NPU_CHIP_910_93) {
         printf("  PIX  = Path traversing a single PCIe switch\n");
-        printf("  PXB  = Path traversing multiple PCIe switches\n");
+        printf("  PXB  = Path traversing multipul PCIe switches\n");
     }
     printf("  XLink = Connection traversing XLink.\n");
     if (npu_get_chip_type() == NPU_CHIP_910_93) {
@@ -1638,7 +1636,7 @@ void print_npu_hccs_topo(struct npu_smi_operate_info *operate_info)
 {
     int ret, hccs_lane_index;
     int hccs_lane_id = operate_info->lane_id;
-    int chip_phy_id = 2 * operate_info->id + operate_info->chip_id; // 910A3为双die场景，MCU场景前序已判断
+    int chip_phy_id = 2 * operate_info->id + operate_info->chip_id; // 910A3为双die场景，MCU场景前序已拦截
     unsigned int main_board_id;
 
     ret = dcmi_get_mainboard_id(operate_info->id, 0, &main_board_id);
@@ -2095,5 +2093,37 @@ void print_op_timeout_info(struct ts_dcmi_ctrl_msg_body_t *op_timeout_info)
     // 超时时间(单位：毫秒) = 2^timeout_limit_exp / stars频率 * 1000，stars频率默认1GHZ（1000,000,000）
     printf("\t%-18s : %u\n", "Timeout Exponent", timeout_limit_exp);
     printf("\t%-18s : %ums\n", "Timeout Duration", timeout_time);
+}
+
+void print_qos_master_info(struct dcmi_qos_master_config *qos_cfg)
+{
+    char label[QOS_MASTER_BITMAP_VAR_LEN] = {0};
+    if (qos_cfg == NULL) {
+        gplog(LOG_ERR, "print_qos_master_info failed.");
+        return;
+    }
+
+    printf("\t%-18s : %d\n", "master", qos_cfg->master);
+    printf("\t%-18s : %d\n", "mpamid", qos_cfg->mpamid);
+    printf("\t%-18s : %d\n", "qos", qos_cfg->qos);
+    printf("\t%-18s : %s\n", "pmg", "NA");
+    for (int i = 0; i < QOS_MASTER_BITMAP_CNT; i++) {
+        (void)snprintf_s(label, sizeof(label), sizeof(label), "bitmap[%d]", i);
+        printf("\t%-18s : 0x%016llx\n", label, qos_cfg->bitmap[i]);
+    }
+    printf("\t%-18s : %u\n", "mode", qos_cfg->mode);
+}
+
+void print_qos_mata_info(struct dcmi_qos_mata_config *mata_cfg)
+{
+    if (mata_cfg == NULL) {
+        gplog(LOG_ERR, "print_qos_mata_info failed.");
+        return;
+    }
+    printf("\t%-18s : %d\n", "mpamid", mata_cfg->mpamid);
+    printf("\t%-18s : %u GB/s\n", "bw_high", mata_cfg->bw_high);
+    printf("\t%-18s : %u GB/s\n", "bw_low", mata_cfg->bw_low);
+    printf("\t%-18s : %d\n", "hardlimit", mata_cfg->hardlimit);
+    printf("\t%-18s : %s\n", "name", mata_cfg->name);
 }
 #endif

@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,7 +7,7 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  */
- 
+
 #include <stdio.h>
 #include <time.h>
 #include <limits.h>
@@ -18,6 +18,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_common.h"
 #include "dcmi_init_basic.h"
@@ -28,6 +29,8 @@
 #include "dcmi_environment_judge.h"
 #include "dcmi_permission_judge.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_support_feature_map.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_flash_intf.h"
 
 #if defined DCMI_VERSION_2
@@ -41,7 +44,7 @@ int dcmi_get_device_flash_count(int card_id, int device_id, unsigned int *flash_
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -61,7 +64,7 @@ int dcmi_get_device_flash_count(int card_id, int device_id, unsigned int *flash_
 }
 
 int dcmi_get_device_flash_info_v2(int card_id, int device_id, unsigned int flash_index,
-    struct dcmi_flash_info *flash_info)
+                                  struct dcmi_flash_info *flash_info)
 {
     int err;
     enum dcmi_unit_type device_type = NPU_TYPE;
@@ -71,7 +74,7 @@ int dcmi_get_device_flash_info_v2(int card_id, int device_id, unsigned int flash
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -95,14 +98,9 @@ int dcmi_get_npu_device_flash_count(int card_id, int device_id, unsigned int *fl
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
-
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
+        gplog(LOG_ERR, "get common device logic id fail. (ret=%d)", ret);
         return ret;
     }
 
@@ -114,20 +112,15 @@ int dcmi_get_npu_device_flash_count(int card_id, int device_id, unsigned int *fl
     return dcmi_convert_error_code(ret);
 }
 
-int dcmi_get_npu_device_flash_info(
-    int card_id, int device_id, unsigned int flash_index, struct dcmi_flash_info *flash_info)
+int dcmi_get_npu_device_flash_info(int card_id, int device_id, unsigned int flash_index,
+                                   struct dcmi_flash_info *flash_info)
 {
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
-
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "get device logic id fail. (ret=%d)", ret);
+        gplog(LOG_ERR, "get common device logic id fail. (ret=%d)", ret);
         return ret;
     }
 
@@ -141,8 +134,8 @@ int dcmi_get_npu_device_flash_info(
 #endif
 
 #if defined DCMI_VERSION_1
-int dcmi_get_device_flash_info(
-    int card_id, int device_id, unsigned int flash_index, struct dcmi_flash_info_stru *flash_info)
+int dcmi_get_device_flash_info(int card_id, int device_id, unsigned int flash_index,
+                               struct dcmi_flash_info_stru *flash_info)
 {
     return dcmi_get_device_flash_info_v2(card_id, device_id, flash_index, (struct dcmi_flash_info *)flash_info);
 }
@@ -163,9 +156,13 @@ int dcmi_get_multi_ecc_time_info_v2(int card_id, int device_id, struct dcmi_mult
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    if (dcmi_board_chip_type_is_ascend_310() || dcmi_board_chip_type_is_ascend_310b() ||
-        dcmi_board_chip_type_is_ascend_950()) {
+    if (!dcmi_get_support_feature_map()->supports_multi_ecc_time) {
         gplog(LOG_OP, "This device does not support get multi ecc time info.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
+        gplog(LOG_OP, "The board chip type 950 should call dcmiv2_get_multi_ecc_time_info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
@@ -185,15 +182,11 @@ int dcmi_get_multi_ecc_time_info_v2(int card_id, int device_id, struct dcmi_mult
 
 int dcmi_get_multi_ecc_time_info(int card_id, struct dcmi_multi_ecc_time_data *multi_ecc_time_data)
 {
-    if (dcmi_board_chip_type_is_ascend_910_93()) {
-        gplog(LOG_OP, "This device does not support this api.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
     return dcmi_get_multi_ecc_time_info_v2(card_id, 0, multi_ecc_time_data);
 }
 
 int dcmi_get_multi_ecc_record_info_v2(int card_id, int device_id, struct dcmi_ecc_record_type type,
-    unsigned int *ecc_count, struct dcmi_ecc_common_data *ecc_common_data_s)
+                                      unsigned int *ecc_count, struct dcmi_ecc_common_data *ecc_common_data_s)
 {
     int ret;
     int device_logic_id = 0;
@@ -212,13 +205,20 @@ int dcmi_get_multi_ecc_record_info_v2(int card_id, int device_id, struct dcmi_ec
         gplog(LOG_OP, "card_id %d is in vnpu mode can not get multi ecc record info.\n", card_id);
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
-    if (dcmi_board_chip_type_is_ascend_310() || dcmi_board_chip_type_is_ascend_310b() ||
-        dcmi_board_chip_type_is_ascend_950()) {
+#ifndef ENABLE_EQUIPMENT
+
+    if (!dcmi_get_support_feature_map()->supports_multi_ecc_time) {
         gplog(LOG_OP, "This device does not support get multi ecc record info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
+
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
+        gplog(LOG_OP, "The board chip type 950 should call dcmiv2_get_multi_ecc_record_info.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+#endif
     if ((dcmi_board_chip_type_is_ascend_310p()) && (type.module_type == (enum dcmi_device_type)DSMI_DEVICE_TYPE_HBM)) {
-        gplog(LOG_ERR, "module_type is not support. module_type=%d",  type.module_type);
+        gplog(LOG_ERR, "module_type is not support. module_type=%d", type.module_type);
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
@@ -227,8 +227,8 @@ int dcmi_get_multi_ecc_record_info_v2(int card_id, int device_id, struct dcmi_ec
         return ret;
     }
 
-    ret = dsmi_get_multi_ecc_record_info(device_logic_id, ecc_count,
-        type.read_type, type.module_type, (struct dsmi_ecc_common_data *)ecc_common_data_s);
+    ret = dsmi_get_multi_ecc_record_info(device_logic_id, ecc_count, type.read_type, type.module_type,
+                                         (struct dsmi_ecc_common_data *)ecc_common_data_s);
     if (ret) {
         gplog(LOG_ERR, "call dsmi_get_multi_ecc_record_info failed. ret is %d.", ret);
         return dcmi_convert_error_code(ret);
@@ -237,14 +237,10 @@ int dcmi_get_multi_ecc_record_info_v2(int card_id, int device_id, struct dcmi_ec
 }
 
 int dcmi_get_multi_ecc_record_info(int card_id, unsigned int *ecc_count, unsigned char read_type,
-    unsigned char module_type, struct dcmi_ecc_common_data *ecc_common_data_s)
+                                   unsigned char module_type, struct dcmi_ecc_common_data *ecc_common_data_s)
 {
     struct dcmi_ecc_record_type type;
 
-    if (dcmi_board_chip_type_is_ascend_910_93()) {
-        gplog(LOG_OP, "This device does not support this api.");
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
     type.read_type = read_type;
     type.module_type = module_type;
     return dcmi_get_multi_ecc_record_info_v2(card_id, 0, type, ecc_count, ecc_common_data_s);
@@ -267,12 +263,12 @@ int dcmi_get_device_hbm_product_info(int card_id, int device_id, struct dcmi_hbm
         gplog(LOG_ERR, "dcmi_get_device_type failed. ret is %d.", ret);
         return ret;
     }
-
+#ifndef ENABLE_EQUIPMENT
     if (!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_910_93()) {
         gplog(LOG_ERR, "This device does not support get hbm product info.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
-
+#endif
     if (device_type == NPU_TYPE) {
         ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
         if (ret != DCMI_OK) {
@@ -283,14 +279,14 @@ int dcmi_get_device_hbm_product_info(int card_id, int device_id, struct dcmi_hbm
         ret = dsmi_get_hbm_manufacturer_id(device_logic_id, &manufacturer_id);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "call dsmi_get_hbm_manufacturer_id failed. manufacturer_id is 0x%X, ret is %d.",
-                manufacturer_id, ret);
+                  manufacturer_id, ret);
             return dcmi_convert_error_code(ret);
         }
 
         ret = dcmi_check_hbm_manufacturer_id(manufacturer_id);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "Check hbm manufacturer_id failed. card_id=%d, device_id=%d, ret is %d",
-                card_id, device_id, ret);
+            gplog(LOG_ERR, "Check hbm manufacturer_id failed. card_id=%d, device_id=%d, ret is %d", card_id, device_id,
+                  ret);
             return ret;
         }
 

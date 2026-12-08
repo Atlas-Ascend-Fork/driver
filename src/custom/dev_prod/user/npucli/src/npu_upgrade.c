@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -17,6 +17,7 @@
 #include <dirent.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #include "securec.h"
 #include "dcmi_interface_api.h"
 #include "npu_set.h"
@@ -26,6 +27,7 @@
 #include "npu_hpm_parse.h"
 #include "npu_cms_api.h"
 #include "npu_file_operate.h"
+#include "dcmi_basic_info_intf.h"
 #include "dcmi_virtual_intf.h"
 #include "dcmi_mcu_intf.h"
 #include "dcmi_product_judge.h"
@@ -33,6 +35,7 @@
 #include "dcmi_inner_info_get.h"
 #include "dcmi_basic_info_intf.h"
 #include "dcmi_hpm_parse.h"
+#include "npu_feature_map.h"
 #include "npu_upgrade.h"
 
 #define WAIT_MINID_TO_MCU_SWITCH 6
@@ -43,7 +46,7 @@
 #define MAX_PCIE_INFO_LENTH 512
 #define SHA256_HASH_SIZE 32
 
-enum  UPGRADE_ERR_MESSAGE {
+enum UPGRADE_ERR_MESSAGE {
     PARA_ERR = 0,
     TYPE_ERR = 1,
     ERR_MAX
@@ -110,8 +113,8 @@ int box_check_upgrade_mcu(struct npu_smi_operate_info *operate_info)
 int box_upgrade_mcu_check(struct npu_smi_operate_info *operate_info)
 {
     int ret;
-    int double_module = 2;  // box存在2个npu，对应1个mcu
- 
+    int double_module = 2; // box存在2个npu，对应1个mcu
+
     if (dcmi_board_chip_type_is_ascend_910b_200t_box_a2() != TRUE) {
         return NPU_OK;
     }
@@ -349,6 +352,20 @@ int do_mcu_package_trans_and_upgrade(struct npu_smi_operate_info *operate_info)
 
     return get_upgrade_state(operate_info);
 }
+
+int npu_wait_mcu_reset_finish(struct npu_smi_operate_info *operate_info, uint32_t wait_time)
+{
+    uint32_t second_count = 0;
+    while (second_count < wait_time) {
+        if (check_upgrade_status(operate_info) == NPU_OK) {
+            return NPU_OK;
+        }
+        second_count++;
+        sleep(1);
+    }
+    return NPU_ERR_CODE_RESET_FAIL;
+}
+
 int do_mcu_package_upgrade(struct npu_smi_operate_info *operate_info)
 {
     int ret, i;
@@ -382,7 +399,29 @@ int do_mcu_package_upgrade(struct npu_smi_operate_info *operate_info)
         }
         printf("mcu upgrade failed, retry %d times.\n", i + 1);
         gplog(LOG_ERR, "mcu upgrade failed, retry %d times.", i + 1);
-        sleep(5);                                               // 延时5S，等待MCU清理flash
+        sleep(5); // 延时5S，等待MCU清理flash
+        // 如果是第二次失败，触发mcu复位后重试第三次
+        if (i == MCU_RESET_TIME) {
+            printf("mcu start reset.\n");
+            gplog(LOG_ERR, "mcu start reset.");
+            // 复位mcu
+            ret = dcmi_set_mcu_upgrade_reset_stage(operate_info->id, MCU_UPGRADE_RESET);
+            if (ret != DCMI_OK) {
+                printf("mcu reset failed.\n");
+                gplog(LOG_ERR, "mcu reset failed.");
+                return ret;
+            }
+            sleep(15); // 延时15S，等待mcu复位
+            // 持续监控mcu是否复位完成，上限180s
+            ret = npu_wait_mcu_reset_finish(operate_info, MCU_RESET_WAITE_SECOND_NUM);
+            if (ret != NPU_OK) {
+                printf("mcu reset failed.\n");
+                gplog(LOG_ERR, "mcu reset failed.");
+                return ret;
+            }
+            printf("mcu reset success.\n");
+            gplog(LOG_ERR, "mcu reset success.");
+        }
     }
     return ret;
 }
@@ -390,7 +429,9 @@ int do_mcu_package_upgrade(struct npu_smi_operate_info *operate_info)
 int support_upgrade_file_type_is_hpm(void)
 {
     return (npu_get_chip_type() == NPU_CHIP_310P || npu_get_chip_type() == NPU_CHIP_310B ||
-            npu_get_chip_type() == NPU_CHIP_910B || npu_get_chip_type() == NPU_CHIP_910_93) ? TRUE : FALSE;
+            npu_get_chip_type() == NPU_CHIP_910B || npu_get_chip_type() == NPU_CHIP_910_93) ?
+               TRUE :
+               FALSE;
 }
 
 static void print_do_mcu_upgrade_failed_message(unsigned int err_type)
@@ -490,7 +531,7 @@ int do_mcu_upgrade(struct npu_smi_operate_info *operate_info)
     }
 
     gplog(LOG_OP, "Upgrade the MCU firmware of NPU Board(%d) %s, ret(%d).", operate_info->id,
-        (ret == NPU_OK) ?  "success" : "failed", ret);
+          (ret == NPU_OK) ? "success" : "failed", ret);
     return ret;
 }
 
@@ -547,7 +588,7 @@ int get_vrd_upgrade_state(int card_id)
 int check_before_vrd_upgrade(struct npu_smi_operate_info *operate_info)
 {
     int ret = 0;
- 
+
 #ifdef NPU_SMI_V2
     int card_id, dev_id;
     ret = dcmiv2_inner_get_card_id_device_id_from_logicid(&card_id, &dev_id, operate_info->id);
@@ -561,7 +602,7 @@ int check_before_vrd_upgrade(struct npu_smi_operate_info *operate_info)
     if (ret != NPU_OK) {
         return ret;
     }
- 
+
     ret = check_vrd_upgrade_status(operate_info);
     if (ret != NPU_OK) {
         return ret;
@@ -575,8 +616,8 @@ int transport_vrd_file(int card_id, char *fileName, int index, int cur_bin_idx, 
     int upgrade_status = DCMI_UPGRADE_STATE_NONE;
     // 传输文件，最多重试10次
     for (int times = 0; times < DCMI_TRY_TRANS_FILE_TIMES; times++) {
-        DCMI_VRD_PER_UPGRADE_INFO per_vrd_info = dcmi_set_vrd_per_upgrade_info(card_id, index, cur_bin_idx,
-                                                                               bin_num, true);
+        DCMI_VRD_PER_UPGRADE_INFO per_vrd_info = dcmi_set_vrd_per_upgrade_info(card_id, index, cur_bin_idx, bin_num,
+                                                                               true);
         ret = dcmi_trans_vrd_file(fileName, &per_vrd_info);
         if (ret == DCMI_OK || ret == DCMI_ERR_CODE_OPER_NOT_PERMITTED) {
             break;
@@ -588,8 +629,8 @@ int transport_vrd_file(int card_id, char *fileName, int index, int cur_bin_idx, 
         gplog(LOG_ERR, "Call dcmi_trans_vrd_file fail, ret=%d.\n", ret);
         return ret;
     }
-    
-     /* 获取升级状态，最多重试10次 */
+
+    /* 获取升级状态，最多重试10次 */
     for (int times = 0; times < DCMI_TRY_TRANS_FILE_TIMES; times++) {
         ret = dcmi_get_single_vrd_upgrade_status(card_id, &upgrade_status, index);
         if ((ret != DCMI_OK) || (upgrade_status == DCMI_UPGRADE_UPGRADE_FAIL)) {
@@ -620,8 +661,8 @@ int transport_vrd_file(int card_id, char *fileName, int index, int cur_bin_idx, 
         printf("\t%-30s : %s\n", "Message", "Failed to clear flash upgrade file.");
         gplog(LOG_ERR, "Call dcmi_send_clear_file_msg fail, ret=%d.\n", ret);
     }
-    gplog(LOG_OP, "Upgrade the VRD firmware of NPU Board,(card_id=%d, result=%s, ret=%d).",
-        card_id, (ret == DCMI_OK) ?  "success" : "failed", ret);
+    gplog(LOG_OP, "Upgrade the VRD firmware of NPU Board,(card_id=%d, result=%s, ret=%d).", card_id,
+          (ret == DCMI_OK) ? "success" : "failed", ret);
     return ret;
 }
 
@@ -629,7 +670,7 @@ int transport_vrd_upgrade_firmware(int card_id, char bin_file_names[][MAX_LENTH]
 {
     int ret;
     int index = -1;
-    
+
     for (int i = 0; i < bin_file_num; i++) {
         ret = dcmi_convert_str_to_int(strrchr(bin_file_names[i], '_') + 1, &index);
         if (ret != DCMI_OK) {
@@ -652,7 +693,7 @@ int parse_single_vrd_hpm(int card_id, const char *file)
     // 1.从hpm文件中解析出bin文件
     int bin_file_num = 0;
     char dir_path[MAX_LENTH] = {0};
-    char bin_file_names[DCMI_MAX_VRD_FILE_NUM][MAX_LENTH] = { { 0 } };
+    char bin_file_names[DCMI_MAX_VRD_FILE_NUM][MAX_LENTH] = {{0}};
     int ret = dcmi_parse_bin_file_from_vrd_hpm(card_id, file, bin_file_names, &bin_file_num, dir_path);
     if (ret != DCMI_OK) {
         printf("\t%-30s : %s\n", "Status", "Fail");
@@ -676,9 +717,9 @@ int parse_single_vrd_hpm(int card_id, const char *file)
     }
 
     // 4.过滤排序后的bin文件，得到需要上传的filter_file_names、bin_file_num
-    char filter_file_names[DCMI_MAX_VRD_FILE_NUM][MAX_LENTH] = { { 0 } };
-    ret = dcmi_filter_bin_fileNames(current_vrd_num, current_vrd_info, bin_file_names,
-                                    &bin_file_num, filter_file_names);
+    char filter_file_names[DCMI_MAX_VRD_FILE_NUM][MAX_LENTH] = {{0}};
+    ret = dcmi_filter_bin_fileNames(current_vrd_num, current_vrd_info, bin_file_names, &bin_file_num,
+                                    filter_file_names);
     if (ret != DCMI_OK) {
         printf("\t%-30s : %s\n", "Status", "Fail");
         printf("\t%-30s : Failed to filter %d file names\n", "Message", card_id);
@@ -712,10 +753,10 @@ int parse_single_vrd_hpm(int card_id, const char *file)
     return ret;
 }
 
-int set_vrd_upgrade_file(int card_id, const char *file)
+int set_vrd_upgrade_file(int dev_id, const char *file)
 {
     // 1.场景判断
-    int ret, fd = -1;
+    int ret, card_id, device_id, fd = -1;
     bool is_in_root_env = dcmi_is_in_phy_machine_root() || dcmi_is_in_privileged_docker_root();
     if (!is_in_root_env) {
         printf("This command cannot be executed on a VM or container.\n");
@@ -744,6 +785,12 @@ int set_vrd_upgrade_file(int card_id, const char *file)
     }
 
     // 4.校验card id
+    ret = dcmiv2_inner_get_card_id_device_id_from_logicid(&card_id, &device_id, dev_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_OP, "Call dcmiv2_inner_get_card_id_device_id_from_logicid failed(ret=%d).", ret);
+        return ret;
+    }
+
     ret = dcmi_check_card_id(card_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Check card id failed(card_id=%d, ret=%d).", card_id, ret);
@@ -765,19 +812,26 @@ int set_vrd_upgrade_file(int card_id, const char *file)
 
     ret = parse_single_vrd_hpm(card_id, file);
     dcmi_vrd_set_unlock_up(fd);
- 
+
     return ret;
+}
+
+STATIC bool not_support_vrd_ugrade(void)
+{
+    enum npu_chip_type chip_type = npu_get_chip_type();
+    return ((chip_type == NPU_CHIP_910B) || (chip_type == NPU_CHIP_910_93) || npu_board_type_is_server());
 }
 
 int do_vrd_upgrade(struct npu_smi_operate_info *operate_info)
 {
     int ret, i;
     // 910B\910_93只支持vrd查询版本信息
-    if (npu_get_chip_type() == NPU_CHIP_910B || npu_get_chip_type() == NPU_CHIP_910_93) {
+    if (not_support_vrd_ugrade()) {
         printf("This device does not support upgrading %s.\n", operate_info->stype);
         gplog(LOG_OP, "This device does not support upgrading %s.", operate_info->stype);
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
+
     if (dcmi_get_product_type_inner() == DCMI_A350_A5_CARD) {
         ret = set_vrd_upgrade_file(operate_info->id, operate_info->file_path);
         return dcmi_to_npu_error_code(ret);
@@ -817,11 +871,11 @@ int do_vrd_upgrade(struct npu_smi_operate_info *operate_info)
         }
         printf("vrd upgrade failed, retry %d times.\n", i + 1);
         gplog(LOG_ERR, "vrd upgrade failed, retry %d times.", i + 1);
-        sleep(5);    // 延时5S
+        sleep(5); // 延时5S
     }
 
     gplog(LOG_OP, "Upgrade the VRD firmware of NPU Board(%d) %s, ret(%d).", operate_info->id,
-        (ret == NPU_OK) ?  "success" : "failed", ret);
+          (ret == NPU_OK) ? "success" : "failed", ret);
     return ret;
 }
 
@@ -874,8 +928,9 @@ int generate_bootloader_file_header(struct npu_smi_operate_info *operate_info, c
         }
 
         for (sha256_index = 0; sha256_index < SHA256_HASH_SIZE; sha256_index++) {
-            int msg_offset = sha256_index * 2;                                          /* 偏移为sha256_index * 2 */
-            ret = sscanf_s(msginfo + msg_offset, "%02hhx", &bootloader[8 + sha256_index]); /* 第8 + sha256_index个字节 */
+            int msg_offset = sha256_index * 2; /* 偏移为sha256_index * 2 */
+            ret = sscanf_s(msginfo + msg_offset, "%02hhx",
+                           &bootloader[8 + sha256_index]); /* 第8 + sha256_index个字节 */
             if (ret <= 0) {
                 gplog(LOG_ERR, "call sscanf_s failed.%d %s.\n", ret, msginfo + msg_offset);
                 (void)pclose(fd);
@@ -965,14 +1020,14 @@ int generate_bootloader_file_header(struct npu_smi_operate_info *operate_info, c
 {
     const int BOOTLOADER_HASH_START_INDEX = 8;
     HANDLE hFile;
-    char path[MAX_PATH + 1] = { 0x00 };
+    char path[MAX_PATH + 1] = {0x00};
     NTSTATUS status;
     int ret;
     DWORD cbRead = 0;
     BYTE rgbFile[BUFSIZE];
     BOOL bResult = FALSE;
     CHAR rgbDigits[] = "0123456789abcdef";
-    BCRYPT_ENV hash_env = { 0 };
+    BCRYPT_ENV hash_env = {0};
 
     if ((operate_info->file_path == NULL) || (strlen(operate_info->file_path) > MAX_PATH) ||
         (PathCanonicalizeA(path, operate_info->file_path) == FALSE)) {
@@ -1117,12 +1172,10 @@ int do_npu_upgrade(struct npu_smi_operate_info *operate_info)
         return ret;
     }
 
-    struct npu_operate_table_item npu_upgrade_table[] = {
-        {MCU_ITEM, do_mcu_upgrade},
-        {BOOTLOADER, do_mcu_bootloader_upgrade},
-        {VRD_ITEM, do_vrd_upgrade},
-        {NPU_INVALID_VALUE, npu_invalid_item_proc}
-    };
+    struct npu_operate_table_item npu_upgrade_table[] = {{MCU_ITEM, do_mcu_upgrade},
+                                                         {BOOTLOADER, do_mcu_bootloader_upgrade},
+                                                         {VRD_ITEM, do_vrd_upgrade},
+                                                         {NPU_INVALID_VALUE, npu_invalid_item_proc}};
 
     size_t table_size = sizeof(npu_upgrade_table) / sizeof(npu_upgrade_table[0]);
     // 查表并执行对应的升级操作
@@ -1233,8 +1286,8 @@ void print_vrd_version(const char *data_info, int len)
         value_offset = vrd_index * VOL_MOD_INFO_LEN + VOL_MOD_NAME_LEN + VOL_MOD_NUM_LEN;
         memcpy_s(&curr_ver, sizeof(short), data_info + value_offset, sizeof(short));
         memcpy_s(&obj_ver, sizeof(short), data_info + value_offset + VOL_MOD_VALUE_LEN, sizeof(short));
-        memcpy_s(&left_times, sizeof(short),
-            data_info + value_offset + VOL_MOD_VALUE_LEN + VOL_MOD_VALUE_LEN, sizeof(short));
+        memcpy_s(&left_times, sizeof(short), data_info + value_offset + VOL_MOD_VALUE_LEN + VOL_MOD_VALUE_LEN,
+                 sizeof(short));
         /* PCIE带外管理规范，vrd名称长度为10(不含结束字符) */
         ret = strncpy_s(tmp_data, sizeof(tmp_data), data_info + name_offset, VOL_MOD_NAME_LEN);
         if (ret != EOK) {
@@ -1243,11 +1296,11 @@ void print_vrd_version(const char *data_info, int len)
         }
         printf("\t%-30s : %s\n", "VRD Name", tmp_data);
 
-        if (curr_ver == VOL_MOD_VALUE_INVALID || obj_ver == VOL_MOD_VALUE_INVALID
-            || left_times == VOL_MOD_VALUE_INVALID) {
+        if (curr_ver == VOL_MOD_VALUE_INVALID || obj_ver == VOL_MOD_VALUE_INVALID ||
+            left_times == VOL_MOD_VALUE_INVALID) {
             printf(" %s\n", "Failed");
-        } else if (curr_ver == VOL_MOD_VALUE_ERROR || obj_ver == VOL_MOD_VALUE_ERROR
-            || left_times == VOL_MOD_VALUE_ERROR) {
+        } else if (curr_ver == VOL_MOD_VALUE_ERROR || obj_ver == VOL_MOD_VALUE_ERROR ||
+                   left_times == VOL_MOD_VALUE_ERROR) {
             printf(" %s\n", "NA");
         } else {
             printf("\t%-30s : %hd\n", "Current Version", curr_ver);
@@ -1276,8 +1329,8 @@ void print_vdm_version(const char *data_info)
         value_offset = vdm_index * VOL_MOD_INFO_LEN + VOL_MOD_NAME_LEN + VOL_MOD_NUM_LEN;
         memcpy_s(&curr_ver, sizeof(short), data_info + value_offset, sizeof(short));
         memcpy_s(&obj_ver, sizeof(short), data_info + value_offset + VOL_MOD_VALUE_LEN, sizeof(short));
-        memcpy_s(&left_times, sizeof(short),
-            data_info + value_offset + VOL_MOD_VALUE_LEN + VOL_MOD_VALUE_LEN, sizeof(short));
+        memcpy_s(&left_times, sizeof(short), data_info + value_offset + VOL_MOD_VALUE_LEN + VOL_MOD_VALUE_LEN,
+                 sizeof(short));
         /* PCIE带外管理规范，vrd名称长度为10(不含结束字符) */
         ret = strncpy_s(tmp_data, sizeof(tmp_data), data_info + name_offset, VOL_MOD_NAME_LEN);
         if (ret != EOK) {
@@ -1286,11 +1339,11 @@ void print_vdm_version(const char *data_info)
         }
         printf("\t%-30s : %s\n", "VDM Name", tmp_data);
 
-        if (curr_ver == VOL_MOD_VALUE_INVALID || obj_ver == VOL_MOD_VALUE_INVALID
-            || left_times == VOL_MOD_VALUE_INVALID) {
+        if (curr_ver == VOL_MOD_VALUE_INVALID || obj_ver == VOL_MOD_VALUE_INVALID ||
+            left_times == VOL_MOD_VALUE_INVALID) {
             printf(" %s\n", "Failed");
-        } else if (curr_ver == VOL_MOD_VALUE_ERROR || obj_ver == VOL_MOD_VALUE_ERROR
-            || left_times == VOL_MOD_VALUE_ERROR) {
+        } else if (curr_ver == VOL_MOD_VALUE_ERROR || obj_ver == VOL_MOD_VALUE_ERROR ||
+                   left_times == VOL_MOD_VALUE_ERROR) {
             printf(" %s\n", "NA");
         } else {
             printf("\t%-30s : %hd\n", "Current Version", curr_ver);
@@ -1317,7 +1370,7 @@ int do_npu_query_version(struct npu_smi_operate_info *operate_info)
             } else {
                 printf("\t%-30s : %s\n", "Version", str_version);
             }
-            
+
             break;
         case VRD_ITEM:
             ret = dcmi_get_vrd_info(operate_info->id, str_version, MAX_LENTH);
@@ -1329,6 +1382,10 @@ int do_npu_query_version(struct npu_smi_operate_info *operate_info)
             break;
         case VDM_ITEM:
             ret = dcmi_get_vdm_info(operate_info->id, str_version, MAX_LENTH);
+            if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
+                printf("This device does not support querying version.\n");
+                return dcmi_to_npu_error_code(ret);
+            }
             if (ret != DCMI_OK) {
                 printf("Failed to query %s version.\n", operate_info->stype);
                 return dcmi_to_npu_error_code(ret);
@@ -1422,18 +1479,17 @@ int npu_upgrade_run(struct npu_smi_operate_info *operate_info)
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (npu_check_is_has_mcu() == FALSE && !dcmi_board_chip_type_is_ascend_950()) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (npu_check_is_has_mcu() == FALSE && (feature_map != NULL && !feature_map->support_upgrade_run)) {
         ret = NPU_ERR_CODE_NOT_SUPPORT;
         print_upgrade_result(ret, operate_info);
         return ret;
     }
 
-    struct npu_operate_table_item npu_upgrade_op[] = {
-        {operate_info->is_upgrade, do_npu_upgrade},
-        {operate_info->is_query, do_npu_query_progress},
-        {operate_info->is_version, do_npu_query_version},
-        {operate_info->is_active, do_npu_active}
-    };
+    struct npu_operate_table_item npu_upgrade_op[] = {{operate_info->is_upgrade, do_npu_upgrade},
+                                                      {operate_info->is_query, do_npu_query_progress},
+                                                      {operate_info->is_version, do_npu_query_version},
+                                                      {operate_info->is_active, do_npu_active}};
 
     size_t table_index;
     size_t table_size = sizeof(npu_upgrade_op) / sizeof(npu_upgrade_op[0]);
@@ -1450,8 +1506,8 @@ int npu_upgrade_run(struct npu_smi_operate_info *operate_info)
     }
 
     if (ret == NPU_ERR_CODE_NOT_SUPPORT) {
-        gplog(LOG_OP, "This device does not support upgrading %s, card_id=%d, device_id=%d", \
-              operate_info->stype, operate_info->id, operate_info->chip_id);
+        gplog(LOG_OP, "This device does not support upgrading %s, card_id=%d, device_id=%d", operate_info->stype,
+              operate_info->id, operate_info->chip_id);
     }
     return ret;
 }
@@ -1486,7 +1542,6 @@ void npu_upgrade_help(const char *name)
     printf("       -f file        The firmware file path\n");
 }
 #endif
-
 
 /*******************************************************************************
   函 数 名    : check_permission_and_environment
@@ -1529,7 +1584,7 @@ int npu_upgrade_main(struct npu_smi_operate_info *operate_info, int argc, char *
     if (ret != NPU_OK) {
         return ret;
     }
-    
+
     if (argc < LEAST_PARAMETER_NUM) {
         printf("\nThere has no options.\n\n");
         npu_upgrade_help(operate_info->name);

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -87,15 +87,15 @@ unsigned int get_image_file_offset(CMS_FILE_HEADER *cmsFileHead)
 unsigned int make_dword(unsigned char a, unsigned char b, unsigned char c, unsigned char d)
 {
     return (((((unsigned int)a) & 0xff) << SHIFT_TWENTY_FOUR_BITS) |
-        ((((unsigned int)b) & 0xff) << SHIFT_SIXTEEN_BITS) |
-        ((((unsigned int)c) & 0xff) << SHIFT_EIGHT_BITS) | (((unsigned int)d) & 0xff));
+            ((((unsigned int)b) & 0xff) << SHIFT_SIXTEEN_BITS) | ((((unsigned int)c) & 0xff) << SHIFT_EIGHT_BITS) |
+            (((unsigned int)d) & 0xff));
 }
 
 // 镜像文件长度
 unsigned int get_image_record_length(BANK_INFO *bankInfo)
 {
     return make_dword(bankInfo->length[DWORD_HIGHEST_BYTE], bankInfo->length[DWORD_SEC_HIGHEST_BYTE],
-        bankInfo->length[DWORD_SEC_LOWEST_BYTE], bankInfo->length[DWORD_LOWEST_BYTE]);
+                      bankInfo->length[DWORD_SEC_LOWEST_BYTE], bankInfo->length[DWORD_LOWEST_BYTE]);
 }
 
 // 从文件中读取一定数据
@@ -168,8 +168,8 @@ int get_image_info(MCU_UPGRADE_INFO *upgrade_info, const char *cms_file, unsigne
     unsigned int recHeadOffset, recHeadLen, hpmLen;
     unsigned int temRecLen = 0;
     unsigned int i = 0;
-    CMS_FILE_HEADER cmsFileHead = { 0 };
-    UPGRADE_RECORD_HEAD upRecHead = { { 0 } };
+    CMS_FILE_HEADER cmsFileHead = {0};
+    UPGRADE_RECORD_HEAD upRecHead = {{0}};
 
     bool check_invalid = ((cms_file == NULL) || (rec_offset == NULL) || (rec_len == NULL) || (upgrade_info == NULL));
     if (check_invalid) {
@@ -343,7 +343,7 @@ int extract_targz_package(const char *sourceFile, const char *targetPath)
     }
 
     /* 存放的是指向每一个参数的指针 */
-    char *exec_argv[7] = {"tar", "--warning=no-timestamp", "-mzxf", path, "-C", (char*)targetPath, NULL};
+    char *exec_argv[7] = {"tar", "--warning=no-timestamp", "-mzxf", path, "-C", (char *)targetPath, NULL};
     ret = safe_exec("/bin/tar", exec_argv);
     if (ret != 0) {
         gplog(LOG_ERR, "%s failed.%d.\n", cmdBuf, ret);
@@ -353,8 +353,7 @@ int extract_targz_package(const char *sourceFile, const char *targetPath)
     return NPU_OK;
 }
 
-int get_mcu_upgrade_file_path(MCU_UPGRADE_INFO *upgrade_info, const char *source_file,
-                              char *target_path, int path_len)
+int get_mcu_upgrade_file_path(MCU_UPGRADE_INFO *upgrade_info, const char *source_file, char *target_path, int path_len)
 {
     int ret;
 
@@ -367,8 +366,8 @@ int get_mcu_upgrade_file_path(MCU_UPGRADE_INFO *upgrade_info, const char *source
     if (!upgrade_info->is_new_mcu_package) {
         ret = snprintf_s(target_path, path_len, path_len - 1, "%s/mcu.bin", source_file);
     } else if (upgrade_info->is_support_mcu_type) {
-        ret = snprintf_s(target_path, path_len, path_len - 1, "%s/%02x_%02x.bin",
-                         source_file, upgrade_info->board_id, upgrade_info->mcu_type);
+        ret = snprintf_s(target_path, path_len, path_len - 1, "%s/%02x_%02x.bin", source_file, upgrade_info->board_id,
+                         upgrade_info->mcu_type);
     } else {
         ret = snprintf_s(target_path, path_len, path_len - 1, "%s/%s.bin", source_file, "default");
     }
@@ -404,8 +403,8 @@ int get_mcu_upgrade_info(int card_id, MCU_UPGRADE_INFO *upgrade_info)
     ret = dcmi_mcu_get_mcu_type_id(card_id, &upgrade_info->mcu_type);
     if (ret == DCMI_OK) {
         upgrade_info->is_support_mcu_type = 1;
-        ret = sprintf_s(upgrade_info->tar_name, UPGRADE_NAME_LEN, "%02x_%02x.tar.gz",
-                        upgrade_info->board_id, upgrade_info->mcu_type);
+        ret = sprintf_s(upgrade_info->tar_name, UPGRADE_NAME_LEN, "%02x_%02x.tar.gz", upgrade_info->board_id,
+                        upgrade_info->mcu_type);
         if (ret <= 0) {
             gplog(LOG_ERR, "call sprintf_s failed.%d.\n", ret);
             return NPU_ERR_CODE_SECURE_FUN_FAIL;

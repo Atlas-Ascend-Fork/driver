@@ -11,6 +11,7 @@
 #ifndef _NPU_CARD_INFO_H_
 #define _NPU_CARD_INFO_H_
 
+#include <stdbool.h>
 #include "npu_smi.h"
 #include "npu_common.h"
 

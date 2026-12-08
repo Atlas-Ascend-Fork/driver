@@ -11,9 +11,10 @@
 #ifndef SERDES_COM_H
 #define SERDES_COM_H
 
-#define PORT_LANE_CNT                   4
+#define PORT_LANE_CNT 4
+#define KDRV_SERDES_HEH_MAX_NUM 4
 
-#define SERDES_RX_CTLE_FFE_BUFFER_SIZE  (26 * 1024)
+#define SERDES_RX_CTLE_FFE_BUFFER_SIZE (26 * 1024)
 
 struct snr_info_t {
     unsigned int udie_id;
@@ -28,7 +29,7 @@ struct tx_fir_t {
     unsigned short fir_main;
     short fir_post1;
     short fir_post2;
-    unsigned short rsv;             // 保留字节用于对齐
+    unsigned short rsv; // 保留字节用于对齐
 };
 struct tx_fir_info_t {
     unsigned int udie_id;
@@ -65,4 +66,16 @@ enum serdes_info_type_e {
     SERDES_RX_DFE_INFO,
 };
 
-#endif  // SERDES_COM_H
+struct serdes_heh {
+    unsigned int valid_num;           // 电平数量
+    int heh[KDRV_SERDES_HEH_MAX_NUM]; // 电平值
+};
+
+struct serdes_get_fw_heh {
+    unsigned int udie_id;
+    unsigned int port_id;
+    unsigned int lane;
+    struct serdes_heh heh;
+};
+
+#endif // SERDES_COM_H

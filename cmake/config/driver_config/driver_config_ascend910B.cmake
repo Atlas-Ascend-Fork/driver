@@ -55,7 +55,7 @@ set(DRIVER_CUSTOM_TARGETS
     dcmi
     lingqu-dcmi
     dsmi_network
-    # npu-smi
+    npu-smi
     # hccn_tool
 )
 

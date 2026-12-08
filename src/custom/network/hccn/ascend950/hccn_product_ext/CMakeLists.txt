@@ -20,6 +20,9 @@ set(hccn_product_ext_list
     tool_su_ber.c
     tool_table.c
     tool_udp.c
+    tool_urma_perftest.c
+    tool_diagnostic_ext.c
+    tool_optical_pc16.c
     cmscbb_log_stub.c
     ${DRIVER_CUST_DIR}/network/hccn/ascend950/common/common_ext/comm_product.c
 )

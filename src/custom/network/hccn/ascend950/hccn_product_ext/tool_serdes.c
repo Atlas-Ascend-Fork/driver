@@ -14,17 +14,16 @@
 #include "tool_lib.h"
 #include "tool_comm.h"
 #include "tool_cmd_err.h"
-#include "tool_errcode.h"
+
 #include "tool_table.h"
 #include "serdes_com.h"
 #include "tool_serdes.h"
 
-static int tool_serdes_info_common(struct command_context *ctx, unsigned int sds_type,
-                                   void *info, size_t size)
+static int tool_serdes_info_common(struct command_context *ctx, unsigned int sds_type, void *info, size_t size)
 {
     int ret;
     struct product_channel_msg msg = {0};
-    
+
     (void)memset_s(info, size, 0, size);
     SET_PRODUCT_MSG(msg, &sds_type, sizeof(unsigned int), info, size);
 
@@ -52,13 +51,8 @@ static int tool_print_serdes_info(struct command_context *ctx, struct serdes_inf
     unsigned int start = info.lane_start;
     unsigned int count = info.lane_cnt;
 
-    ret = malloc_table_advance("IUP", count, TOOL_TABLE_COL_7,
-                               "Lane",      TYPE_CHAR,
-                               "snr",       TYPE_UINT,
-                               "fir pre2",  TYPE_INT,
-                               "fir pre1",  TYPE_INT,
-                               "fir main",  TYPE_UINT,
-                               "fir post1", TYPE_INT,
+    ret = malloc_table_advance("IUP", count, TOOL_TABLE_COL_7, "Lane", TYPE_CHAR, "snr", TYPE_UINT, "fir pre2",
+                               TYPE_INT, "fir pre1", TYPE_INT, "fir main", TYPE_UINT, "fir post1", TYPE_INT,
                                "fir post2", TYPE_INT);
     if (ret) {
         hccn_err("alloc table show serdes failed.");
@@ -66,13 +60,9 @@ static int tool_print_serdes_info(struct command_context *ctx, struct serdes_inf
     }
 
     for (i = 0; (i < count) && (start + i) < PORT_LANE_CNT; i++) {
-        ret += SET_ENTIRE_ROW(i, ctx->npu_info.logic_id, ctx->udie_id, ctx->port_id,
-                              start + i,
-                              info.snr_info[i].snr,
-                              info.tx_fir_info[i].tx_fir.fir_pre2,
-                              info.tx_fir_info[i].tx_fir.fir_pre1,
-                              info.tx_fir_info[i].tx_fir.fir_main,
-                              info.tx_fir_info[i].tx_fir.fir_post1,
+        ret += SET_ENTIRE_ROW(i, ctx->npu_info.logic_id, ctx->udie_id, ctx->port_id, start + i, info.snr_info[i].snr,
+                              info.tx_fir_info[i].tx_fir.fir_pre2, info.tx_fir_info[i].tx_fir.fir_pre1,
+                              info.tx_fir_info[i].tx_fir.fir_main, info.tx_fir_info[i].tx_fir.fir_post1,
                               info.tx_fir_info[i].tx_fir.fir_post2);
     }
     if (ret) {
@@ -97,7 +87,7 @@ int tool_serdes_exec(struct command_context *ctx)
         return ret;
     }
     memcpy_s(all.snr_info, sizeof(all.snr_info), data.info.snr_info, sizeof(all.snr_info));
-    
+
     ret = tool_get_serdes_tx_fir(ctx, &data, sizeof(struct serdes_info_t));
     if (ret) {
         return ret;

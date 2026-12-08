@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -33,142 +34,88 @@
 #include "dcmi_elabel_operate.h"
 #include "dcmi_basic_info_intf.h"
 #include "dcmi_mcu_intf.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_common.h"
 
-static int g_dcmi_vrd_lock_flag = FALSE;
-
-int dcmi_get_vrd_version(int card_id, char *version,  int len)
+int dcmi_get_vrd_version(int card_id, char *version, int len)
 {
     gplog(LOG_OP, "This device does not support.");
     return DCMI_ERR_CODE_NOT_SUPPORT;
 }
 
-void dcmi_set_vrd_lock_flag(bool flag)
+STATIC unsigned long long dcmi_vrd_get_elapsed_ms(const struct timespec *start_time)
 {
-    // VRD锁标志置位，TRUE表示已经获取到锁
-    g_dcmi_vrd_lock_flag = flag;
+    struct timespec curr_time = {0};
+    (void)clock_gettime(CLOCK_MONOTONIC, &curr_time);
+    return (unsigned long long)(curr_time.tv_sec - start_time->tv_sec) * DCMI_MS_PER_SEC +
+           (unsigned long long)(curr_time.tv_nsec - start_time->tv_nsec) / DCMI_US_PER_SEC;
 }
- 
-bool dcmi_get_vrd_lock_flag(void)
-{
-    return g_dcmi_vrd_lock_flag;
-}
- 
-int dcmi_vrd_get_file_lock(int fd, unsigned int timeout)
+
+int dcmi_vrd_set_lock_up(int *fd, unsigned int timeout)
 {
 #ifndef _WIN32
+    int fd_curr = -1;
     int ret;
-    unsigned int index;
-    unsigned int time_curr = 0;
+
     struct flock f_lock = {0};
- 
+    struct timespec start_time = {0};
+
+    if (fd == NULL) {
+        gplog(LOG_ERR, "Input parameter error: fd is null.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    fd_curr = open(DCMI_VRD_LOCK_FILE_NAME, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
+    if (fd_curr < 0) {
+        gplog(LOG_ERR, "Open lock file %s failed.", DCMI_VRD_LOCK_FILE_NAME);
+        return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
+    }
+
     f_lock.l_type = F_WRLCK;
     f_lock.l_whence = 0;
     f_lock.l_len = 0;
- 
-    while (time_curr < timeout) {
-        /* 首先循环一定次数尝试不阻塞方式获取锁 */
-        for (index = 0; index < DCMI_MCU_MUTEX_FIRST_TRY_TIMES; index++) {
-            ret = fcntl(fd, F_SETLK, &f_lock);
-            if (ret == DCMI_OK) {
-                return DCMI_OK;
-            }
+    (void)clock_gettime(CLOCK_MONOTONIC, &start_time);
+
+    while (1) {
+        ret = fcntl(fd_curr, F_SETLK, &f_lock);
+        if (ret == DCMI_OK) {
+            *fd = fd_curr;
+            return DCMI_OK;
         }
- 
-        /* 未获取到锁，等待1ms，再次尝试获取 */
-        (void)usleep(DCMI_MCU_MUTEX_SLEEP_TIMES_1MS);
-        time_curr++;
+        if (dcmi_vrd_get_elapsed_ms(&start_time) >= (unsigned long long)timeout) {
+            break;
+        }
+        (void)usleep(DCMI_MCU_TASK_DELAY_10_MS);
     }
+
+    close(fd_curr);
+    gplog(LOG_ERR, "Get vrd lock timeout(%ums).", timeout);
     return DCMI_ERR_CODE_INNER_ERR;
 #else
     return DCMI_OK;
 #endif
 }
 
-/* 进程间文件锁，当做进程间锁 */
-STATIC int dcmi_vrd_set_lock(int *fd, unsigned int timeout)
-{
-#ifndef _WIN32
-    int fd_curr = -1;
- 
-    if (dcmi_get_vrd_lock_flag() == TRUE) {
-        return DCMI_OK;
-    }
- 
-    fd_curr = open(DCMI_VRD_LOCK_FILE_NAME, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
-    if (fd_curr < 0) {
-        gplog(LOG_ERR, "mcu_get_lock:open file %s failed! ", DCMI_VRD_LOCK_FILE_NAME);
-        return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
-    }
- 
-    *fd = fd_curr;
- 
-    if (dcmi_vrd_get_file_lock(fd_curr, timeout) != DCMI_OK) {
-        /* 失败需要关闭文件，成功需要调用vrd_set_unlock来关闭 */
-        close(fd_curr);
-        *fd = -1;
-        return DCMI_ERR_CODE_INNER_ERR;
-    }
-#endif
-    return DCMI_OK;
-}
- 
-int dcmi_vrd_set_lock_up(int *fd, unsigned int timeout)
-{
-#ifndef _WIN32
-    int ret;
-    dcmi_set_vrd_lock_flag(FALSE);
-    ret = dcmi_vrd_set_lock(fd, timeout);
-    if (ret == DCMI_OK) {
-        dcmi_set_vrd_lock_flag(TRUE);
-    }
-    return ret;
-#else
-    return DCMI_OK;
-#endif
-}
- 
-/* 进程间文件锁，当做进程间锁 */
-STATIC void dcmi_vrd_set_unlock(int fd)
-{
-#ifndef _WIN32
-    struct flock f_lock = {0};
- 
-    // 被锁住的状态，预防意料之外的解锁
-    if (dcmi_get_vrd_lock_flag() == TRUE) {
-        return;
-    }
- 
-    if (fd < 0) {
-        gplog(LOG_ERR, "mcu_set_unlock:fd invalid. fd = %d", fd);
-        return;
-    }
- 
-    f_lock.l_type = F_UNLCK;
-    f_lock.l_whence = 0;
-    f_lock.l_len = 0;
- 
-    fcntl(fd, F_SETLK, &f_lock);
-    close(fd);
- 
-    return;
-#else
-    return;
-#endif
-}
- 
 void dcmi_vrd_set_unlock_up(int fd)
 {
 #ifndef _WIN32
-    dcmi_set_vrd_lock_flag(FALSE);
-    dcmi_vrd_set_unlock(fd);
-    return;
+    struct flock f_lock = {0};
+    if (fd < 0) {
+        gplog(LOG_ERR, "Vrd set unlock: fd invalid. fd = %d", fd);
+        return;
+    }
+
+    f_lock.l_whence = 0;
+    f_lock.l_len = 0;
+
+    (void)fcntl(fd, F_SETLK, &f_lock);
+    close(fd);
 #else
     return;
 #endif
 }
 
-int dcmi_get_upgradable_vrd_version(int card_id, char *version,  int len)
+int dcmi_get_upgradable_vrd_version(int card_id, char *version, int len)
 {
     if ((version == NULL) || (len <= 0)) {
         gplog(LOG_ERR, "dcmi_get_vrd_version input para error.");
@@ -202,13 +149,13 @@ int dcmi_get_upgradable_vrd_version(int card_id, char *version,  int len)
 
 int dcmi_get_vdm_info(int card_id, char *version, int len)
 {
-    int ret, dev_id;
+    int ret, device_id;
     int tmp_card_id = card_id;
     int req_data = 0;
     MCU_SMBUS_REQ_MSG mcu_req = {0};
     MCU_SMBUS_RSP_MSG mcu_rsp = {0};
-    mcu_req.arg = 1;    // 1: 代表获取vdm信息
-    mcu_req.opcode = DCMI_MCU_VRD_INFO_OPCODE;  // 与vrd共用opcode查询版本信息
+    mcu_req.arg = 1;                           // 1: 代表获取vdm信息
+    mcu_req.opcode = DCMI_MCU_VRD_INFO_OPCODE; // 与vrd共用opcode查询版本信息
     mcu_req.req_data = (char *)&req_data;
     mcu_req.req_data_len = 0;
     mcu_rsp.len = 0;
@@ -220,8 +167,8 @@ int dcmi_get_vdm_info(int card_id, char *version, int len)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_inner_get_card_id_device_id_from_logicid(&tmp_card_id, &dev_id, card_id);
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
+        ret = dcmiv2_inner_get_card_id_device_id_from_logicid(&tmp_card_id, &device_id, card_id);
         if (ret != DCMI_OK) {
             return ret;
         }
@@ -237,6 +184,10 @@ int dcmi_get_vdm_info(int card_id, char *version, int len)
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
+    if (dcmi_mainboard_is_a900_a5_ubx(g_mainboard_info.mainboard_id)) {
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
     ret = dcmi_mcu_get_info_dynamic(tmp_card_id, &mcu_req, &mcu_rsp);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call dcmi_mcu_get_info_dynamic failed. ret is %d.", ret);
@@ -246,8 +197,7 @@ int dcmi_get_vdm_info(int card_id, char *version, int len)
     return DCMI_OK;
 }
 
-int dcmi_mcu_get_device_errorcode(
-    int card_id, int *error_count, unsigned int *error_code_list, unsigned int list_len)
+int dcmi_mcu_get_device_errorcode(int card_id, int *error_count, unsigned int *error_code_list, unsigned int list_len)
 {
     int ret, i;
     int req_data = 0;
@@ -277,7 +227,7 @@ int dcmi_mcu_get_device_errorcode(
         if (mcu_rsp.len % sizeof(unsigned short) != 0) {
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
-        *error_count = mcu_rsp.len / (int)sizeof(unsigned short);  // MCU返回的错误码为unsigned short类型，位宽为2
+        *error_count = mcu_rsp.len / (int)sizeof(unsigned short); // MCU返回的错误码为unsigned short类型，位宽为2
         if (dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D950) {
             *error_count = (*error_count - 1) / err_code_size_950;
             if (*error_count > list_len) {

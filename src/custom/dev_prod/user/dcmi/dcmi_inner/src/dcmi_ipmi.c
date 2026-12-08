@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -74,10 +74,10 @@ static int dcmi_open_ipmi(char dev_no, int *fd)
         }
 
         *fd = open(dev_name, O_RDONLY);
+        if ((errno == EPERM) || (errno == EACCES)) {
+            return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
+        }
         if ((*fd) < 0) {
-            if ((errno == EPERM) || (errno == EACCES)) {
-                return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
-            }
             continue;
         }
 
@@ -93,6 +93,16 @@ static int dcmi_close_ipmi(int fd)
         return close(fd);
     }
     return DCMI_ERR_CODE_INNER_ERR;
+}
+
+// 关闭 ipmi fd，并在失败时记录日志，简化调用方错误处理路径
+static int dcmi_ipmi_close_fd(int fd)
+{
+    int ret = dcmi_close_ipmi(fd);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_close_ipmi failed. ret is %d", ret);
+    }
+    return ret;
 }
 
 static int dcmi_ipmi_send_req(int fd, struct dcmi_ipmi_msg *ipmiMsg, unsigned char lun)
@@ -177,11 +187,14 @@ static int dcmi_ipmi_cmd(struct dcmi_ipmi_msg *ipmiMsg, unsigned char *presp, in
     ret = ioctl(fd, IPMICTL_GET_MY_ADDRESS_CMD, &my_addr);
     if (ret) {
         gplog(LOG_ERR, "ipmi ioctl IPMICTL_GET_MY_ADDRESS_CMD failed. ret is %d", ret);
-        ret = dcmi_close_ipmi(fd);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "dcmi_close_ipmi failed. ret is %d", ret);
-        }
+        (void)dcmi_ipmi_close_fd(fd);
         return DCMI_ERR_CODE_IOCTL_FAIL;
+    }
+
+    if (fd < 0 || fd >= FD_SETSIZE) {
+        gplog(LOG_ERR, "ipmi fd is out of range. fd is %d, FD_SETSIZE is %d", fd, FD_SETSIZE);
+        (void)dcmi_ipmi_close_fd(fd);
+        return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
     }
 
     FD_ZERO(&read_fd);
@@ -189,10 +202,7 @@ static int dcmi_ipmi_cmd(struct dcmi_ipmi_msg *ipmiMsg, unsigned char *presp, in
 
     ret = dcmi_ipmi_send_req(fd, ipmiMsg, lun);
     if (ret != DCMI_OK) {
-        ret = dcmi_close_ipmi(fd);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "dcmi_close_ipmi failed. ret is %d", ret);
-        }
+        (void)dcmi_ipmi_close_fd(fd);
         return DCMI_ERR_CODE_SEND_MSG_FAIL;
     }
 
@@ -203,10 +213,7 @@ static int dcmi_ipmi_cmd(struct dcmi_ipmi_msg *ipmiMsg, unsigned char *presp, in
         gplog(LOG_ERR, "dcmi_ipmi_recv_rsp failed. ret is %d", ret);
     }
 
-    ret = dcmi_close_ipmi(fd);
-    if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_close_ipmi failed. ret is %d", ret);
-    }
+    (void)dcmi_ipmi_close_fd(fd);
 
     return DCMI_OK;
 }

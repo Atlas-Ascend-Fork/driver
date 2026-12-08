@@ -18,8 +18,8 @@
 #define MSG_RECV_TIMEOUT "recv time out seq"
 #define MSG_DEST_UNREACHABLE "Destination Host Unreachable"
 
-#define NET_HEALTH_STATUS_LEN   20
-#define IP_BROADCAST    0xFFFFFFFF
+#define NET_HEALTH_STATUS_LEN 20
+#define IP_BROADCAST 0xFFFFFFFF
 
 struct ping_cmd_args {
     int pkt;
@@ -39,13 +39,18 @@ union sockaddr_t {
     struct sockaddr_in6 sa_in6;
 };
 
-enum rdfx_deal_detect_ip {
-    RDFX_GET_DETECT_IP = 0,
-    RDFX_SET_DETECT_IP = 1,
-};
-
 struct netdetect_cmd_args {
     struct ip_val address;
 };
 
+struct init_info {
+    bool has_pfc_config;
+    bool has_prio_tc_config;
+    bool has_qos_dscp_config;
+};
+
+enum rdfx_deal_detect_ip {
+    RDFX_GET_DETECT_IP = 0,
+    RDFX_SET_DETECT_IP = 1,
+};
 #endif // TCPIP_CMD_DATA_H

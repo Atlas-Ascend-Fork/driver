@@ -46,10 +46,9 @@ static inline const char *get_tm_default(void)
 
     (void)gettimeofday(&usec, NULL);
 
-    ret = sprintf_s(tmbuf, BUFF_LENTH, "[%d-%02d-%02d-%02d:%02d:%02d:%06d]",
-                    tm_now->tm_year + DRV_LOG_START_TIME, tm_now->tm_mon + 1,
-                    tm_now->tm_mday, tm_now->tm_hour, tm_now->tm_min,
-                    tm_now->tm_sec, (int32_t)usec.tv_usec);
+    ret = sprintf_s(tmbuf, BUFF_LENTH, "[%d-%02d-%02d-%02d:%02d:%02d:%06d]", tm_now->tm_year + DRV_LOG_START_TIME,
+                    tm_now->tm_mon + 1, tm_now->tm_mday, tm_now->tm_hour, tm_now->tm_min, tm_now->tm_sec,
+                    (int32_t)usec.tv_usec);
     if (ret < 0) {
         (void)pthread_mutex_unlock(&lock);
         return NULL;
@@ -59,37 +58,36 @@ static inline const char *get_tm_default(void)
     return tmbuf;
 }
 
-#define NET_SYSLOG_BASE(LEVEL, level_str, module_str, fmt, ...) do {            \
-    syslog(LEVEL, "%s%s[%s:%d][ascend][curpid:%d,%ld][drv][%s][%s]" fmt "\n",   \
-           level_str,                                                           \
-           get_tm_default(),                                                    \
-           __FILE__, __LINE__,                                                  \
-           getpid(),                                                            \
-           syscall(__NR_gettid),                                                \
-           module_str,                                                          \
-           __func__,                                                            \
-           ##__VA_ARGS__);                                                      \
-} while (0)
+#define NET_SYSLOG_BASE(LEVEL, level_str, module_str, fmt, ...)                                                \
+    do {                                                                                                       \
+        syslog(LEVEL, "%s%s[%s:%d][ascend][curpid:%d,%ld][drv][%s][%s]" fmt "\n", level_str, get_tm_default(), \
+               __FILE__, __LINE__, getpid(), syscall(__NR_gettid), module_str, __func__, ##__VA_ARGS__);       \
+    } while (0)
 
-#define NET_ERR(module, fmt, ...)   NET_SYSLOG_BASE(LOG_ERR, "[ERROR]", "net", fmt, ##__VA_ARGS__)
-#define NET_WARN(module, fmt, ...)  NET_SYSLOG_BASE(LOG_WARNING, "[WARNING]", "net", fmt, ##__VA_ARGS__)
-#define NET_INFO(module, fmt, ...)  NET_SYSLOG_BASE(LOG_INFO, "[INFO]", "net", fmt, ##__VA_ARGS__)
+#define NET_ERR(module, fmt, ...) NET_SYSLOG_BASE(LOG_ERR, "[ERROR]", "net", fmt, ##__VA_ARGS__)
+
+#define NET_WARN(module, fmt, ...) NET_SYSLOG_BASE(LOG_WARNING, "[WARNING]", "net", fmt, ##__VA_ARGS__)
+
+#define NET_INFO(module, fmt, ...) NET_SYSLOG_BASE(LOG_INFO, "[INFO]", "net", fmt, ##__VA_ARGS__)
+
 #define NET_DEBUG(module, fmt, ...) NET_SYSLOG_BASE(LOG_DEBUG, "[DEBUG]", "net", fmt, ##__VA_ARGS__)
-
-#define hccn_err(fmt, ...)          NET_ERR(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
-#define hccn_warn(fmt, ...)         NET_WARN(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
-#define hccn_info(fmt, ...)         NET_INFO(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
-#define hccn_dbg(fmt, ...)          NET_DEBUG(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
+#define hccn_err(fmt, ...) DRV_ERR(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
+#define hccn_warn(fmt, ...) DRV_WARN(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
+#define hccn_info(fmt, ...) DRV_INFO(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
+#define hccn_dbg(fmt, ...) DRV_DEBUG(HAL_MODULE_TYPE_NET, fmt, ##__VA_ARGS__)
 
 #define hccn_run_warn hccn_warn
+#define hccn_run_info hccn_info
 #else
-#define hccn_err(fmt, args...)    usr_sub_dlog(NET, SUBMODULE_HCCN, ERROR_LEVEL, "%s: " fmt, __func__, ##args)
-#define hccn_warn(fmt, args...)   usr_sub_dlog(NET, SUBMODULE_HCCN, WARN_LEVEL, "%s: " fmt, __func__, ##args)
-#define hccn_info(fmt, args...)   usr_sub_dlog(NET, SUBMODULE_HCCN, INFO_LEVEL, "%s: " fmt, __func__, ##args)
-#define hccn_dbg(fmt, args...)    usr_sub_dlog(NET, SUBMODULE_HCCN, DEBUG_LEVEL, "%s: " fmt, __func__, ##args)
+#define hccn_err(fmt, args...) usr_sub_dlog(NET, SUBMODULE_HCCN, ERROR_LEVEL, "%s: " fmt, __func__, ##args)
+#define hccn_warn(fmt, args...) usr_sub_dlog(NET, SUBMODULE_HCCN, WARN_LEVEL, "%s: " fmt, __func__, ##args)
+#define hccn_info(fmt, args...) usr_sub_dlog(NET, SUBMODULE_HCCN, INFO_LEVEL, "%s: " fmt, __func__, ##args)
+#define hccn_dbg(fmt, args...) usr_sub_dlog(NET, SUBMODULE_HCCN, DEBUG_LEVEL, "%s: " fmt, __func__, ##args)
 
 #define hccn_run_warn(fmt, args...) \
     usr_sub_dlog(NET | RUN_LOG_MASK, SUBMODULE_HCCN, WARN_LEVEL, "%s: " fmt, __func__, ##args)
+#define hccn_run_info(fmt, args...) \
+    usr_sub_dlog(NET | RUN_LOG_MASK, SUBMODULE_HCCN, INFO_LEVEL, "%s: " fmt, __func__, ##args)
 
 #endif // DRV_HOST
 #endif // HCCN_LOG_H

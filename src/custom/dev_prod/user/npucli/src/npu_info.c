@@ -17,6 +17,7 @@
 #include <dirent.h>
 #include <time.h>
 #include <errno.h>
+#include <ctype.h>
 #ifndef _WIN32
 #include <unistd.h>
 #include "ascend_hal.h"
@@ -37,6 +38,7 @@
 #include "npu_cmd_parse.h"
 #include "npu_card_info.h"
 #include "npu_chip_info.h"
+#include "npu_chip_info_ext.h"
 #include "npu_error_code.h"
 #include "dcmi_npu_link_intf.h"
 #include "dcmi_inner_cfg_persist.h"
@@ -45,9 +47,10 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_basic_info_intf.h"
 #include "npu_cmd_parse.h"
+#include "npu_chip_ops.h"
+#include "npu_chip_attrs.h"
+#include "npu_feature_map.h"
 #include "npu_info.h"
-
-#define REGEX_MATCH_NUM 2  /* regexec匹配的最大子表达式数量 */
 
 STATIC struct topo_pcie_info g_pcie_dev_info_list = {0};
 
@@ -64,8 +67,11 @@ STATIC void npu_info_help(const char *name)
     printf("       -t type        Show information for type\n");
     printf("                      type: board, common, flash, memory, usages, temp, power, volt, health,\n");
     printf("                            current-fault-event, ecc, ecc-enable, sensors, sys-time, key-manage,\n");
-    printf("                            proc-mem, phyid-remap, topo, spod-info, sio-info, sys-log-info,\n");
-    printf("                            tls-csr-get, tls-cert, tls-cert-period, pcie-err.\n");
+    printf("                            device-share, device-share-cfg-recover, proc-mem, phyid-remap, topo, \n");
+    printf("                            spod-info, sio-info, sys-log-info, tls-csr-get, tls-cert, pcie-err, \n");
+    printf("                            tls-cert-period, op-timeout, custom-op-secverify-enable,\n");
+    printf("                            custom-op-secverify-mode, qos-master-config, qos-mata-config, \n");
+    printf("                            swplugin-policy.\n");
 #else // A5代际前npu-smi -h
     printf("       -t type        Show information for type\n");
     printf("                      type: board, flash, memory, usages, sensors, temp, power, volt, mac-addr,\n");
@@ -85,7 +91,9 @@ STATIC void npu_info_help(const char *name)
 #endif
     printf("                            custom-op, custom-op-cfg-recover, custom-op-secverify-enable,\n");
     printf("                            custom-op-secverify-mode, op-timeout, current-fault-event,\n");
-    printf("                            custom-op-secverify-cert, multi-die-policy, multi-die-policy-cfg-recover.\n");
+    printf("                            custom-op-secverify-cert, multi-die-policy, multi-die-policy-cfg-recover,\n");
+    printf("                            bf16-saturation-mode, int-saturation-mode, qos-master-config,\n");
+    printf("                            qos-mata-config, swplugin-policy.\n");
 #endif
     printf("\nOptions:\n");
 #ifdef NPU_SMI_V2 // ID整改后npu-smi -h
@@ -128,12 +136,9 @@ void npu_info_show_help(struct npu_smi_operate_info *operate_info)
 {
 #ifndef NPU_SMI_V2 // A5代际前
     struct info_help_cmd info_help_list[] = {
-        { npu_info_hccs_bw_help, HCCS_BANDWIDTH_INFO},
-        { npu_info_hccs_help, HCCS},
-        { npu_info_tls_cert_period_help, TLS_CSR_GET},
-        { npu_info_tls_cert_period_help, TLS_CERT},
-        { npu_info_tls_cert_period_help, TLS_CERT_PERIOD},
-        { NULL },
+        {npu_info_hccs_bw_help, HCCS_BANDWIDTH_INFO},     {npu_info_hccs_help, HCCS},
+        {npu_info_tls_cert_period_help, TLS_CSR_GET},     {npu_info_tls_cert_period_help, TLS_CERT},
+        {npu_info_tls_cert_period_help, TLS_CERT_PERIOD}, {NULL},
     };
 
     struct info_help_cmd *cmd = NULL;
@@ -153,15 +158,15 @@ STATIC int npu_get_resource_info(struct npu_card_total_info *card_info, int devi
 {
     int proc_index, ret;
 #ifdef NPU_SMI_V2
-    ret = dcmiv2_get_device_proc_mem_info(card_info->card_id,
-        card_info->chip_proc_info[device_id], &card_info->proc_nums[device_id]);
+    ret = dcmiv2_get_device_proc_mem_info(card_info->card_id, card_info->chip_proc_info[device_id],
+                                          &card_info->proc_nums[device_id]);
     if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
         gplog(LOG_ERR, "dcmiv2_get_device_proc_mem_info failed. err is %d", ret);
         return dcmi_to_npu_error_code(ret);
     }
 #else
-    ret = dcmi_get_device_resource_info(card_info->card_id, device_id,
-        card_info->chip_proc_info[device_id], &card_info->proc_nums[device_id]);
+    ret = dcmi_get_device_resource_info(card_info->card_id, device_id, card_info->chip_proc_info[device_id],
+                                        &card_info->proc_nums[device_id]);
     if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
         gplog(LOG_ERR, "dcmi_get_device_resource_info failed. err is %d", ret);
         return dcmi_to_npu_error_code(ret);
@@ -169,7 +174,7 @@ STATIC int npu_get_resource_info(struct npu_card_total_info *card_info, int devi
 #endif
     for (proc_index = 0; proc_index < card_info->proc_nums[device_id]; proc_index++) {
         ret = get_pid_name(card_info->chip_proc_info[device_id][proc_index].proc_id,
-            card_info->chip_proc_name[device_id][proc_index], MAX_PROCESS_NAME_LEN);
+                           card_info->chip_proc_name[device_id][proc_index], MAX_PROCESS_NAME_LEN);
         if (ret != NPU_OK) {
             gplog(LOG_ERR, "get_pid_name failed. err is %d", ret);
         }
@@ -181,8 +186,8 @@ STATIC int npu_get_resource_info(struct npu_card_total_info *card_info, int devi
 STATIC bool check_result_for_dcmi_get_hbm_info(void)
 {
     enum npu_chip_type chip_type = npu_get_chip_type();
-    return (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B ||
-        chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950);
+    return (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 ||
+            chip_type == NPU_CHIP_950);
 }
 
 #ifdef NPU_SMI_V2
@@ -200,18 +205,15 @@ int get_chip_info_v2_as_old(int dev_id, struct dcmi_chip_info *old_info)
         return dcmi_to_npu_error_code(ret);
     }
 
-    ret = memcpy_s(old_info->chip_type, sizeof(old_info->chip_type),
-                   new_info.chip_type, sizeof(new_info.chip_type));
+    ret = memcpy_s(old_info->chip_type, sizeof(old_info->chip_type), new_info.chip_type, sizeof(new_info.chip_type));
     if (ret) {
         gplog(LOG_ERR, "Copy chip_type from dcmi_chip_info_v2 failed. err is %d", ret);
     }
-    ret = memcpy_s(old_info->chip_name, sizeof(old_info->chip_name),
-                   new_info.chip_name, sizeof(new_info.chip_name));
+    ret = memcpy_s(old_info->chip_name, sizeof(old_info->chip_name), new_info.chip_name, sizeof(new_info.chip_name));
     if (ret) {
         gplog(LOG_ERR, "Copy chip_name from dcmi_chip_info_v2 failed. err is %d", ret);
     }
-    ret = memcpy_s(old_info->chip_ver, sizeof(old_info->chip_ver),
-                   new_info.chip_ver, sizeof(new_info.chip_ver));
+    ret = memcpy_s(old_info->chip_ver, sizeof(old_info->chip_ver), new_info.chip_ver, sizeof(new_info.chip_ver));
     if (ret) {
         gplog(LOG_ERR, "Copy chip_ver from dcmi_chip_info_v2 failed. err is %d", ret);
     }
@@ -275,7 +277,9 @@ STATIC int query_card_chip_total_info(struct npu_card_total_info *card_info)
 STATIC int get_chip_health(int card_id, int chip_index, unsigned int *chip_health)
 {
     int ret = 0, chip_logid = 0;
-    if (npu_get_chip_type() == NPU_CHIP_950) {
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
+
+    if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version == NPU_SMI_VERSION_2)) {
         ret = dcmi_get_device_logic_id(&chip_logid, card_id, chip_index);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "Failed to get chip logic_id. err is %d.", ret);
@@ -313,7 +317,7 @@ STATIC int query_card_chip_total_info(struct npu_card_total_info *card_info)
 
         if (!dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
             ret = dcmi_get_device_pcie_info_v2(card_info->card_id, chip_index,
-                &card_info->device_pcie_info[chip_index]);
+                                               &card_info->device_pcie_info[chip_index]);
             if (ret != DCMI_OK && ret != DCMI_ERR_CODE_NOT_SUPPORT) {
                 gplog(LOG_ERR, "dcmi_get_device_pcie_info_v2 failed. err is %d", ret);
             }
@@ -325,10 +329,10 @@ STATIC int query_card_chip_total_info(struct npu_card_total_info *card_info)
             gplog(LOG_ERR, "get card %d device %d common info failed. err is %d", card_info->card_id, chip_index, ret);
         }
 
-        if (!dcmi_board_chip_type_is_ascend_910b() && !dcmi_board_chip_type_is_ascend_910_93() &&
-            !dcmi_board_chip_type_is_ascend_950()) { // 910B、910_93、950不支持该接口
+        const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+        if (feature_map != NULL && feature_map->support_mem_info_v3) { // 910B、910_93、950不支持该接口
             ret = dcmi_get_device_memory_info_v3(card_info->card_id, chip_index,
-                &card_info->chip_memory_info[chip_index]);
+                                                 &card_info->chip_memory_info[chip_index]);
             if (ret != DCMI_OK) {
                 gplog(LOG_ERR, "dcmi_get_device_memory_info_v3 failed. err is %d", ret);
             }
@@ -357,10 +361,9 @@ STATIC int query_card_total_info(struct npu_total_info *npu_total_info, int *car
 
     for (card_index = 0; card_index < card_count; card_index++) {
         npu_total_info->card_info[card_index].card_id = card_id_list[card_index];
-        ret = npu_get_card_device_id(npu_total_info->card_info[card_index].card_id,
-            &npu_total_info->card_info[card_index].chip_count,
-            &npu_total_info->card_info[card_index].mcu_id,
-            &npu_total_info->card_info[card_index].cpu_id);
+        ret = npu_get_card_device_id(
+            npu_total_info->card_info[card_index].card_id, &npu_total_info->card_info[card_index].chip_count,
+            &npu_total_info->card_info[card_index].mcu_id, &npu_total_info->card_info[card_index].cpu_id);
         if (ret != NPU_OK) {
             printf("npu_get_card_device_id failed. err is %d\n", ret);
             return ret;
@@ -373,26 +376,6 @@ STATIC int query_card_total_info(struct npu_total_info *npu_total_info, int *car
             return ret;
         }
     }
-    return NPU_OK;
-}
-// 获取卡列表（封装 NPU_SMI_V2 差异）
-STATIC int get_card_list_internal(int card_id_list[], int *card_count, size_t max_count)
-{
-#ifdef NPU_SMI_V2
-    int ret = dcmiv2_get_device_list(card_id_list, card_count, max_count);
-    if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmiv2_get_device_list failed. err is %d", ret);
-        printf("Failed to get card number.\n");
-        return NPU_ERR_CODE_INNER_ERR;
-    }
-#else
-    int ret = dcmi_get_card_list(card_count, card_id_list, max_count);
-    if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_card_list failed. err is %d", ret);
-        printf("Failed to get card number.\n");
-        return NPU_ERR_CODE_INNER_ERR;
-    }
-#endif
     return NPU_OK;
 }
 
@@ -420,7 +403,7 @@ STATIC int query_total_info(struct npu_smi_operate_info *operate_info)
     int ret;
     int card_id_list[MAX_CARD_NUM] = {0};
     struct npu_total_info *npu_total_info = NULL;
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
     npu_total_info = (struct npu_total_info *)malloc(sizeof(struct npu_total_info));
     if (npu_total_info == NULL) {
@@ -433,10 +416,12 @@ STATIC int query_total_info(struct npu_smi_operate_info *operate_info)
         gplog(LOG_ERR, "memset_s failed. err is %d", ret);
     }
 
-    ret = get_card_list_internal(card_id_list, &npu_total_info->card_count, MAX_CARD_NUM);
-    if (ret != NPU_OK) {
+    ret = npu_get_card_list(card_id_list, &npu_total_info->card_count, MAX_CARD_NUM);
+    if (ret != DCMI_OK) {
         free(npu_total_info);
-        return ret;
+        gplog(LOG_ERR, "npu_get_card_list failed. err is %d", ret);
+        printf("Failed to get card number.\n");
+        return NPU_ERR_CODE_INNER_ERR;
     }
 
     ret = query_card_total_info(npu_total_info, card_id_list, npu_total_info->card_count);
@@ -446,15 +431,14 @@ STATIC int query_total_info(struct npu_smi_operate_info *operate_info)
         return ret;
     }
 
-    ret = get_driver_version_internal(npu_total_info->software_version,
-                                      sizeof(npu_total_info->software_version));
+    ret = get_driver_version_internal(npu_total_info->software_version, sizeof(npu_total_info->software_version));
     if (ret != NPU_OK) {
         free(npu_total_info);
         return ret;
     }
 
-    if (chip_type == NPU_CHIP_910 || chip_type == NPU_CHIP_910B ||
-        chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    if ((chip_attrs != NULL) &&
+        ((chip_attrs->memory_type == NPU_MEMORY_HBM) || (chip_attrs->memory_type == NPU_MEMORY_DDR_HBM))) {
         print_total_info_with_HBM(npu_total_info);
     } else {
         print_total_info(npu_total_info);
@@ -463,10 +447,23 @@ STATIC int query_total_info(struct npu_smi_operate_info *operate_info)
     return NPU_OK;
 }
 
+int check_heartbeat_state(int card_id)
+{
+#ifdef NPU_SMI_V2
+    if (npu_get_chip_type() == NPU_CHIP_950 && npu_board_type_is_server()) {
+        int ret = dcmiv2_check_device_heartbeat_state(card_id);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "Device heartbeat abnormal, skip query info, (card_id=%d, ret=%d)", card_id, ret);
+            return ret;
+        }
+    }
+#endif
+    return NPU_OK;
+}
+
 static int fill_npu_all_info(struct npu_all_info *npu_all_info)
 {
-    int index, ret;
-    int card_id_list[MAX_CARD_NUM] = {0};
+    int index, ret, card_id_list[MAX_CARD_NUM] = {0};
 
     if (npu_get_total_ascend_chip_count() == 0) {
         if (npu_board_type_is_station() || npu_board_type_is_hilens()) {
@@ -479,11 +476,7 @@ static int fill_npu_all_info(struct npu_all_info *npu_all_info)
         return NPU_OK;
     }
 
-#ifndef NPU_SMI_V2
-    ret = dcmi_get_card_num_list(&npu_all_info->card_count, card_id_list, MAX_CARD_NUM);
-#else
-    ret = dcmiv2_get_device_list(card_id_list, &npu_all_info->card_count, MAX_CARD_NUM);
-#endif
+    ret = npu_get_card_list(card_id_list, &npu_all_info->card_count, MAX_CARD_NUM);
     if (ret != DCMI_OK) {
         printf("Failed to get card number.\n");
         return NPU_ERR_CODE_INNER_ERR;
@@ -491,19 +484,22 @@ static int fill_npu_all_info(struct npu_all_info *npu_all_info)
 
     for (index = 0; index < npu_all_info->card_count; index++) {
         npu_all_info->card_info[index].card_id = card_id_list[index];
-        ret = npu_get_card_device_id(npu_all_info->card_info[index].card_id,
-            &npu_all_info->card_info[index].chip_count,
-            &npu_all_info->card_info[index].mcu_id,
-            &npu_all_info->card_info[index].cpu_id);
+        ret = npu_get_card_device_id(npu_all_info->card_info[index].card_id, &npu_all_info->card_info[index].chip_count,
+                                     &npu_all_info->card_info[index].mcu_id, &npu_all_info->card_info[index].cpu_id);
         if (ret != NPU_OK) {
-            printf("Failed to get device num.\n");
-                continue;
+            gplog(LOG_ERR, "Failed to get device num, card_id=%d, ret=%d", npu_all_info->card_info[index].card_id, ret);
+            continue;
+        }
+
+        ret = check_heartbeat_state(npu_all_info->card_info[index].card_id);
+        if (ret != NPU_OK) {
+            continue;
         }
 
         ret = npu_get_elabel_pn_sn_items_info(index, npu_all_info);
         if (ret != NPU_OK) {
-            printf("Failed to get card(%d) PN and SN number.\n", index);
-                continue;
+            gplog(LOG_ERR, "Failed to get card PN and SN number, card_id=%d, ret=%d", index, ret);
+            continue;
         }
     }
 
@@ -540,10 +536,10 @@ STATIC void query_card_mapping_info(struct npu_card_info *card_info)
 {
     int ret, chip_index;
     unsigned int phy_id;
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
     for (chip_index = 0; chip_index < card_info->chip_count; chip_index++) {
-        if (chip_type == NPU_CHIP_950) {
+        if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version == NPU_SMI_VERSION_2)) {
             ret = dcmiv2_get_chip_phy_id_by_dev_id(card_info->card_id, &phy_id);
             if (ret != DCMI_OK) {
                 gplog(LOG_ERR, "dcmiv2_get_chip_phy_id_by_dev_id failed. ret is %d", ret);
@@ -553,8 +549,8 @@ STATIC void query_card_mapping_info(struct npu_card_info *card_info)
         }
         ret = get_chip_info_v2_as_old(card_info->card_id, &card_info->chip_info[chip_index]);
         if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
-            gplog(LOG_ERR, "get_chip_info_v2_as_old card %d, chip %d failed. err is %d",
-                card_info->card_id, chip_index, ret);
+            gplog(LOG_ERR, "get_chip_info_v2_as_old card %d, chip %d failed. err is %d", card_info->card_id, chip_index,
+                  ret);
             continue;
         }
     }
@@ -569,8 +565,8 @@ STATIC void query_card_mapping_info(struct npu_card_info *card_info)
     for (chip_index = 0; chip_index < card_info->chip_count; chip_index++) {
         ret = dcmi_get_device_logic_id(&card_info->chip_logic_id[chip_index], card_info->card_id, chip_index);
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "dcmi_get_device_logic_id card %d chip %d failed. err is %d",
-                card_info->card_id, chip_index, ret);
+            gplog(LOG_ERR, "dcmi_get_device_logic_id card %d chip %d failed. err is %d", card_info->card_id, chip_index,
+                  ret);
             continue;
         }
         if (chip_type == NPU_CHIP_910_93) {
@@ -593,8 +589,8 @@ STATIC void query_card_mapping_info(struct npu_card_info *card_info)
 #endif
         ret = dcmi_get_device_chip_info(card_info->card_id, chip_index, &card_info->chip_info[chip_index]);
         if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
-            gplog(LOG_ERR, "dcmi_get_device_chip_info card %d, chip %d failed. err is %d",
-                card_info->card_id, chip_index, ret);
+            gplog(LOG_ERR, "dcmi_get_device_chip_info card %d, chip %d failed. err is %d", card_info->card_id,
+                  chip_index, ret);
             continue;
         }
     }
@@ -606,7 +602,7 @@ int query_mapping_info(struct npu_smi_operate_info *operate_info)
     int card_index, ret;
     int card_id_list[MAX_CARD_NUM] = {0};
     struct npu_mapping_info *npu_mapping_info;
-    enum npu_chip_type chip_type = npu_get_chip_type();
+    const npu_chip_ops *chip_ops = npu_get_chip_ops();
 
     npu_mapping_info = (struct npu_mapping_info *)malloc(sizeof(struct npu_mapping_info));
     if (npu_mapping_info == NULL) {
@@ -619,11 +615,7 @@ int query_mapping_info(struct npu_smi_operate_info *operate_info)
         gplog(LOG_ERR, "memset_s failed. err is %d", ret);
     }
 
-#ifndef NPU_SMI_V2
-    ret = dcmi_get_card_num_list(&npu_mapping_info->card_count, card_id_list, MAX_CARD_NUM);
-#else
-    ret = dcmiv2_get_device_list(card_id_list, &npu_mapping_info->card_count, MAX_CARD_NUM);
-#endif
+    ret = npu_get_card_list(card_id_list, &npu_mapping_info->card_count, MAX_CARD_NUM);
     if (ret != DCMI_OK) {
         free(npu_mapping_info);
         printf("Failed to get card number.\n");
@@ -642,17 +634,10 @@ int query_mapping_info(struct npu_smi_operate_info *operate_info)
         query_card_mapping_info(&npu_mapping_info->card_info[card_index]);
     }
 
-    if (chip_type == NPU_CHIP_910_93) {
-        print_mapping_info_910_93(npu_mapping_info);
-    } else if (chip_type == NPU_CHIP_950) {
-#ifndef ENABLE_EQUIPMENT
-        print_mapping_info_950(npu_mapping_info);
-#else
-        print_mapping_info_910_93(npu_mapping_info);
-#endif
-    } else {
-        print_mapping_info(npu_mapping_info);
+    if (chip_ops != NULL && chip_ops->print_mapping != NULL) {
+        chip_ops->print_mapping(npu_mapping_info);
     }
+
     free(npu_mapping_info);
     return ret;
 }
@@ -660,7 +645,7 @@ int query_mapping_info(struct npu_smi_operate_info *operate_info)
 STATIC int show_ascend_vnpu_mode(struct npu_smi_operate_info *operate_info)
 {
     int mode, ret;
-    const char *mode_info[] = { "docker", "VM" };
+    const char *mode_info[] = {"docker", "VM"};
 
     ret = dcmi_get_vdevice_mode(&mode);
     if (ret != DCMI_OK) {
@@ -682,7 +667,7 @@ STATIC int show_pkcs_enable_info(struct npu_smi_operate_info *operate_info)
     int ret;
     unsigned char buf;
     unsigned int buf_size = sizeof(unsigned char);
-    const char *pkcs_info[] = { "Enable", "Disable", "Disable" };
+    const char *pkcs_info[] = {"Enable", "Disable", "Disable"};
 
     //  pkcs使能整机生效，与device_id, card_id无关，参数不会使用，此处强制写0
     ret = dcmi_get_device_info(0, 0, DCMI_MAIN_CMD_SEC, DCMI_SEC_SUB_CMD_PSS, &buf, &buf_size);
@@ -713,7 +698,7 @@ STATIC int show_vnpu_cfg_recover_state(struct npu_smi_operate_info *operate_info
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_vnpu_config_recover_mode failed. err is %d", ret);
         /* 该接口返回DCMI_ERR_CODE_NOT_SUPPORT，一种可能是芯片类型不匹配，另外是工作在SMP模式下，
-           芯片类型在命令解析已经判断，此处返回不支持只有工作模式为SMP
+           芯片类型在命令解析已经拦截，此处返回不支持只有工作模式为SMP
         */
         if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
             printf("NPU is working in SMP mode, does not support querying %s\n", operate_info->stype);
@@ -730,8 +715,7 @@ STATIC int show_vnpu_cfg_recover_state(struct npu_smi_operate_info *operate_info
 
 int query_pwm_mode(unsigned int *mode)
 {
-    int ret;
-    int fd = -1;
+    int ret, fd = -1;
 
     fd = open(DEV_PWM_NAME, O_RDONLY);
     if (fd == -1) {
@@ -773,9 +757,8 @@ STATIC int show_pwm_mode(struct npu_smi_operate_info *operate_info)
 
 STATIC int show_pwm_duty_ratio(struct npu_smi_operate_info *operate_info)
 {
-    int ret;
-    int fd = -1;
-    struct pwm_info pwm_operate_info = { 0 };
+    int ret, fd = -1;
+    struct pwm_info pwm_operate_info = {0};
 
     fd = open(DEV_PWM_NAME, O_RDONLY);
     if (fd == -1) {
@@ -845,9 +828,9 @@ STATIC int topo_read_pcie_config_data(struct topo_pcie_id *pcie_id, unsigned cha
     char cfg_file_path[NPU_MAX_LENTH] = {0};
     char real_conf_path[PATH_MAX + 1] = {0};
 
-    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1,
-        "%s/%04x:%02x:%02x.%1u/config", SYS_BUS_PCI_DEVICE_PATH, pcie_id->domain,
-        pcie_id->bdf_busid, pcie_id->bdf_deviceid, pcie_id->bdf_funcid);
+    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1, "%s/%04x:%02x:%02x.%1u/config",
+                     SYS_BUS_PCI_DEVICE_PATH, pcie_id->domain, pcie_id->bdf_busid, pcie_id->bdf_deviceid,
+                     pcie_id->bdf_funcid);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to snprintf_s. ret is %d\n", ret);
         return NPU_ERR_CODE_SECURE_FUN_FAIL;
@@ -864,14 +847,14 @@ STATIC int topo_read_pcie_config_data(struct topo_pcie_id *pcie_id, unsigned cha
         return NPU_ERR_CODE_FILE_OPERATE_FAIL;
     }
 
-    if (fgets((char*)data, data_len, fp) == NULL) {
+    if (fgets((char *)data, data_len, fp) == NULL) {
         (void)fclose(fp);
         fp = NULL;
         return NPU_ERR_CODE_FILE_OPERATE_FAIL;
     }
 
-    if (strlen((char*)data) < ((unsigned int)data_len - 1)) {
-        gplog(LOG_INFO, "non-root users have low read permission. len is %zu", strlen((char*)data));
+    if (strlen((char *)data) < ((unsigned int)data_len - 1)) {
+        gplog(LOG_INFO, "non-root users have low read permission. len is %zu", strlen((char *)data));
     }
 
     (void)fclose(fp);
@@ -884,7 +867,7 @@ STATIC int topo_get_config_bytes(unsigned char *config, int offset, int len, uns
     int i;
     *output = 0;
 
-    if (offset + len >= TOPO_PCIE_CONFIG_SPACE_LEN || (unsigned int)len > sizeof(int)) {
+    if (offset < 0 || offset + len >= TOPO_PCIE_CONFIG_SPACE_LEN || (unsigned int)len > sizeof(int)) {
         gplog(LOG_ERR, "offset is out of range. offset is %d, len is %d", offset, len);
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
@@ -902,8 +885,7 @@ STATIC int topo_get_pcie_cfg_info_by_pcie_id(struct topo_pcie_id *pcie_id, struc
     int ret;
     unsigned char config[TOPO_PCIE_CONFIG_SPACE_LEN] = {0};
     unsigned char pci_cap_offset;
-    unsigned int lnk_cap = 0;
-    unsigned int lnk_sta = 0;
+    unsigned int lnk_cap = 0, lnk_sta = 0;
 
     ret = topo_read_pcie_config_data(pcie_id, config, TOPO_PCIE_CONFIG_SPACE_LEN);
     if (ret != NPU_OK) {
@@ -948,9 +930,9 @@ STATIC int topo_get_numa_node_by_pcie_id(struct topo_pcie_id *pcie_id, struct to
     char cfg_file_path[NPU_MAX_LENTH] = {0};
     char content[TOPO_INFO_MAX_LENTH] = {0};
 
-    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1,
-        "%s/%04x:%02x:%02x.%1u/local_cpulist", SYS_BUS_PCI_DEVICE_PATH, pcie_id->domain,
-        pcie_id->bdf_busid, pcie_id->bdf_deviceid, pcie_id->bdf_funcid);
+    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1, "%s/%04x:%02x:%02x.%1u/local_cpulist",
+                     SYS_BUS_PCI_DEVICE_PATH, pcie_id->domain, pcie_id->bdf_busid, pcie_id->bdf_deviceid,
+                     pcie_id->bdf_funcid);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to snprintf_s. ret is %d", ret);
         return NPU_ERR_CODE_SECURE_FUN_FAIL;
@@ -962,9 +944,9 @@ STATIC int topo_get_numa_node_by_pcie_id(struct topo_pcie_id *pcie_id, struct to
         return ret;
     }
 
-    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1,
-        "%s/%04x:%02x:%02x.%1u/numa_node", SYS_BUS_PCI_DEVICE_PATH, pcie_id->domain,
-        pcie_id->bdf_busid, pcie_id->bdf_deviceid, pcie_id->bdf_funcid);
+    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1, "%s/%04x:%02x:%02x.%1u/numa_node",
+                     SYS_BUS_PCI_DEVICE_PATH, pcie_id->domain, pcie_id->bdf_busid, pcie_id->bdf_deviceid,
+                     pcie_id->bdf_funcid);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to snprintf_s. ret is %d", ret);
         return NPU_ERR_CODE_SECURE_FUN_FAIL;
@@ -993,8 +975,8 @@ STATIC int topo_get_pcie_affinity_cpu_info_by_device_id(int numa_node, char *aff
     int ret;
     char cfg_file_path[NPU_MAX_LENTH] = {0};
 
-    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1,
-        "/sys/devices/system/node/node%d/cpulist", numa_node);
+    ret = snprintf_s(cfg_file_path, NPU_MAX_LENTH, NPU_MAX_LENTH - 1, "/sys/devices/system/node/node%d/cpulist",
+                     numa_node);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to snprintf_s. ret is %d", ret);
         return NPU_ERR_CODE_SECURE_FUN_FAIL;
@@ -1028,8 +1010,7 @@ STATIC int topo_check_dbf_name(char *dbf_name, bool *is_match)
 
 STATIC int topo_get_list_dir(char *dir_name, char pcie_dir_list[PCIE_NUM_MAX][PCIE_NAME_LENTH])
 {
-    int ret = 0;
-    int i = 0;
+    int ret = 0, i = 0;
     bool is_match = false;
     struct dirent *ptr = NULL;
 
@@ -1069,9 +1050,8 @@ STATIC int topo_get_pcie_dev_info_from_dbf(char *dbf_name, struct topo_pcie_info
         gplog(LOG_ERR, "topo_check_dbf_name failed. dbf_name is %s, ret is %d", dbf_name, ret);
     }
 
-    ret = sscanf_s(dbf_name, "%04x:%02x:%02x.%1u",
-        &pcie_dev_info->pcie_id.domain, &pcie_dev_info->pcie_id.bdf_busid,
-        &pcie_dev_info->pcie_id.bdf_deviceid, &pcie_dev_info->pcie_id.bdf_funcid);
+    ret = sscanf_s(dbf_name, "%04x:%02x:%02x.%1u", &pcie_dev_info->pcie_id.domain, &pcie_dev_info->pcie_id.bdf_busid,
+                   &pcie_dev_info->pcie_id.bdf_deviceid, &pcie_dev_info->pcie_id.bdf_funcid);
     if (ret <= 0) {
         gplog(LOG_ERR, "failed to sscanf_s. dbf_name is %s, ret is %d", dbf_name, ret);
         return NPU_ERR_CODE_SECURE_FUN_FAIL;
@@ -1101,8 +1081,7 @@ STATIC int topo_get_pcie_dev_info_from_dbf(char *dbf_name, struct topo_pcie_info
 /* 读取系统中的所有pcie设备信息，然后保存起来 */
 STATIC int topo_pcie_init(void)
 {
-    int ret;
-    int i;
+    int i, ret;
     char pcie_dir_list[PCIE_NUM_MAX][PCIE_NAME_LENTH] = {0};
     g_pcie_dev_info_list.prev_pcie_info = &g_pcie_dev_info_list;
     g_pcie_dev_info_list.next_pcie_info = &g_pcie_dev_info_list;
@@ -1183,7 +1162,7 @@ STATIC struct topo_pcie_info *topo_find_pice_info_from_primary_bus(int primary_b
 }
 
 STATIC void topo_pcie_id_assignment(struct dcmi_pcie_info_all *topo_dcmi_pcie_info,
-    struct topo_pcie_info *pcie_dev_info_chain)
+                                    struct topo_pcie_info *pcie_dev_info_chain)
 {
     pcie_dev_info_chain->pcie_id.domain = (unsigned int)(topo_dcmi_pcie_info->domain);
     pcie_dev_info_chain->pcie_id.bdf_busid = topo_dcmi_pcie_info->bdf_busid;
@@ -1194,7 +1173,7 @@ STATIC void topo_pcie_id_assignment(struct dcmi_pcie_info_all *topo_dcmi_pcie_in
 STATIC int topo_get_full_pcie_chain(struct topo_pcie_info *pcie_dev_info_chain)
 {
     unsigned int loop;
-    unsigned int max_loop = 0xffff;
+    unsigned int max_loop = TOPO_MAX_LOOP_COUNT;
     unsigned int primary_bus = 0;
     struct topo_pcie_info *tmp_pcie_dev_info = NULL;
 
@@ -1260,7 +1239,7 @@ STATIC int topo_get_pcie_chain_by_card_id(int dev_id, struct topo_pcie_info *pci
     }
 
     ret = topo_get_pcie_affinity_cpu_info_by_device_id(pcie_dev_info_chain->numa_node,
-        pcie_dev_info_chain->affinity_cpu);
+                                                       pcie_dev_info_chain->affinity_cpu);
     if (ret != NPU_OK) {
         gplog(LOG_ERR, "failed to get pcie affinity cpu info by device id. ret is %d", ret);
         return ret;
@@ -1283,9 +1262,9 @@ STATIC int topo_get_pcie_chain_by_card_id(int dev_id, struct topo_pcie_info *pci
 STATIC bool topo_is_same_pci_device(struct topo_pcie_info *device_a, struct topo_pcie_info *device_b)
 {
     return (device_a->pcie_id.domain == device_b->pcie_id.domain) &&
-        (device_a->pcie_id.bdf_busid == device_b->pcie_id.bdf_busid) &&
-        (device_a->pcie_id.bdf_deviceid == device_b->pcie_id.bdf_deviceid) &&
-        (device_a->pcie_id.bdf_funcid == device_b->pcie_id.bdf_funcid);
+           (device_a->pcie_id.bdf_busid == device_b->pcie_id.bdf_busid) &&
+           (device_a->pcie_id.bdf_deviceid == device_b->pcie_id.bdf_deviceid) &&
+           (device_a->pcie_id.bdf_funcid == device_b->pcie_id.bdf_funcid);
 }
 
 STATIC int hal_to_npu_topo_type(int hal_topo_type)
@@ -1334,9 +1313,8 @@ STATIC void query_topo_type_1980b(int row, int col, struct topo_info *topo_opera
     }
 
 #ifndef NPU_SMI_V2
-    ret = halGetPairPhyDevicesInfo(topo_operate_info->device_id_list[row],
-                                   topo_operate_info->device_id_list[col],
-                                   0, &value);
+    ret = halGetPairPhyDevicesInfo(topo_operate_info->device_id_list[row], topo_operate_info->device_id_list[col], 0,
+                                   &value);
 #else
     ret = dcmiv2_get_chip_phy_id_by_dev_id(topo_operate_info->device_id_list[row], &phyid1);
     if (ret != DCMI_OK) {
@@ -1363,9 +1341,9 @@ STATIC void query_topo_type_1980b(int row, int col, struct topo_info *topo_opera
 STATIC void query_topo_type_1980_server(int row, int col, struct topo_info *topo_operate_info)
 {
     if (((topo_operate_info->device_id_list[row] < TYPE_910_SERVER) &&
-        (topo_operate_info->device_id_list[col] < TYPE_910_SERVER)) ||
+         (topo_operate_info->device_id_list[col] < TYPE_910_SERVER)) ||
         ((topo_operate_info->device_id_list[row] >= TYPE_910_SERVER) &&
-        (topo_operate_info->device_id_list[col] >= TYPE_910_SERVER))) {
+         (topo_operate_info->device_id_list[col] >= TYPE_910_SERVER))) {
         topo_operate_info->topo_type_matrix[row][col] = TOPO_TYPE_HCCS;
     } else {
         topo_operate_info->topo_type_matrix[row][col] = TOPO_TYPE_SYS;
@@ -1385,7 +1363,7 @@ STATIC void query_topo_type(int row, int col, struct topo_pcie_info *pcie_info, 
 
     if (pcie_info[row].numa_node != pcie_info[col].numa_node) {
         if (npu_board_type_is_server()) {
-            (void)dcmi_get_npu_work_mode(0, (unsigned char*)&work_mode);
+            (void)dcmi_get_npu_work_mode(0, (unsigned char *)&work_mode);
             if (work_mode == NPU_SMP_WORK_MODE) {
                 query_topo_type_1980_server(row, col, topo_operate_info);
                 return;
@@ -1406,9 +1384,10 @@ STATIC void query_topo_type(int row, int col, struct topo_pcie_info *pcie_info, 
 }
 
 STATIC void npu_caculate_device_topo_matrix(struct topo_pcie_info *pcie_dev_info_chain, int size,
-    struct topo_info *topo_operate_info)
+                                            struct topo_info *topo_operate_info)
 {
     int row, col;
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
 
     for (row = 0; (row < topo_operate_info->device_count) && (row < size); row++) {
         for (col = 0; (col < topo_operate_info->device_count) && (col < size); col++) {
@@ -1416,8 +1395,7 @@ STATIC void npu_caculate_device_topo_matrix(struct topo_pcie_info *pcie_dev_info
                 topo_operate_info->topo_type_matrix[row][col] = topo_operate_info->topo_type_matrix[col][row];
             }
 
-            if (dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-                dcmi_board_chip_type_is_ascend_950()) {
+            if (feature_map != NULL && feature_map->is_topo_type_new) {
                 query_topo_type_1980b(row, col, topo_operate_info);
             } else {
                 query_topo_type(row, col, pcie_dev_info_chain, topo_operate_info);
@@ -1426,191 +1404,261 @@ STATIC void npu_caculate_device_topo_matrix(struct topo_pcie_info *pcie_dev_info
     }
 }
 
-
-STATIC int match_ens_pattern(const char *str)
+STATIC int get_nic_slot_id(const char *interface_name, int *slot_id)
 {
-    // 空指针检查
-    if (str == NULL) {
-        return -1;
+    if (interface_name == NULL || slot_id == NULL) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+    char path[DCMI_PATH_BUF_SIZE] = {0};
+    unsigned int slot_value = 0;
+
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "/sys/class/net/%s/slot_id", interface_name) < 0) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    regex_t regex;
-    regmatch_t matches[2];  // 0是整个匹配，1是第一个捕获组
-    int ret;
-    char pattern[] = "^ens([0-9]).*";  // 使用捕获组获取数字
-    
-    // 编译正则表达式
-    ret = regcomp(&regex, pattern, REG_EXTENDED);
-    if (ret) {
-        fprintf(stderr, "无法编译正则表达式\n");
-        return -1;
-    }
-    
-    // 执行匹配
-    ret = regexec(&regex, str, REGEX_MATCH_NUM, matches, 0);
-    if (ret == 0) {
-        // 成功匹配，提取捕获组中的数字
-        if (matches[1].rm_so != -1) {  // 确保捕获组匹配成功
-            char num_str[2] = {0};
-            ret = strncpy_s(num_str, sizeof(num_str), str + matches[1].rm_so,
-                matches[1].rm_eo - matches[1].rm_so);
-            if (ret != 0) {
-                regfree(&regex);
-                return -1;
-            }
-            int num = atoi(num_str);
-            regfree(&regex);
-            return num;
+    if (dcmi_read_hex_value_by_path(path, &slot_value) != NPU_OK) {
+        if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "/sys/class/net/%s/device/slot_id", interface_name) < 0) {
+            return NPU_ERR_CODE_INVALID_PARAMETER;
+        }
+
+        if (dcmi_read_hex_value_by_path(path, &slot_value) != NPU_OK) {
+            return NPU_ERR_CODE_INVALID_PARAMETER;
         }
     }
-    
-    regfree(&regex);
-    return -1;  // 匹配失败
+
+    *slot_id = (int)slot_value;
+    return NPU_OK;
 }
 
-STATIC void find_interfaces(char interfaces[][NIC_NAME_LEN])
+STATIC bool is_hw_1825_nic(const char *if_name)
 {
-    FILE *fp;
-    char buffer[1024]; // 设置较大的1024以接收网卡信息
-    char tempInterfaces[NIC_NAME_LEN];
-    int ret;
+    if (if_name == NULL) {
+        return false;
+    }
+    char path[DCMI_PATH_BUF_SIZE] = {0};
+    unsigned int vendor_id = 0;
+    unsigned int device_id = 0;
 
-    ret = memset_s(interfaces, NIC_PORT_NUM * NIC_NAME_LEN, 0, NIC_PORT_NUM * NIC_NAME_LEN);
-    if (ret != 0) {
-        return;
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "/sys/class/net/%s/device/vendor", if_name) < 0) {
+        return false;
     }
 
-    // 执行命令并读取输出
-    fp = popen("ifconfig | grep 'flags'", "r");
-    if (fp == NULL) {
-        gplog(LOG_ERR, "Failed to run command");
-        return;
+    if (dcmi_read_hex_value_by_path(path, &vendor_id) != NPU_OK) {
+        return false;
     }
-    // 读取输出并处理
-    while (fgets(buffer, sizeof(buffer), fp) != NULL) {
-        char *colon_pos = strchr(buffer, ':');
 
-        if (colon_pos == NULL) {
+    if (vendor_id != NIC_VENDOR_HW_PCIE && vendor_id != NIC_VENDOR_HW_UB) {
+        return false;
+    }
+
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "/sys/class/net/%s/device/device", if_name) < 0) {
+        return false;
+    }
+
+    if (dcmi_read_hex_value_by_path(path, &device_id) != NPU_OK) {
+        return false;
+    }
+
+    if (device_id != NIC_DEVICE_1825_PCIE && device_id != NIC_DEVICE_1825_UB) {
+        return false;
+    }
+
+    return true;
+}
+
+int get_nic_list_from_sys(nic_info_t nic_list[], int *nic_count)
+{
+    DIR *dir = NULL;
+    struct dirent *entry = NULL;
+
+    if (nic_list == NULL || nic_count == NULL) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    dir = opendir("/sys/class/net");
+    if (dir == NULL) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    int count = 0;
+    while ((entry = readdir(dir)) != NULL) {
+        if ((entry->d_type != DT_LNK) && (entry->d_type != DT_DIR)) {
             continue;
         }
 
-        // 计算网卡名称长度
-        size_t name_len = colon_pos - buffer;
-        if (name_len >= NIC_NAME_LEN) {
-            name_len = NIC_NAME_LEN - 1;
-        }
-
-        ret = strncpy_s(tempInterfaces, sizeof(tempInterfaces), buffer, name_len);
-        if (ret != 0) {
+        if (!is_hw_1825_nic(entry->d_name)) {
             continue;
         }
-        tempInterfaces[name_len] = '\0';  // 确保字符串终止
 
-        int num = match_ens_pattern(tempInterfaces);
-        if (num != -1 && num < NIC_PORT_NUM) {
-            // 复制网卡名称到数组
-            ret = strncpy_s(interfaces[num], NIC_NAME_LEN, tempInterfaces, name_len);
-            if (ret != 0) {
-                continue;
-            }
-            interfaces[num][name_len] = '\0';  // 确保字符串终止
+        if (count >= NIC_MAX_DEVICES) {
+            break;
         }
+
+        if (strncpy_s(nic_list[count].interface_name, sizeof(nic_list[count].interface_name), entry->d_name,
+                      sizeof(entry->d_name) - 1) != 0) {
+            continue;
+        }
+
+        nic_list[count].interface_name[sizeof(nic_list[count].interface_name) - 1] = '\0';
+        nic_list[count].pci_address[0] = '\0';
+        nic_list[count].port_id = -1;
+
+        if (get_nic_slot_id(entry->d_name, &nic_list[count].slot_id) != NPU_OK) {
+            nic_list[count].slot_id = -1;
+        }
+
+        count++;
     }
 
-    // 关闭管道
-    pclose(fp);
+    closedir(dir);
+    *nic_count = count;
+    return NPU_OK;
 }
 
-STATIC void set_nic_npu_topo(struct topo_info *topo_operate_info, int nic_idx)
+int match_npu_to_nic(struct topo_info *topo_operate_info, int nic_idx, int *matched_npu_indices)
 {
-    int col;
-    for (col = 0; col < NIC_NPU_RATIO; col++) {
-        int npu_idx = nic_idx * NIC_NPU_RATIO + col;
-        if (npu_idx < topo_operate_info->device_count) {
+    int matched_count = INVALID_MATCH_CNT;
+    int ret = 0, dev_id = 0;
+    unsigned int slot_divisor = 0, npu_slot_id = 0, chip_id = 0, nic_num = 0;
+
+    ret = dcmi_determine_nic_count(topo_operate_info->device_id_list[0], &nic_num);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Call dcmi_determine_nic_count failed. (dev_id=%d, ret=%d)",
+              topo_operate_info->device_id_list[0], ret);
+        return matched_count;
+    }
+    if (nic_num == 0) {
+        gplog(LOG_ERR, "NIC count is zero. (dev_id=%d)", topo_operate_info->device_id_list[0]);
+        return matched_count;
+    }
+
+    ret = dcmi_get_slot_divisor_by_topo(g_mainboard_info.mainboard_id, nic_num, &slot_divisor);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Call dcmi_get_slot_divisor_by_topo failed, ret = %d", ret);
+        return matched_count;
+    }
+
+    if (slot_divisor == 0) {
+        gplog(LOG_ERR, "slot_divisor is zero, nic_num=%u", nic_num);
+        return matched_count;
+    }
+
+    matched_count = 0;
+    for (int col = 0; col < topo_operate_info->device_count; col++) {
+        dev_id = topo_operate_info->device_id_list[col];
+        ret = dcmiv2_get_slot_id_and_chip_id_by_dev_id(dev_id, &npu_slot_id, &chip_id);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "Failed to get slot ID. (dev_id=%d, ret=%d)", dev_id, ret);
+            continue;
+        }
+
+        if ((npu_slot_id / slot_divisor) == (unsigned int)nic_idx) {
+            if (matched_count >= NIC_NPU_RATIO) {
+                gplog(LOG_ERR, "matched_npu_indices overflow. (matched_count=%d, NIC_NPU_RATIO=%d)", matched_count,
+                      NIC_NPU_RATIO);
+                break;
+            }
+            matched_npu_indices[matched_count++] = col;
+        }
+    }
+    return matched_count;
+}
+
+void set_nic_npu_topo(struct topo_info *topo_operate_info, int nic_idx, const int *npu_indices, int npu_count)
+{
+    int i;
+    if (nic_idx < 0 || nic_idx >= NIC_PORT_NUM) {
+        gplog(LOG_ERR, "nic_idx is out of range. nic_idx=%d, NIC_PORT_NUM=%d", nic_idx, NIC_PORT_NUM);
+        return;
+    }
+    for (i = 0; i < npu_count; i++) {
+        int npu_idx = npu_indices[i];
+        if (npu_idx >= 0 && npu_idx < topo_operate_info->device_count) {
             topo_operate_info->nic_topo_matrix[nic_idx][npu_idx] = TOPO_TYPE_UB;
         }
     }
 }
 
-STATIC void npu_nic_topo_matrix(struct topo_info *topo_operate_info)
+STATIC int dcmi_get_ub_cpu_affinity_info(struct topo_info *topo_operate_info)
 {
-    // 空指针检查
-    if (topo_operate_info == NULL) {
-        gplog(LOG_ERR, "topo_operate_info is NULL");
-        return;
+    char affinity_cpu[TOPO_INFO_MAX_LENTH] = {0};
+    int i, len, ret;
+
+    for (i = 0; i < topo_operate_info->device_count; i++) {
+        ret = dcmi_get_ub_cpu_affinity_by_device_id(topo_operate_info->device_id_list[i], affinity_cpu, &len);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "failed to dcmi_get_ub_cpu_affinity_by_device_id. (ret=%d)", ret);
+            return ret;
+        }
+
+        if (affinity_cpu[0] == '\0') {
+            gplog(LOG_ERR, "The affinity_cpu is empty.");
+            return DCMI_ERR_CODE_INVALID_PARAMETER;
+        }
+
+        ret = snprintf_s(topo_operate_info->affinity_cpu_info[i], TOPO_INFO_MAX_LENTH, TOPO_INFO_MAX_LENTH - 1, "%s",
+                         affinity_cpu);
+        if (ret <= 0) {
+            gplog(LOG_ERR, "snprintf_s failed. (ret=%d)", ret);
+            return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+        }
     }
 
-    int col, ret, nic_idx;
-    char interfaces[NIC_PORT_NUM][NIC_NAME_LEN] = {0};
-
-    // 初始化 NIC 拓扑矩阵为 NA (TOPO_TYPE_BUTT)
-    for (nic_idx = 0; nic_idx < NIC_PORT_NUM; nic_idx++) {
-        for (col = 0; col < topo_operate_info->device_count; col++) {
-            topo_operate_info->nic_topo_matrix[nic_idx][col] = TOPO_TYPE_BUTT;
-        }
-        // 初始化 NIC 名称为空
-        ret = memset_s(topo_operate_info->nic_name_list[nic_idx], NIC_NAME_LEN, 0, NIC_NAME_LEN);
-        if (ret != 0) {
-            return;
-        }
-    }
-
-    // 查找网卡信息
-    find_interfaces(interfaces);
-
-    // 填充 NIC 拓扑矩阵：NIC与NPU按顺序1对NIC_NPU_RATIO对应
-    // NIC0 -> NPU0-3, NIC1 -> NPU4-7, NIC2 -> NPU8-11, NIC3 -> NPU12-15
-    for (nic_idx = 0; nic_idx < NIC_PORT_NUM; nic_idx++) {
-        if (interfaces[nic_idx][0] == '\0') {
-            continue;
-        }
-        // 网卡存在，复制名称并设置为 UB
-        ret = strncpy_s(topo_operate_info->nic_name_list[nic_idx], NIC_NAME_LEN,
-            interfaces[nic_idx], NIC_NAME_LEN - 1);
-        if (ret != 0) {
-            continue;
-        }
-        topo_operate_info->nic_name_list[nic_idx][NIC_NAME_LEN - 1] = '\0';
-
-        // 设置对应的NIC_NPU_RATIO个NPU为UB
-        set_nic_npu_topo(topo_operate_info, nic_idx);
-    }
-
-    return;
+    return DCMI_OK;
 }
 
-STATIC int query_ascend_topo_info(struct topo_info *topo_operate_info,
-    struct topo_pcie_info *pcie_dev_info_chain, int size)
+STATIC int query_ascend_topo_info(struct topo_info *topo_operate_info, struct topo_pcie_info *pcie_dev_info_chain,
+                                  int size)
 {
-    int i;
-    int ret = 0;
+    int i, ret;
+    struct dcmi_port_info_data dev_port_info[NPU_MAX_COUNT] = {0};
+    unsigned int device_phy_id_list[NPU_MAX_COUNT] = {0};
 
     if (!(dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id))) {
         // 获取所有device的pcie链路
         for (i = 0; i < topo_operate_info->device_count; i++) {
             ret = topo_get_pcie_chain_by_card_id(topo_operate_info->device_id_list[i], &pcie_dev_info_chain[i]);
             if (ret != NPU_OK) {
-                gplog(LOG_ERR, "get pcie chain by device id failed. ret is %d", ret);
+                gplog(LOG_ERR, "get pcie chain by device id failed. (ret=%d)", ret);
                 return ret;
             }
         }
     }
- 
+
     // 计算topo关系
-    npu_caculate_device_topo_matrix(pcie_dev_info_chain, size, topo_operate_info);
+    if (dcmi_mainboard_is_a900_a5_ubx(g_mainboard_info.mainboard_id)) {
+        dcmiv2_query_topo_device_port_status(topo_operate_info->device_count, topo_operate_info->device_id_list,
+                                             dev_port_info);
+        dcmiv2_get_phy_id_list_from_dev_id_list(topo_operate_info->device_id_list, topo_operate_info->device_count,
+                                                device_phy_id_list);
+        dcmiv2_calculate_dev_ub_topo_matrix(topo_operate_info->device_count, dev_port_info, device_phy_id_list,
+                                            topo_operate_info->ub_topo_matrix);
+    } else {
+        npu_caculate_device_topo_matrix(pcie_dev_info_chain, size, topo_operate_info);
+    }
 
     // 计算NIC拓扑关系
-    npu_nic_topo_matrix(topo_operate_info);
+    if (is_topo_mainboard_id(g_mainboard_info.mainboard_id)) {
+        npu_nic_topo_matrix(topo_operate_info);
+    }
 
     if (!(dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id))) {
         // cpu 亲和性
         for (i = 0; i < topo_operate_info->device_count; i++) {
-            ret = snprintf_s(topo_operate_info->affinity_cpu_info[i],
-                TOPO_INFO_MAX_LENTH, TOPO_INFO_MAX_LENTH - 1, "%s", pcie_dev_info_chain[i].affinity_cpu);
+            ret = snprintf_s(topo_operate_info->affinity_cpu_info[i], TOPO_INFO_MAX_LENTH, TOPO_INFO_MAX_LENTH - 1,
+                             "%s", pcie_dev_info_chain[i].affinity_cpu);
             if (ret <= 0) {
-                gplog(LOG_ERR, "snprintf_s failed. ret is %d\n", ret);
+                gplog(LOG_ERR, "snprintf_s failed. (ret=%d)", ret);
                 return NPU_ERR_CODE_SECURE_FUN_FAIL;
             }
+        }
+    }
+
+    if (dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
+        ret = dcmi_get_ub_cpu_affinity_info(topo_operate_info);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "dcmi_get_ub_cpu_affinity_info failed. (ret=%d)", ret);
+            return dcmi_to_npu_error_code(ret);
         }
     }
 
@@ -1622,27 +1670,27 @@ int devdrv_get_host_phy_mach_flag(unsigned int dev_id, unsigned int *host_flag);
 // x86仅910A2、910A3、910A5场景支持虚拟机
 STATIC int rule_x86_vm_unsupported(unsigned int env_flag)
 {
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-        dcmi_board_chip_type_is_ascend_950()) && dcmi_is_x86() && env_flag == ENV_VIRTUAL) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if ((feature_map != NULL && !feature_map->support_x86_vm) && dcmi_is_x86() && env_flag == ENV_VIRTUAL) {
         printf("This command cannot be executed on a VM.\n");
         gplog(LOG_OP, "This command cannot be executed on a VM.\n");
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
-    return DCMI_OK;
+    return NPU_OK;
 }
- 
+
 // arm仅910A3、910A5场景支持虚拟机
 STATIC int rule_arm_vm_unsupported(unsigned int env_flag)
 {
-    if (!(dcmi_board_chip_type_is_ascend_910_93() || dcmi_board_chip_type_is_ascend_950()) &&
-        dcmi_is_arm() && env_flag == ENV_VIRTUAL) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if ((feature_map != NULL && !feature_map->support_arm_vm) && dcmi_is_arm() && env_flag == ENV_VIRTUAL) {
         printf("This command cannot be executed on a VM.\n");
         gplog(LOG_OP, "This command cannot be executed on a VM.\n");
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
-    return DCMI_OK;
+    return NPU_OK;
 }
- 
+
 // VM 容器不支持
 STATIC int rule_vm_container(unsigned int env_flag)
 {
@@ -1651,7 +1699,7 @@ STATIC int rule_vm_container(unsigned int env_flag)
         gplog(LOG_OP, "This command cannot be executed on a VM-based container.\n");
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
-    return DCMI_OK;
+    return NPU_OK;
 }
 
 STATIC int query_topo_permission_check()
@@ -1660,14 +1708,11 @@ STATIC int query_topo_permission_check()
     unsigned int env_flag = ENV_PHYSICAL;
 
     // 定义一个函数指针数组，元素是需要检查的规则函数
-    int (*const rule_functions[3])(unsigned int) = {
-        rule_x86_vm_unsupported,
-        rule_arm_vm_unsupported,
-        rule_vm_container
-    };
+    int (*const rule_functions[3])(unsigned int) = {rule_x86_vm_unsupported, rule_arm_vm_unsupported,
+                                                    rule_vm_container};
     const size_t num_rules = sizeof(rule_functions) / sizeof(rule_functions[0]);
 
-    // 虚拟机容器场景不支持
+    // 拦截虚拟机容器场景
     ret = dcmi_get_environment_flag(&env_flag);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "call dcmi_get_environment_flag failed. err is %d.", ret);
@@ -1681,16 +1726,16 @@ STATIC int query_topo_permission_check()
             return ret;
         }
     }
-    
+
     // 仅910A2、910A3、910A5支持x86
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-        dcmi_board_chip_type_is_ascend_950())) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && !feature_map->support_x86) {
         if (!dcmi_is_arm()) {
             gplog(LOG_ERR, "this api is not support x86");
             return NPU_ERR_CODE_NOT_SUPPORT;
         }
     }
- 
+
     return DCMI_OK;
 }
 
@@ -1716,7 +1761,7 @@ STATIC int topo_get_910_93_device_list(int *device_num, int *device_list, int li
 
     if (g_board_details.device_count > list_len) {
         gplog(LOG_ERR, "device_count is bigger than list_len. (device_count=[%d]; list_len=[%d]",
-            g_board_details.device_count, list_len);
+              g_board_details.device_count, list_len);
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
@@ -1739,18 +1784,14 @@ STATIC int topo_get_910_93_device_list(int *device_num, int *device_list, int li
 STATIC int topo_get_device_list(struct topo_info *topo_info)
 {
     int ret;
- 
+
     if (dcmi_board_chip_type_is_ascend_910_93()) {
         ret = topo_get_910_93_device_list(&topo_info->device_count, topo_info->device_id_list, MAX_CARD_NUM);
     } else {
-#ifndef NPU_SMI_V2
-        ret = dcmi_get_card_num_list(&topo_info->device_count, topo_info->device_id_list, MAX_CARD_NUM);
-#else
-        ret = dcmiv2_get_device_list(topo_info->device_id_list, &topo_info->device_count, MAX_CARD_NUM);
-#endif
+        ret = npu_get_card_list(topo_info->device_id_list, &topo_info->device_count, MAX_CARD_NUM);
         ret = dcmi_to_npu_error_code(ret);
     }
- 
+
     return ret;
 }
 
@@ -1836,7 +1877,7 @@ STATIC int show_ascend_sys_log_info(struct npu_smi_operate_info *operate_info)
     int card_msn_existed[MAX_CARD_NUM] = {0}; // 有日志落盘持久化进程的card id列表
     char cfg[SYS_LOG_MAX_CMD_LINE] = {0};
     char path[PATH_MAX + 1] = {0}; // 用户输入日志落盘的路径
- 
+
     ret = memset_s(card_msn_existed, sizeof(card_msn_existed), -1, sizeof(card_msn_existed));
     if (ret != NPU_OK) {
         gplog(LOG_ERR, "Call memset_s failed. err is %d", ret);
@@ -1865,7 +1906,7 @@ STATIC int show_ascend_sys_log_info(struct npu_smi_operate_info *operate_info)
         goto SYSLOG_DUMP_INFO;
     } else if (ret == DCMI_ERR_CODE_SYSLOG_CONFIG_ILLEGAL) {
         printf("ERROR: The configuration file has been maliciously modified, "
-                "please clear configuration and stop syslog collecting process first.\n");
+               "please clear configuration and stop syslog collecting process first.\n");
         return NPU_ERR_CODE_INNER_ERR;
     } else if (ret != DCMI_OK) {
         printf("Failed to show syslog dump mode.\n");
@@ -1874,15 +1915,15 @@ STATIC int show_ascend_sys_log_info(struct npu_smi_operate_info *operate_info)
 
     if (cfg[0] != '\0') {
         ret = sscanf_s(cfg, "/usr/local/bin/npu-smi set -t sys-log-dump -s %d -f %s", &gear, path, sizeof(path));
-        if (ret < 1) {  /* 解析失败 */
+        if (ret < 1) { /* 解析失败 */
             gplog(LOG_ERR, "sscanf_s failed. ret is %d", ret);
             return NPU_ERR_CODE_INNER_ERR;
         }
     }
 SYSLOG_DUMP_INFO:
     gplog(LOG_OP, "Query syslog info success.");
-    printf_syslog_dump_info(ret, persistence_enable, gear, path, card_msn_existed,
-                            sizeof(path) / sizeof(char), sizeof(card_msn_existed) / sizeof(int));
+    printf_syslog_dump_info(ret, persistence_enable, gear, path, card_msn_existed, sizeof(path) / sizeof(char),
+                            sizeof(card_msn_existed) / sizeof(int));
     return NPU_OK;
 }
 
@@ -1922,8 +1963,9 @@ static struct npu_operate_table_item g_query_common_info_table[] = {
     {CUSTOM_OP_CFG_RECOVER, show_ascend_customop_recover_state},
     {DEVICE_SHARE_CFG_RECOVER, show_ascend_device_share_config_recover_info},
     {MULTI_DIE_POLICY, show_card_multi_die_policy_info},
-    {MULTI_DIE_POLICY_CFG_RECOVER, show_ascend_multi_die_policy_config_recover_info}
-};
+    {MULTI_DIE_POLICY_CFG_RECOVER, show_ascend_multi_die_policy_config_recover_info},
+    {BF16_SATURATION_MODE, show_bf16_saturation_mode},
+    {INT_SATURATION_MODE, show_int_saturation_mode}};
 
 STATIC int query_common_info(struct npu_smi_operate_info *operate_info)
 {
@@ -1939,8 +1981,8 @@ STATIC int query_common_info(struct npu_smi_operate_info *operate_info)
     }
 
     bool check_result = ((ret != NPU_OK) && (operate_info->type != NPU_DEFAULT_VALUE) &&
-        (ret != NPU_ERR_CODE_OPER_NOT_PERMITTED) && (ret != NPU_ERR_CODE_NOT_SUPPORT) &&
-        (ret != NPU_ERR_CODE_INVALID_PARAMETER) && (ret != -EPERM));
+                         (ret != NPU_ERR_CODE_OPER_NOT_PERMITTED) && (ret != NPU_ERR_CODE_NOT_SUPPORT) &&
+                         (ret != NPU_ERR_CODE_INVALID_PARAMETER) && (ret != -EPERM));
     if (check_result) {
         printf("Failed to query \"%s\" info.\n", operate_info->stype);
     } else if (ret == NPU_ERR_CODE_NOT_SUPPORT) {
@@ -1992,11 +2034,11 @@ STATIC int npu_info_run(struct npu_smi_operate_info *operate_info)
     int query_defalut_flag = 1;
 
     struct npu_operate_table_item query_info_table[] = {
-        {operate_info->is_total, get_total_info},       // npu-smi info
-        {operate_info->is_watch, get_watch_info},       // npu-smi info watch
-        {operate_info->is_all, get_all_info},           // npu-smi info -l
-        {operate_info->is_mapping, get_mapping_info},   // npu-smi info -m
-        {query_defalut_flag, get_default_info}          // npu-smi info -t
+        {operate_info->is_total, get_total_info},     // npu-smi info
+        {operate_info->is_watch, get_watch_info},     // npu-smi info watch
+        {operate_info->is_all, get_all_info},         // npu-smi info -l
+        {operate_info->is_mapping, get_mapping_info}, // npu-smi info -m
+        {query_defalut_flag, get_default_info}        // npu-smi info -t
     };
 
     size_t table_index;
@@ -2016,6 +2058,10 @@ STATIC int npu_info_run(struct npu_smi_operate_info *operate_info)
 
 int check_env_info(struct npu_smi_operate_info *operate_info, int argc, char **argv)
 {
+    bool is_910_93 = dcmi_board_chip_type_is_ascend_910_93();
+    bool is_privileged = dcmi_check_run_in_privileged_docker();
+    bool is_910_93_privileged_docker = is_910_93 && is_privileged;
+
     if (type_need_check_root(argc, argv)) {
         gplog(LOG_OP, "This environment is not permitted to query this info.");
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
@@ -2027,8 +2073,9 @@ int check_env_info(struct npu_smi_operate_info *operate_info, int argc, char **a
         return NPU_ERR_CODE_OPER_NOT_PERMITTED;
     }
 
-    /* 非910B产品不支持在容器中查询info-vnpu */
-    if ((type_is_info_vnpu(argc, argv)) && (!dcmi_board_chip_type_is_ascend_910b()) && (npu_is_in_docker())) {
+    /* 仅910B、910_93特权容器支持在容器中查询info-vnpu */
+    if ((type_is_info_vnpu(argc, argv)) && (!dcmi_board_chip_type_is_ascend_910b()) && (npu_is_in_docker()) &&
+        (!is_910_93_privileged_docker)) {
         gplog(LOG_OP, "This device does not support querying info-vnpu.");
         printf("This command cannot be executed on a container.\n");
         return NPU_ERR_CODE_NOT_SUPPORT;
@@ -2042,7 +2089,7 @@ int npu_info_main(struct npu_smi_operate_info *operate_info, int argc, char **ar
 
 #ifdef _WIN32
     ret = user_egid_check();
-    if (ret != NPU_OK) {  // windows下，海思接口要求管理员权限，此处对权限进行检测。
+    if (ret != NPU_OK) { // windows下，海思接口要求管理员权限，此处对权限进行检测。
         return ret;
     }
 #endif
@@ -2147,17 +2194,17 @@ int show_card_multi_die_policy_info(struct npu_smi_operate_info *operate_info)
 {
     int ret;
     enum dcmi_multi_die_policy policy = 0;
- 
+
     if (operate_info->has_id) {
         printf("This command does not support entering card id.\n");
         gplog(LOG_ERR, "This command does not support entering card id.");
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
- 
+
     ret = dcmi_get_multi_die_policy(&policy);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_multi_die_policy failed. err is %d", ret);
- 
+
         if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
             printf("This device does not support querying %s.\n", operate_info->stype);
             ret = DCMI_OK;
@@ -2169,6 +2216,6 @@ int show_card_multi_die_policy_info(struct npu_smi_operate_info *operate_info)
         return dcmi_to_npu_error_code(ret);
     }
     printf("\t%-30s : %s\n", "Multi_die policy",
-        (policy == DCMI_MULTI_DIE_UNION_POLICY) ? "UNION_POLICY" : "INDEP_POLICY");
+           (policy == DCMI_MULTI_DIE_UNION_POLICY) ? "UNION_POLICY" : "INDEP_POLICY");
     return NPU_OK;
 }

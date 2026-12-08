@@ -47,7 +47,7 @@ DCMI_TOPO_TYPE_SIO, // Indicates connection through the SIO bus.
 DCMI_TOPO_TYPE_HCCS_SW, // Indicates the HCCS connection through a switch.
 DCMI_TOPO_TYPE_UB, // Indicates connection over UB.
 DCMI_TOPO_TYPE_BUTT, // The mapping is unknown.
-DCMI_TOPO_TYOE_MAX,
+DCMI_TOPO_TYPE_MAX,
 };</pre>
 </div>
 </td>

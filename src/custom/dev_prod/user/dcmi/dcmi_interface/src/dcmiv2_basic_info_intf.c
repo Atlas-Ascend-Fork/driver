@@ -18,6 +18,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -32,6 +33,7 @@
 #include "dcmi_inner_info_get.h"
 #include "dcmi_permission_judge.h"
 #include "dcmi_environment_judge.h"
+#include "dcmi_attribute_set.h"
 #include "dcmi_basic_info_intf.h"
 
 #if defined DCMI_VERSION_2
@@ -49,7 +51,7 @@ static int dcmiv2_check_type_para_vaild(int dev_id, int *card_id, int *device_id
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -140,7 +142,7 @@ int dcmiv2_get_device_elabel_info(int dev_id, struct dcmi_elabel_info *elabel_in
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -158,14 +160,7 @@ int dcmiv2_get_device_elabel_info(int dev_id, struct dcmi_elabel_info *elabel_in
     }
 
     if (device_type == NPU_TYPE) {
-        if (dcmi_board_chip_type_is_ascend_310b()) {
-            dcmi_set_i2c_dev_name(I2C9_DEV_NAME); // 模组elabel的iic设备名称
-            return dcmi_i2c_get_npu_device_elable_info(card_id, elabel_info);
-        } else if (dcmi_board_chip_type_is_ascend_950()) {
-            return dcmi_ao_get_npu_device_elabel_info(card_id, device_id, elabel_info);
-        } else {
-            return dcmi_get_npu_device_elable_info(card_id, device_id, elabel_info);
-        }
+        return dcmi_ao_get_npu_device_elabel_info(card_id, device_id, elabel_info);
     } else if (device_type == MCU_TYPE) {
         return dcmi_mcu_get_device_elabel_info(card_id, elabel_info);
 #ifndef _WIN32
@@ -178,6 +173,37 @@ int dcmiv2_get_device_elabel_info(int dev_id, struct dcmi_elabel_info *elabel_in
     }
 }
 
+int dcmiv2_get_id_from_elabel(int dev_id, unsigned int *id_info, unsigned char item_id)
+{
+    int err, card_id, device_id;
+    unsigned long id_elabel = 0;
+
+    if (id_info == NULL) {
+        gplog(LOG_ERR, "id_info is invalid.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (!dcmi_board_chip_type_is_ascend_950()) {
+        gplog(LOG_OP, "This product does not support this api.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    err = dcmiv2_inner_get_card_id_device_id_from_logicid(&card_id, &device_id, dev_id);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "dcmiv2_inner_get_card_id_device_id_from_logicid failed. (ret=%d, dev_id=%d).", err, dev_id);
+        return err;
+    }
+
+    err = dcmi_ao_get_elabel_info(card_id, device_id, item_id, (char *)(&id_elabel), sizeof(unsigned long));
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_ao_get_elabel_info get id_info failed.(ret=%d, dev_id=%d).", err, dev_id);
+        return err;
+    }
+
+    *id_info = (unsigned int)id_elabel;
+    return DCMI_OK;
+}
+
 int dcmiv2_get_device_board_info(int dev_id, struct dcmi_board_info *board_info)
 {
     int err, card_id, device_id;
@@ -188,7 +214,7 @@ int dcmiv2_get_device_board_info(int dev_id, struct dcmi_board_info *board_info)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -237,7 +263,7 @@ int dcmiv2_get_device_pcie_info(int dev_id, struct dcmi_pcie_info_all *pcie_info
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -312,7 +338,7 @@ int dcmiv2_get_device_chip_info(int dev_id, struct dcmi_chip_info_v2 *chip_info)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -357,7 +383,7 @@ int dcmiv2_get_driver_version(char *driver_ver, unsigned int len)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -417,7 +443,7 @@ int dcmiv2_get_dcmi_version(char *dcmi_ver, unsigned int len)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -446,7 +472,7 @@ int dcmiv2_get_device_die_id(int dev_id, enum dcmi_die_type input_type, struct d
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -491,7 +517,7 @@ int dcmiv2_get_all_device_count(int *all_device_count)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -548,7 +574,7 @@ int dcmiv2_set_device_info(int dev_id, enum dcmi_main_cmd main_cmd, unsigned int
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -612,7 +638,7 @@ int dcmiv2_get_device_info(int dev_id, enum dcmi_main_cmd main_cmd, unsigned int
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -648,7 +674,7 @@ int dcmiv2_get_device_mac_cnt(int dev_id, int *count)
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -690,7 +716,7 @@ int dcmiv2_get_device_component_static_version(int dev_id, enum dcmi_component_t
         return err;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -721,7 +747,7 @@ STATIC int dcmi_get_and_check_firmware_version(int dev_id, unsigned char *firmwa
         return ret;
     }
 
-    /* 不兼容6.4以前的固件版本。避免出现 用的新驱动+固件先装新的，再装老的，这样 flash中还是新的，导致显示OK */
+    /* 拦截掉6.4以前的固件版本。避免出现 用的新驱动+固件先装新的，再装老的，这样 flash中还是新的，导致显示OK */
     if (strcmp((const char *)firmware_version, (const char *)COMPAT_VERSION_START_FW) < 0) {
         *compatibility = DCMI_COMPAT_NOK;
         return DCMI_OK;
@@ -768,7 +794,7 @@ int dcmiv2_get_device_compatibility(int dev_id, enum dcmi_device_compat *compati
     // 固件兼容性列表（从驱动version.info获取）
     unsigned char compat_list_fw[COMPAT_ITEM_SIZE_MAX] = {0};
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -828,7 +854,7 @@ int dcmiv2_get_computing_power_info(int dev_id, int type, struct dsmi_computing_
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -867,7 +893,7 @@ int dcmiv2_get_mainboard_id(int dev_id, unsigned int *mainboard_id)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -913,12 +939,12 @@ int dcmiv2_get_device_pcie_slot_id(int dev_id, int *pcie_slot)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    if (!(dcmi_board_type_is_card() || dcmi_board_type_is_server())) {
+    if (dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
         *pcie_slot = -1;
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -956,7 +982,7 @@ int dcmiv2_get_device_ub_slot_id(int dev_id, int *ub_slot)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!(dcmi_board_chip_type_is_ascend_950_pod())) {
+    if (!dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
         gplog(LOG_OP, "This product does not support this api.");
         *ub_slot = -1;
         return DCMI_ERR_CODE_NOT_SUPPORT;
@@ -989,7 +1015,7 @@ int dcmiv2_get_chip_phy_id_by_dev_id(int dev_id, unsigned int *phyid)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -999,6 +1025,32 @@ int dcmiv2_get_chip_phy_id_by_dev_id(int dev_id, unsigned int *phyid)
         gplog(LOG_ERR, "dsmi_get_phyid_from_logicid failed. (err=%d)", err);
     }
     return dcmi_convert_error_code(err);
+}
+
+int dcmiv2_get_phy_id_list_from_dev_id_list(int *device_id_list, int device_count, unsigned int *phy_id_list)
+{
+    int ret;
+    int i;
+
+    if (device_id_list == NULL || phy_id_list == NULL) {
+        gplog(LOG_ERR, "input para device_id_list or phy_id_list is NULL.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (device_count <= 0) {
+        gplog(LOG_ERR, "input para device_count is invalid, device_count is %d.", device_count);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (i = 0; i < device_count; i++) {
+        ret = dcmiv2_get_chip_phy_id_by_dev_id(device_id_list[i], &phy_id_list[i]);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "Get phy_id by dev_id failed. (dev_id=%d)", device_id_list[i]);
+            return ret;
+        }
+    }
+
+    return DCMI_OK;
 }
 
 int dcmiv2_get_dev_id_by_chip_phy_id(int phyid, unsigned int *dev_id)
@@ -1011,7 +1063,7 @@ int dcmiv2_get_dev_id_by_chip_phy_id(int phyid, unsigned int *dev_id)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1057,11 +1109,6 @@ int dcmiv2_get_device_list(int *device_list, int *device_cnt, int list_len)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (g_board_details.device_count > list_len) {
-        gplog(LOG_ERR, "device_count is bigger than list_len.");
-        return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
     card_id_curr = device_list;
     for (num_id = 0; num_id < g_board_details.card_count; num_id++) {
         card_info = &g_board_details.card_info[num_id];
@@ -1095,7 +1142,7 @@ int dcmiv2_get_device_voltage(int dev_id, unsigned int *voltage)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1131,7 +1178,7 @@ int dcmiv2_get_device_temperature(int dev_id, int *temperature)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1168,7 +1215,7 @@ int dcmiv2_get_device_board_id(int dev_id, unsigned int *board_id)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1208,7 +1255,7 @@ int dcmiv2_get_device_component_cnt(int dev_id, unsigned int *component_count)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1248,7 +1295,7 @@ int dcmiv2_get_device_component_list(int dev_id, enum dcmi_component_type *compo
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1286,7 +1333,7 @@ int dcmiv2_get_slot_id_and_chip_id_by_dev_id(int dev_id, unsigned int *slot_id, 
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1309,47 +1356,48 @@ int dcmiv2_get_slot_id_and_chip_id_by_dev_id(int dev_id, unsigned int *slot_id, 
     return DCMI_OK;
 }
 
+int dcmiv2_get_slot_id_by_dev_id(int dev_id, int *slot)
+{
+    unsigned int slot_id = 0;
+    unsigned int chip_id = 0;
+    int err;
+
+    if (slot == NULL) {
+        gplog(LOG_ERR, "input slot is invalid.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    err = dcmiv2_get_slot_id_and_chip_id_by_dev_id(dev_id, &slot_id, &chip_id);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "Call dcmiv2_get_slot_id_and_chip_id_by_dev_id failed. (ret=%d)", err);
+        return err;
+    }
+
+    *slot = (int)slot_id;
+    return DCMI_OK;
+}
+
 int dcmiv2_get_dev_id_by_slot_id_and_chip_id(unsigned int slot_id, unsigned int chip_id, int *dev_id)
 {
     int err;
-    struct dcmi_card_info *card_info = NULL;
-    int device_list[MAX_CARD_NUM];
-    int device_cnt = 0;
 
     if (dev_id == NULL) {
         gplog(LOG_ERR, "dev_id is NULL");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    err = dcmiv2_get_device_list(device_list, &device_cnt, MAX_CARD_NUM);
+    err = dcmiv2_get_device_logic_id(dev_id, slot_id, chip_id);
     if (err != DCMI_OK) {
-        gplog(LOG_ERR, "dcmiv2_get_device_list failed. err is %d.", err);
+        gplog(LOG_ERR, "dcmiv2_get_device_logic_id failed. (slot_id=%d, chip_id=%d, err=%d)", slot_id, chip_id, err);
         return err;
     }
-    for (int i = 0; i < device_cnt; i++) {
-        err = dcmi_get_card_info(device_list[i], &card_info);
-        if (err != DCMI_OK) {
-            gplog(LOG_ERR, "dcmi_get_card_info failed. err is %d.", err);
-            return err;
-        }
-        if (card_info->slot_id != slot_id) {
-            continue;
-        }
-        for (int j = 0; j < card_info->device_count; j++) {
-            if (card_info->device_info[j].chip_slot == chip_id) {
-                *dev_id = card_info->device_info[j].logic_id;
-                gplog(LOG_INFO, "Get dev_id %u by slot_id %u, chip_id %u.", *dev_id, slot_id, chip_id);
-                return DCMI_OK;
-            }
-        }
-    }
-    gplog(LOG_ERR, "Can not find dev_id by slot_id %u, chip_id %u.", slot_id, chip_id);
-    return DCMI_ERR_CODE_INVALID_PARAMETER;
+    gplog(LOG_INFO, "Get dev_id %d by slot_id %u, chip_id %u.", *dev_id, slot_id, chip_id);
+    return DCMI_OK;
 }
 
 int dcmiv2_get_group_intra_id_by_dev_id(int dev_id, unsigned int *group_intra_id)
@@ -1366,7 +1414,12 @@ int dcmiv2_get_group_intra_id_by_dev_id(int dev_id, unsigned int *group_intra_id
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
+        gplog(LOG_OP, "This product does not support this api.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    if (!dcmi_board_chip_type_is_ascend_950_card()) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1379,5 +1432,62 @@ int dcmiv2_get_group_intra_id_by_dev_id(int dev_id, unsigned int *group_intra_id
     }
 
     *group_intra_id = (unsigned char)buf;
+    return DCMI_OK;
+}
+
+int dcmiv2_get_device_board_info_ext(int dev_id, struct dcmi_board_info_v2 *board_info)
+{
+    int err, card_id, device_id;
+    struct dcmi_board_info npu_board_info;
+    char part_number[MAX_PART_NUMBER_LEN];
+    unsigned short buf_size = MAX_PART_NUMBER_LEN;
+
+    if (board_info == NULL) {
+        gplog(LOG_ERR, "board_info is invalid.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (!dcmi_board_chip_type_is_ascend_950()) {
+        gplog(LOG_OP, "This product does not support this api.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    err = dcmiv2_inner_get_card_id_device_id_from_logicid(&card_id, &device_id, dev_id);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "dcmiv2_inner_get_card_id_device_id_from_logicid failed. (ret=%d, dev_id=%d).", err, dev_id);
+        return err;
+    }
+
+    (void)memset_s(&npu_board_info, sizeof(npu_board_info), 0, sizeof(npu_board_info));
+    err = dcmi_get_npu_board_info(card_id, device_id, &npu_board_info);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_npu_board_info failed.(ret=%d, dev_id=%d).", err, dev_id);
+        return err;
+    }
+
+    board_info->board_id = npu_board_info.board_id;
+    board_info->pcb_id = npu_board_info.pcb_id;
+    board_info->bom_id = npu_board_info.bom_id;
+    board_info->slot_id = npu_board_info.slot_id;
+
+    (void)memset_s(part_number, sizeof(part_number), 0, sizeof(part_number));
+    err = dcmi_ao_get_elabel_info(card_id, device_id, ELABEL_ITEM_ID_950_ITEM, part_number, buf_size);
+    if (err != DCMI_OK || strlen(part_number) == 0) {
+        if (err != DCMI_OK) {
+            gplog(LOG_ERR, "dcmi_ao_get_elabel_info failed. err is %d.", err);
+        } else {
+            gplog(LOG_ERR, "dcmi_ao_get_elabel_info returned empty part_number.");
+        }
+
+        // 将 part_number 置为 "NA"
+        (void)strcpy_s(part_number, sizeof(part_number), "NA");
+    }
+
+    err = memcpy_s(board_info->part_number, MAX_PART_NUMBER_LEN, part_number, strlen(part_number));
+    if (err != EOK) {
+        gplog(LOG_ERR, "memcpy_s failed.(ret=%d, dev_id=%d).", err, dev_id);
+        return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+    }
+
     return DCMI_OK;
 }

@@ -8,12 +8,12 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include <linux/limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <sys/file.h>
 #include <unistd.h>
+#include <linux/limits.h>
 #include "securec.h"
 #include "dsmi_common_interface.h"
 #include "file_opt.h"
@@ -46,13 +46,8 @@ int tool_read_conf(int slot_id, const char *conf_name, char *conf_value, unsigne
     return FileReadCfg(CFGFILE_NAME, slot_id, conf_name, conf_value, len);
 }
 
-#ifndef ENABLE_BUILD_PRODUCT
-STATIC int tool_cfg_cmdline_recovery(struct command_context *ctx, const char *cmd_prefix,
-                                     int (*cmdline_recovery)(struct command_context *, const char *))
-#else
-EXPORT_FUNCTION int tool_cfg_cmdline_recovery(struct command_context *ctx, const char *cmd_prefix,
-                                              int (*cmdline_recovery)(struct command_context *, const char *))
-#endif
+int tool_cfg_cmdline_recovery(struct command_context *ctx, const char *cmd_prefix,
+                              int (*cmdline_recovery)(struct command_context *, const char *))
 {
     char line_buf[CONFLINE_LENGTH] = {0};
     FILE *fp = NULL;
@@ -155,10 +150,10 @@ STATIC int tool_inner_write_conf(const char *conf_path, const char *conf_name, c
     int ret, ret_val;
     FILE *fp = NULL;
 
-    if ((strlen(conf_path) > PATH_MAX) || (realpath(conf_path, real_conf_path) == NULL)) {
-        hccn_err("write path_len[%zu] > PATH_MAX or conf_path is invalid, err[%d]", strlen(conf_path), errno);
-        return -EINVAL;
-    }
+    CHK_PRT_RETURN(
+        (strlen(conf_path) > PATH_MAX) || (realpath(conf_path, real_conf_path) == NULL),
+        hccn_err("write path_len[%zu] > PATH_MAX or conf_path is invalid, err[%d]", strlen(conf_path), errno),
+        TOOL_ACCESS_CONF_FILE_ERR);
 
 #ifndef CONFIG_LLT
     fp = fopen(real_conf_path, "a+");
@@ -209,19 +204,19 @@ int tool_write_conf(int slot_id, const char *conf_name, const char *conf_value)
 
     if (conf_name == NULL || conf_value == NULL) {
         hccn_err("Input param is NULL.");
-        return -EINVAL;
+        return TOOL_OPERATE_CONF_FILE_ERR;
     }
 
     ret = sprintf_s(conf, CONFLINE_LENGTH, "%s_%d", conf_name, slot_id);
     if (ret <= 0) {
         hccn_err("conf str op failed! ret[%d] conf_name[%s] slot_id[%d]", ret, conf_name, slot_id);
-        return -ENOENT;
+        return TOOL_OPERATE_CONF_FILE_ERR;
     }
 
     ret = tool_inner_write_conf(CFGFILE_NAME, conf, conf_value);
     if (ret) {
         hccn_err("tool_inner_write_conf failed! ret[%d] conf[%s] conf_value[%s]", ret, conf, conf_value);
-        return ret;
+        return TOOL_OPERATE_CONF_FILE_ERR;
     }
     hccn_info("write conf[%s] realconf[%s] conf_value[%s]", conf, conf_name, conf_value);
 
@@ -234,7 +229,7 @@ bool tool_check_conf_udhcpc_enable(int slot_id)
     int ret;
 
     ret = tool_read_conf(slot_id, "udhcpc_enable", udhcpc_flag, sizeof(udhcpc_flag));
-    CHK_PRT_RETURN(ret == 0, hccn_info("[Ipv4]hccn.conf has udhcpc_enable flag"), true);
+    CHK_PRT_RETURN(ret == 0, hccn_info("[Ipv4]hccn.conf have udhcpc_enable flag"), true);
 
     return false;
 }
@@ -280,51 +275,52 @@ STATIC int handle_conf_to_file_proc_buf(FILE *fp, int op_type, char match_list[]
 int tool_update_conf(const char *cfg, int op_type, char match_list[][CONFLINE_LENGTH], int list_cnt)
 {
     char *file_buf = (char *)calloc(1, CONFILE_LENGTH);
+    char real_conf_path[PATH_MAX + 1] = {0};
     FILE *fp = NULL;
     int ret = 0;
 
-    CHK_PRT_RETURN(file_buf == NULL, hccn_err("no memory to update hccn.conf, malloc failed"), -ENOMEM);
+    CHK_PRT_RETURN(file_buf == NULL, hccn_err("no memory to update hccn.conf, malloc failed"),
+                   TOOL_OPERATE_CONF_FILE_ERR);
 
-#ifndef CONFIG_LLT
-    fp = fopen(CFGFILE_NAME, "r+");
+    if ((strlen(CFGFILE_NAME) > PATH_MAX) || (realpath(CFGFILE_NAME, real_conf_path) == NULL)) {
+        hccn_err("write path_len[%zu] > PATH_MAX or conf_path is invalid, err[%d]", strlen(CFGFILE_NAME), errno);
+        ret = TOOL_ACCESS_CONF_FILE_ERR;
+        goto free_buf;
+    }
+
+    fp = fopen(real_conf_path, "r+");
     if (fp == NULL) {
-        ret = errno;
-        hccn_err("open hccn.conf failed, errno:%d, file path=\"%s\"", ret, CFGFILE_NAME);
+        hccn_err("open hccn.conf failed, errno:%d, file path=\"%s\"", errno, CFGFILE_NAME);
+        ret = TOOL_OPERATE_CONF_FILE_ERR;
         goto free_buf;
     }
 
     if (flock(fileno(fp), LOCK_EX) != 0) {
-        ret = errno;
-        hccn_err("lock hccn.conf failed, errno:%d", ret);
+        hccn_err("lock hccn.conf failed, errno:%d", errno);
+        ret = TOOL_OPERATE_CONF_FILE_ERR;
         goto close_file;
     }
 
     ret = handle_conf_to_file_proc_buf(fp, op_type, match_list, list_cnt, file_buf);
-    if (ret != 0) {
-        goto out;
-    }
+    CHK_PRT_GOTO(ret != 0, ret = TOOL_OPERATE_CONF_FILE_ERR, out);
 
     if ((op_type == FILE_OPT_TYPE_APPEND_WRITE) || (op_type == FILE_OPT_TYPE_MATCH_REPLACES)) {
         ret = strcat_s(file_buf, CONFILE_LENGTH, cfg);
         if (ret != 0) {
             hccn_err("strcat hccn.conf failed, ret:%d, errno:%d", ret, errno);
-            ret = -EIO;
+            ret = TOOL_OPERATE_CONF_FILE_ERR;
             goto out;
         }
     }
 
     ret = ftruncate(fileno(fp), 0);
-    if (ret != 0) {
-        ret = errno;
-        hccn_err("truncate hccn.conf failed, ret:%d", ret);
-        goto out;
+    if (ret < 0) {
+        hccn_err("hccn.conf ftruncate failed! ret[%d] errno[%d]", ret, errno);
     }
     (void)fseek(fp, 0, SEEK_SET);
-    ret = fputs(file_buf, fp);
-    if (ret < 0) {
+    ret = (fputs(file_buf, fp) < 0) ? TOOL_OPERATE_CONF_FILE_ERR : 0;
+    if (ret != 0) {
         hccn_err("write hccn.conf failed, ret:%d", ret);
-    } else {
-        ret = 0;
     }
 out:
     if (flock(fileno(fp), LOCK_UN) != 0) {
@@ -332,7 +328,6 @@ out:
     }
 close_file:
     (void)fclose(fp);
-#endif
 free_buf:
     FREE_BUF(file_buf);
     return ret;
@@ -391,10 +386,10 @@ STATIC int hccn_inner_del_conf(const char *conf_path, const char *conf_name)
     int ret, ret_val;
     FILE *fp = NULL;
 
-    if ((strlen(conf_path) > PATH_MAX) || (realpath(conf_path, real_conf_path) == NULL)) {
-        hccn_err("delete path_len[%zu] > PATH_MAX or conf_path is invalid, err[%d]", strlen(conf_path), errno);
-        return -EINVAL;
-    }
+    CHK_PRT_RETURN(
+        (strlen(conf_path) > PATH_MAX) || (realpath(conf_path, real_conf_path) == NULL),
+        hccn_err("write path_len[%zu] > PATH_MAX or conf_path is invalid, err[%d]", strlen(conf_path), errno),
+        TOOL_ACCESS_CONF_FILE_ERR);
 
     fp = fopen(real_conf_path, "r+");
     if (fp == NULL) {
@@ -447,7 +442,7 @@ int tool_del_conf(int slot_id, const char *conf_name)
     ret = hccn_inner_del_conf(CFGFILE_NAME, conf);
     if (ret) {
         hccn_err("cfg_inner_del_conf failed! ret[%d] conf[%s]", ret, conf);
-        return ret;
+        return TOOL_OPERATE_CONF_FILE_ERR;
     }
 
     hccn_info("del conf[%s]", conf);
@@ -512,6 +507,24 @@ STATIC int tool_set_cfg_status(struct command_context *ctx, unsigned int status)
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_SET_CFG_STATUS, &info);
     CHK_PRT_RETURN(ret != 0, hccn_err("set cfg status failed, logic_id:%d ret:%d", ctx->npu_info.logic_id, ret), ret);
 
+    return 0;
+}
+
+STATIC int tool_set_uboe_port_en_init_flag(struct command_context *ctx, unsigned int flag)
+{
+// 装备场景uboe使能较晚，装备自行使能建链
+#ifndef ENABLE_EQUIPMENT
+    unsigned int cfg_flag_size = sizeof(unsigned int);
+    struct dsmi_info info = {0};
+    unsigned int size = 0;
+    int ret = 0;
+
+    DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)(&flag), cfg_flag_size, NULL, &size);
+
+    ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_SET_UBOE_PORT_EN_INIT_FLAG, &info);
+    CHK_PRT_RETURN(ret != 0,
+                   hccn_err("set uboe port en init flag failed, logic_id:%d ret:%d", ctx->npu_info.logic_id, ret), ret);
+#endif
     return 0;
 }
 
@@ -586,22 +599,25 @@ STATIC int tool_cfg_mtu_recovery(struct command_context *ctx)
 
 STATIC int tool_cfg_ip_udhcpc_recovery(struct command_context *ctx)
 {
-    char dhcp_res[OUTBUF_LEN_5120] = {0};
+    struct udhcpc_cmd_args udhcpc_args = {0};
     int slot_id = ctx->slot_id;
     int ret = 0;
+
+    if (tool_is_uboe_mainboard(ctx->npu_info.mainboard_id) != true) {
+        return 0;
+    }
 
     if (!tool_check_conf_udhcpc_enable(slot_id)) {
         return 0;
     }
 
-    ctx->result = dhcp_res;
-    ctx->cmd_args = NULL;
-    ret = tool_get_udhcpc_exec(ctx);
+    udhcpc_args.recovery_flag = true;
+    ctx->cmd_args = (char *)&udhcpc_args;
+    ret = tool_set_udhcpc_get_exec(ctx);
     if (ret != 0) {
         hccn_err("tool_cfg_ip_udhcpc_recovery failed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id);
     }
 
-    FREE_BUF(ctx->cmd_args);
     return ret;
 }
 
@@ -752,7 +768,6 @@ STATIC int tool_tc_cfg_recovery(struct command_context *ctx)
 
 STATIC int tool_cfg_prio_tc_recovery(struct command_context *ctx)
 {
-    struct netdev_info ndev_info = {0};
     int t_ret = 0;
     int ret = 0;
 
@@ -773,15 +788,9 @@ STATIC int tool_cfg_prio_tc_recovery(struct command_context *ctx)
         goto err_read_conf;
     }
 
-    ret = tool_get_bond_slaves(ctx, &ndev_info);
+    ret = tool_exec_with_link_status(ctx, tool_set_prio_tc_exec, false);
     if (ret != 0) {
-        hccn_err("get bond slaves failed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id);
-        goto err_read_conf;
-    }
-
-    ret = tool_set_prio_tc_exec(ctx, &ndev_info);
-    if (ret != 0) {
-        hccn_err("tool_set_prio_tc_exec failed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id);
+        hccn_err("tool_exec_with_link_status failed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id);
     }
 
     (void)memset_s(ctx->dev_name, MAX_DEV_NAME_LEN, 0, MAX_DEV_NAME_LEN);
@@ -831,23 +840,13 @@ STATIC int tool_cfg_tls_enable_recovery(struct command_context *ctx)
     return 0;
 }
 
-STATIC int tool_cfg_ip_recovery(struct command_context *ctx)
+STATIC int tool_read_ip_mask(struct command_context *ctx, char *ip_val, unsigned int ip_len, char *mask_val,
+                             unsigned int mask_len)
 {
-    struct ip_cmd_args cfg_ip_args = {0};
-    char mask_val[MAX_IP_VAL_LEN] = {0};
-    char ip_val[MAX_IP_VAL_LEN] = {0};
     unsigned int missing_args_num = 0;
-    struct dsmi_info info = {0};
-    value_union type_val = {0};
-    unsigned int size = 0;
-    int ret = 0;
+    int ret;
 
-    if (tool_check_conf_udhcpc_enable(ctx->slot_id)) {
-        hccn_info("udhcpc enable, do not need recover ip cfg, logic_id:%d", ctx->npu_info.logic_id);
-        return 0;
-    }
-
-    ret = tool_read_conf(ctx->slot_id, "address", ip_val, sizeof(ip_val));
+    ret = tool_read_conf(ctx->slot_id, "address", ip_val, ip_len);
     if (ret != 0) {
         if (ret == FILE_OPT_SYS_RD_FILE_NOT_FOUND || ret == FILE_OPT_INNER_PARAM_ERR) {
             missing_args_num++;
@@ -858,14 +857,14 @@ STATIC int tool_cfg_ip_recovery(struct command_context *ctx)
         }
     }
 
-    ret = tool_read_conf(ctx->slot_id, "netmask", mask_val, sizeof(mask_val));
+    ret = tool_read_conf(ctx->slot_id, "netmask", mask_val, mask_len);
     if (ret != 0) {
         if (ret == FILE_OPT_SYS_RD_FILE_NOT_FOUND || ret == FILE_OPT_INNER_PARAM_ERR) {
             CHK_PRT_RETURN(
                 missing_args_num != 0,
                 hccn_warn("Both ip and netmask are missing, do not need recover ip cfg, logic_id:%d slot_id:%d",
                           ctx->npu_info.logic_id, ctx->slot_id),
-                0);
+                ret);
             missing_args_num++;
         } else {
             hccn_err("tool_read_conf ip netmask set failed! ret:%d logic_id:%d slot_id:%d", ret, ctx->npu_info.logic_id,
@@ -878,6 +877,28 @@ STATIC int tool_cfg_ip_recovery(struct command_context *ctx)
                    hccn_err("Invalid missing_args_num:%u, need both ip and netmask for recovery logic_id:%d slot_id:%d",
                             missing_args_num, ctx->npu_info.logic_id, ctx->slot_id),
                    -EINVAL);
+
+    return 0;
+}
+
+STATIC int tool_cfg_ip_recovery(struct command_context *ctx)
+{
+    struct ip_cmd_args cfg_ip_args = {0};
+    char mask_val[MAX_IP_VAL_LEN] = {0};
+    char ip_val[MAX_IP_VAL_LEN] = {0};
+    struct dsmi_info info = {0};
+    value_union type_val = {0};
+    unsigned int size = 0;
+    int ret = 0;
+
+    if (tool_check_conf_udhcpc_enable(ctx->slot_id)) {
+        hccn_info("udhcpc enable, do not need recover ip cfg, logic_id:%d", ctx->npu_info.logic_id);
+        return 0;
+    }
+
+    ret = tool_read_ip_mask(ctx, ip_val, MAX_IP_VAL_LEN, mask_val, MAX_IP_VAL_LEN);
+    CHK_PRT_RETURN(ret == FILE_OPT_SYS_RD_FILE_NOT_FOUND || ret == FILE_OPT_INNER_PARAM_ERR, (void)0, 0);
+    CHK_PRT_RETURN(ret != 0, (void)0, ret);
 
     ret = parse_ip(NULL, ip_val, &type_val);
     CHK_PRT_RETURN(ret != 0, hccn_err("parse_ip ip_val failed, ret:%d logic_id:%d", ret, ctx->npu_info.logic_id), ret);
@@ -893,7 +914,7 @@ STATIC int tool_cfg_ip_recovery(struct command_context *ctx)
                    NULL, &size);
 
     ctx->cmd_args = (void *)(&cfg_ip_args);
-    CHK_PRT_RETURN(is_ipaddr_conflict(ctx), hccn_err("ipaddr conflict, addr:%s netmask:%s", ip_val, mask_val),
+    CHK_PRT_RETURN(is_ipaddr_conflict(ctx), hccn_err("ipaddr conflict, address:%s netmask:%s", ip_val, mask_val),
                    DEV_EXE_CONFLICT_IP_ADDR_ERR);
 
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_SET_IP, &info);
@@ -1220,9 +1241,60 @@ STATIC unsigned int tool_recover_dependent_cfg(struct command_context *ctx)
     return tool_recover_cfg_func(ctx, cmd_list, cmd_size, "dependent", false);
 }
 
+STATIC int tool_check_has_config(int slot_id, char *conf_name, bool *has_config)
+{
+#define TMP_CONF_STR_LEN 30
+    char tmp_str[TMP_CONF_STR_LEN] = {0};
+    int ret = 0;
+
+    ret = tool_read_conf(slot_id, conf_name, tmp_str, TMP_CONF_STR_LEN);
+    if (ret == 0) {
+        *has_config = true;
+        return 0;
+    }
+
+    if (ret == FILE_OPT_SYS_RD_FILE_NOT_FOUND || ret == FILE_OPT_INNER_PARAM_ERR) {
+        hccn_info("conf item[%s] not found, slot_id:%d ret:%d", conf_name, slot_id, ret);
+        *has_config = false;
+        return 0;
+    } else {
+        hccn_err("read conf item[%s] failed, slot_id:%d ret:%d", conf_name, slot_id, ret);
+        return ret;
+    }
+}
+
+STATIC int tool_set_init_cfg(struct command_context *ctx)
+{
+    struct init_info init_msg = {0};
+    struct conf_flag_map map[] = {
+        {"bitmap", &init_msg.has_pfc_config},
+        {"prio_tc", &init_msg.has_prio_tc_config},
+        {"qos_dscp", &init_msg.has_qos_dscp_config},
+    };
+    struct dsmi_info info = {0};
+    unsigned int size = 0;
+    unsigned int i = 0;
+    int ret = 0;
+
+    for (; i < ARRAY_SIZE_COMPUTE(map); i++) {
+        ret = tool_check_has_config(ctx->slot_id, map[i].conf_name, map[i].has_conf_flag);
+        CHK_PRT_RETURN(
+            ret != 0, hccn_err("tool_check_has_config for %s failed, slot_id:%d", map[i].conf_name, ctx->slot_id), ret);
+    }
+
+    DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), (char *)&init_msg, sizeof(struct init_info), NULL,
+                   &size);
+
+    ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_SET_INIT_CFG, &info);
+    CHK_PRT_RETURN(ret != 0, hccn_err("set init cfg failed, ret:%d", ret), ret);
+
+    return 0;
+}
+
 STATIC int tool_cfg_cmd_recovery(struct command_context *ctx)
 {
     enum dsmi_boot_status boot_status = DSMI_BOOT_STATUS_UNINIT;
+    unsigned int status = TOOL_NET_CFG_NONE;
     char *dev_name = ctx->dev_name;
     unsigned int error_flag = 0;
     int ret = 0;
@@ -1246,6 +1318,18 @@ STATIC int tool_cfg_cmd_recovery(struct command_context *ctx)
         ret <= 0,
         hccn_err("sprintf_s failed, logic_id:%d slot_id:%d ret:%d", ctx->npu_info.logic_id, ctx->slot_id, ret), -EIO);
 
+    ret = tool_get_cfg_status(ctx, &status);
+    CHK_PRT_RETURN(ret != 0, hccn_err("tool_get_cfg_status failed, logic_id:%d, ret:%d", ctx->npu_info.logic_id, ret),
+                   ret);
+    if (status == TOOL_NET_CFG_NONE) {
+        ctx->is_first_cfg = true;
+        ret = tool_set_init_cfg(ctx);
+        if (ret != 0) {
+            hccn_err("tool_set_init_cfg failed, ret:%d", ret);
+            error_flag++;
+        }
+    }
+
     (void)tool_set_cfg_status(ctx, TOOL_NET_CFG_START);
     LOG_PROMPT(ctx, "start to recover the config of device %d", ctx->npu_info.logic_id);
 
@@ -1254,10 +1338,12 @@ STATIC int tool_cfg_cmd_recovery(struct command_context *ctx)
     if (error_flag > 0) {
         hccn_err("start to recover failed, error_flag:%u logic_id:%d slot_id:%d", error_flag, ctx->npu_info.logic_id,
                  ctx->slot_id);
+        (void)tool_set_uboe_port_en_init_flag(ctx, UBOE_PORT_ENABLE_INIT_FLAG);
         (void)tool_set_cfg_status(ctx, TOOL_NET_CFG_FAIL);
-        return -1;
+        return TOOL_CFG_RECOVERY_ERR;
     }
 
+    (void)tool_set_uboe_port_en_init_flag(ctx, UBOE_PORT_ENABLE_INIT_FLAG);
     (void)tool_set_cfg_status(ctx, TOOL_NET_CFG_SUCCESS);
     return 0;
 }
@@ -1287,7 +1373,7 @@ STATIC int tool_check_dev_health(int logic_id)
 #endif
 
     if (health == DEV_NO_EXIST) {
-        hccn_err("device does not exist, logic_id:%d health:%u", logic_id, health);
+        hccn_err("device not exist, logic_id:%d health:%u", logic_id, health);
         return -1;
     }
 
@@ -1346,7 +1432,7 @@ STATIC int tool_cfg_cmd_recovery_all(struct command_context *ctx)
 
     if (err_count != 0) {
         hccn_err("tool cfg cmd recovery all failed, err_count:%d", err_count);
-        return -1;
+        return TOOL_CFG_RECOVERY_ERR;
     }
 
     return 0;
@@ -1365,7 +1451,7 @@ STATIC int tool_set_cfg_exec(struct command_context *ctx)
     CHK_PRT_RETURN(access(CFGFILE_NAME, F_OK) != 0,
                    hccn_err("the config file(%s) does not exist, failed to recover the configuration. errno:%d",
                             CFGFILE_NAME, errno),
-                   -EINVAL);
+                   TOOL_ACCESS_CONF_FILE_ERR);
 
     if (ctx->global_flag) {
         return tool_cfg_cmd_recovery_all(ctx);
@@ -1407,18 +1493,19 @@ STATIC void tool_cfg_print_help(struct command_context *ctx, unsigned int mode)
 }
 
 STATIC struct cmd_entry g_cfg_cmds[] = {
-    {
-        "-cfg_recovery",
-        NULL,
-        MODE_BOTH,
-        NULL,
-        NULL,
-        tool_cfg_exec,
-        {DEV_NPU_ATTR, DEV_GLOBAL_ATTR},
-        tool_cfg_print_help,
-        NULL,
-        0,
-    },
+    {"-cfg_recovery",
+     NULL,
+     MODE_BOTH,
+     NULL,
+     NULL,
+     tool_cfg_exec,
+     {DEV_NPU_ATTR, DEV_GLOBAL_ATTR},
+     tool_cfg_print_help,
+     NULL,
+     0,
+     0,
+     {{0}},
+     NULL},
 };
 
 void tool_get_cfg_cmds(struct cmd_entry **cmds, unsigned int *count)

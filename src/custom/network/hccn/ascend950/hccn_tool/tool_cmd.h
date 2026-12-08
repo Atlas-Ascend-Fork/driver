@@ -11,8 +11,6 @@
 #ifndef TOOL_CMD_H
 #define TOOL_CMD_H
 
-#include "tool_param.h"
-
 typedef void (*tool_get_cmds_func)(struct cmd_entry **cmds, unsigned int *count);
 
 void tool_get_main_cmds_funcs(tool_get_cmds_func **cmds_func, unsigned int *count);

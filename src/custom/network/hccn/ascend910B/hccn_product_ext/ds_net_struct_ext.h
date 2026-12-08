@@ -118,8 +118,26 @@ struct ds_serdes_info {
 };
 
 #define INFO_PAYLOAD_LEN 1000
-/* PFC风暴检测watchdog配置项未修改占位符 */
+#define MAX_QP_NUM 8192
+struct ds_qpn_list {
+    unsigned int qp_num;
+    unsigned int qpn_list[MAX_QP_NUM];
+};
 
+#define IP_ADDRESS_LEN 40
+struct ds_qp_info {
+    unsigned char status;    // qp状态
+    unsigned char type;      // qp类型
+    char ip[IP_ADDRESS_LEN]; // 目标ip地址
+    unsigned short src_port; // 源端口
+    unsigned int src_qpn;    // 源qp号
+    unsigned int dst_qpn;    // 目标qp号
+    unsigned int send_psn;   // 发送的psn
+    unsigned int recv_psn;   // 接收的psn
+    char reserved[32];       // 保留字段
+};
+#define PRI_NUM 8
+/* PFC风暴检测watchdog配置项未修改占位符 */
 #define PFC_STORM_CFG_NOT_CHANGE (~0U)
 #define PFC_STORM_CFG_CHANGE (0U)
 #define PFC_STORM_WATCHDOG_CLOSE_TIME_MIN 0
@@ -133,16 +151,13 @@ struct ds_serdes_info {
 #define PFC_100MS_TO_S 10
 #define PFC_100MS_TO_MS 100
 /* PFC风暴检测watchdog的三种检测模式 */
-
 #define PFC_STORM_WATCHDOG_MODE_0 0X0
 #define PFC_STORM_WATCHDOG_MODE_1 0X1
 #define PFC_STORM_WATCHDOG_MODE_2 0X2
 #define PFC_STORM_WATCHDOG_MODE_NUM 3
 /* PFC风暴watchdog的参数取值范围是0 -100 */
-
 #define MAX_PFC_STORM_STORM_PARAM_LEN 40
 /* PFC风暴检测watchdog的参数个数 */
-
 #define MAX_PFC_STORM_WATCHDOG_PARAM_NUM 5
 struct pfc_storm_cfg_param {
     unsigned int mode;
@@ -154,6 +169,15 @@ struct pfc_storm_cfg_param {
 struct pfc_storm_cfg_info {
     struct pfc_storm_cfg_param user_cfg_param;
     unsigned int cfg_change_flag;
+};
+struct pfc_storm_info {
+    unsigned long long warn_cnt[PRI_NUM];
+    unsigned long long err_cnt[PRI_NUM];
+};
+
+struct ds_cdr_mode_info {
+    unsigned char mode;
+    unsigned char master_flag; /* 主从die标识 */
 };
 
 struct ds_optical_mode_info {
@@ -186,6 +210,27 @@ struct ds_optical_register_info {
     unsigned char page_info[PAGE_MAX_LEN];
 };
 
+enum ping_mode {
+    PING_ETH,
+    PING_HCCS,
+    PING_ROCE,
+    PING_ROH,
+    PING_MAX
+};
+
+// supernodes ping operate
+typedef struct {
+    char is_ipv6; // 目前仅支持ipv4
+    unsigned int sdid;
+    unsigned int packet_size;
+    unsigned int packet_send_num;
+    unsigned int packet_interval;
+    unsigned int timeout;
+    unsigned int get_info;
+    int phy_id;
+    unsigned char reserved[24];
+} hccs_ping_operate_info;
+
 enum dsmi_ping_result {
     PING_NOT_START,
     PING_SUCCESS,
@@ -194,7 +239,65 @@ enum dsmi_ping_result {
     PING_RES_MAX
 };
 
-struct prbs_adapt_mode_info;
+enum hccs_ping_result {
+    RESULT_PING_NOT_START,
+    RESULT_PING_SUCCESS,      // 报文拷贝回、且校验ok
+    RESULT_PING_SEND_FAILED,  // 抢占通道失败，即报文发送失败
+    RESULT_PING_CHECK_FAILED, // 报文拷贝回来，校验失败
+};
+
+// supernodes ping reply
+#define PING_PACKET_NUM_MAX 1000
+#define TASK_WAIT_MAX_TIME 60
+
+typedef struct {
+    unsigned char ret[PING_PACKET_NUM_MAX];
+    unsigned char ret_16k[PING_PACKET_NUM_MAX];
+    unsigned int total_packet_send_num;
+    unsigned int total_packet_recv_num;
+    unsigned int dstip; // 接收在device侧sdid值转换的ip地址
+    long time[PING_PACKET_NUM_MAX];
+} hccs_ping_reply_info;
+
+typedef struct {
+    hccs_ping_reply_info info;
+    bool completed; // 记录device侧hccsping任务是否已完成
+} hccs_ping_reply_info_ext;
+
+#define HCCS_PING_MESH_MAX_NUM 48
+
+struct hccs_ping_mesh_operate {
+    unsigned int sdid[HCCS_PING_MESH_MAX_NUM];
+    int dest_num;          // 有多少个待ping的目的
+    int phy_id;            // 源的phy id
+    int ping_task_period;  // 任务轮询间隔
+    int ping_pkt_size;     // 报文大小
+    int ping_pkt_num;      //  报文发送数量
+    int ping_pkt_interval; // 报文发送间隔
+    int task_id;           // 任务号
+    unsigned char reserved[32];
+};
+
+#define ADDR_MAX_LEN 16
+struct ping_mesh_stat {
+    char dest_addr[HCCS_PING_MESH_MAX_NUM][ADDR_MAX_LEN];
+    unsigned int ping_success_num[HCCS_PING_MESH_MAX_NUM];     // 成功数量
+    unsigned int ping_fail_num[HCCS_PING_MESH_MAX_NUM];        // 失败数量
+    long ping_max_time[HCCS_PING_MESH_MAX_NUM];                // ping最大时间
+    long ping_min_time[HCCS_PING_MESH_MAX_NUM];                // ping最小时间
+    long ping_avg_time[HCCS_PING_MESH_MAX_NUM];                // ping平均时间
+    long ping_95[HCCS_PING_MESH_MAX_NUM];                      // ping 95分位数时延
+    int reply_stat_num[HCCS_PING_MESH_MAX_NUM];                // 当前综合值结合了多少轮的ping结果
+    unsigned long long ping_total_num[HCCS_PING_MESH_MAX_NUM]; // 一共ping了多少轮
+    int dest_num;
+    unsigned char L1_plane_check_res[HCCS_PING_MESH_MAX_NUM]; // 到每个目的地址的hccs链路存在故障的L1平面汇总
+    unsigned char reserved[HCCS_PING_MESH_MAX_NUM];
+};
+
+struct prbs_adapt_mode_info {
+    unsigned int mode;
+    unsigned char master_flag; /* 主从die标识 */
+};
 
 struct ds_diag_mode_params {
     int duration_min;                     // 设置时使用：持续时间（分钟）
@@ -225,6 +328,11 @@ struct ip_route_cmd_info {
     char cmd_type;         /* g-get s-add d-del */
 };
 
+/* Memory reserve related constants */
+#define MEM_RESERVE_BYTES_TO_KB_SHIFT 10 /* 1024 = 2^10 */
+#define MEM_RESERVE_PAGE_SIZE_4KB 4      /* Supported page size: 4KB */
+#define MEM_RESERVE_PAGE_SIZE_64KB 64    /* Supported page size: 64KB */
+
 struct reserve_mem_info {
     unsigned int type;          /* 内存预留类型 */
     unsigned int mem_size;      /* 当前生效的内存大小，单位：MB */
@@ -253,13 +361,26 @@ enum reserve_mem_result {
     RESERVE_MEM_RESULT_CANCEL_SUCCESS = 3, // 配置取消下发成功，无需重启。适用于首次即下发size=0的场景。
 };
 
+#define SECOND_PARA 2
+
+struct ds_network_health_all_info {
+    unsigned int ipv4_result;
+    unsigned int ipv6_result;
+};
+
 int dsmi_clear_pfc_storm(int logic_id, int mode);
 int dsmi_get_pfc_storm_info(int logic_id, struct pfc_storm_info *info);
 int dsmi_set_pfc_storm_watchdog_param(int logic_id, struct pfc_storm_cfg_info *cfg_param);
 int dsmi_get_pfc_storm_watchdog_param(int logic_id, struct pfc_storm_cfg_param *cfg_param);
 int dsmi_dump_optical_info_cmd(int logic_id, int port, struct ds_optical_register_info *info);
+int dsmi_hccs_ping(int logic_id, int port_id, hccs_ping_operate_info *operate_info, hccs_ping_reply_info *reply_info);
+int dsmi_start_hccs_ping_mesh(int logic_id, struct hccs_ping_mesh_operate *operate_info);
+int dsmi_get_hccs_ping_mesh_info(int logic_id, int task_id, struct ping_mesh_stat *info);
+int dsmi_get_hccs_ping_mesh_state(int logic_id, int task_id, unsigned int *state);
+int dsmi_stop_hccs_ping_mesh(int logic_id, int task_id);
 int dsmi_handle_scdr_reg(int logic_id, int port_id, struct scdr_reg_info *reg_info);
 int dsmi_set_optical_mode(int logic_id, struct ds_optical_mode_info *data);
 int dsmi_set_mem_reserve(int logic_id, struct reserve_mem_info *info);
 int dsmi_get_mem_reserve(int logic_id, struct reserve_mem_info *info);
+int dsmi_get_network_health_all(int logic_id, struct ds_network_health_all_info *result);
 #endif

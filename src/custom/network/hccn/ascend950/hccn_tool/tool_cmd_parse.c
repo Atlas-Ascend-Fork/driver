@@ -28,20 +28,19 @@
 
 STATIC int parse_sub_options(int argc, char **argv, int idx, struct command_context *ctx)
 {
-    struct sub_option_entry *match_opt = NULL;
-    struct sub_option_entry *sub_opts = NULL;
+    struct sub_option_entry *match_opt = NULL, *sub_opts = NULL;
     struct cmd_entry *cmd = ctx->match_cmd;
     unsigned int j, sub_opt_count = 0;
     value_union type_value = {0};
     const char *val = NULL;
     char *sub_opt = NULL;
-    int i, ret;
+    int i = idx, ret;
 
     TOOL_CHECK_PTR_VALID_RETURN_VAL(cmd->get_sub_opts, -EINVAL);
     cmd->get_sub_opts(&sub_opts, &sub_opt_count);
 
-    for (i = idx; i < argc; i++) {
-        CHK_PRT_RETURN(argv[i][0] != '-', hccn_err("index %d %s needs input -opt rather than value", i, argv[i]),
+    while (i < argc) {
+        CHK_PRT_RETURN(argv[i][0] != '-', hccn_err("index %d %s need input -opt rather than value", i, argv[i]),
                        TOOL_PRIVATE_ARGS_PARSE_ERR);
 
         sub_opt = argv[i];
@@ -52,12 +51,12 @@ STATIC int parse_sub_options(int argc, char **argv, int idx, struct command_cont
                 continue;
             }
 
-            CHK_PRT_RETURN((ctx->sub_opt_mask & HCCN_BIT(j)) != 0, TOOL_PRINT_ERR("Option %s duplicated.", sub_opt),
-                           TOOL_PRIVATE_ARGS_REPEAT_ERR);
+            CHK_PRT_RETURN((ctx->sub_opt_mask & HCCN_BIT(j)) != 0,
+                           hccn_err("Invalid input: Option %s duplicated.", sub_opt), TOOL_PRIVATE_ARGS_REPEAT_ERR);
 
             match_opt = &sub_opts[j];
             CHK_PRT_RETURN((match_opt->param_mode_mask & ctx->mode) == 0,
-                           TOOL_PRINT_ERR("Option %s not allowed in mode %s.", sub_opt, argv[ARGS_MODE_INDEX]),
+                           hccn_err("Invalid input: Option %s not allowed in mode %s.", sub_opt, argv[ARGS_MODE_INDEX]),
                            TOOL_PRIVATE_ARGS_MISMATCH_MODE_ERR);
 
             TOOL_CHECK_PTR_VALID_RETURN_VAL(match_opt->parse, -EINVAL);
@@ -65,7 +64,8 @@ STATIC int parse_sub_options(int argc, char **argv, int idx, struct command_cont
             CHK_PRT_RETURN(ret != 0, hccn_err("%s convert failed, ret:%d", sub_opt, ret), ret);
 
             CHK_PRT_RETURN(match_opt->has_range && !is_value_in_range(match_opt, &type_value),
-                           hccn_err("option %s value is out of range", sub_opt), TOOL_PRIVATE_ARGS_VALUE_ERR);
+                           hccn_err("Invalid input: option %s value is out of range", sub_opt),
+                           TOOL_PRIVATE_ARGS_VALUE_ERR);
 
             ret = cmd->assign(ctx->cmd_args, match_opt, &type_value);
             CHK_PRT_RETURN(ret != 0, hccn_err("%s cmd->assign failed, ret:%d", sub_opt, ret), ret);
@@ -75,19 +75,20 @@ STATIC int parse_sub_options(int argc, char **argv, int idx, struct command_cont
             break;
         }
 
-        CHK_PRT_RETURN(j == sub_opt_count, TOOL_PRINT_ERR("Unknown option %s.", sub_opt),
+        CHK_PRT_RETURN(j == sub_opt_count, hccn_err("Invalid input: Unknown option %s.", sub_opt),
                        TOOL_PRIVATE_ARGS_MISMATCH_MODE_ERR);
 
         if (val) {
             i++;
         }
+        i++;
     }
 
     for (j = 0; j < sub_opt_count; j++) {
-        CHK_PRT_RETURN(
-            (sub_opts[j].param_required_mask & ctx->mode) != 0 && (ctx->sub_opt_mask & HCCN_BIT(j)) == 0,
-            TOOL_PRINT_ERR("Option %s is required in mode %s but missing.", sub_opts[j].name, argv[ARGS_MODE_INDEX]),
-            TOOL_PRIVATE_ARGS_MISMATCH_MODE_ERR);
+        CHK_PRT_RETURN((sub_opts[j].param_required_mask & ctx->mode) != 0 && (ctx->sub_opt_mask & HCCN_BIT(j)) == 0,
+                       hccn_err("Invalid input: Option %s is required in mode %s but missing.", sub_opts[j].name,
+                                argv[ARGS_MODE_INDEX]),
+                       TOOL_PRIVATE_ARGS_MISMATCH_MODE_ERR);
     }
 
     return 0;
@@ -119,7 +120,7 @@ STATIC int assign_device_id(struct dev_opt_entry *dev_entry, char *argv_opt, cha
                            hccn_err("strtol failed, argv[%s %s] is invalid", argv_opt, argv_val),
                            TOOL_PUBLIC_ARGS_PARSE_ERR);
             CHK_PRT_RETURN(*dev_entry->value_int < 0,
-                           TOOL_PRINT_ERR("Option [%s %s] is invalid, %s < 0.", argv_opt, argv_val, argv_val),
+                           hccn_err("Invalid input: Option [%s %s] is invalid, %s < 0.", argv_opt, argv_val, argv_val),
                            TOOL_PUBLIC_ARGS_ID_ERR);
 
             // no need to check range if no range exist
@@ -129,10 +130,10 @@ STATIC int assign_device_id(struct dev_opt_entry *dev_entry, char *argv_opt, cha
             int_min = dev_entry->range.int_range.min;
             int_max = dev_entry->range.int_range.max;
             int_val = *dev_entry->value_int;
-            CHK_PRT_RETURN(
-                ((int_val < int_min) || (int_val > int_max)),
-                TOOL_PRINT_ERR("Option [%s %s] is out of range [%d, %d].", argv_opt, argv_val, int_min, int_max),
-                TOOL_PUBLIC_ARGS_RANGE_ERR);
+            CHK_PRT_RETURN(((int_val < int_min) || (int_val > int_max)),
+                           hccn_err("Invalid input: Option [%s %s] is out of range [%d, %d].", argv_opt, argv_val,
+                                    int_min, int_max),
+                           TOOL_PUBLIC_ARGS_RANGE_ERR);
             break;
         case ARG_TYPE_FLAG:
             *dev_entry->value_flag = true;
@@ -179,10 +180,16 @@ int get_other_id_from_logic_id(struct command_context *ctx)
 STATIC int parse_device_ids(int argc, char **argv, struct command_context *ctx, int *i_result)
 {
     struct dev_opt_entry dev_entry[] = {
-        {"-i", DEV_I, ARG_TYPE_INT, {.value_int = &ctx->npu_info.logic_id}},
+        {"-i", DEV_I, ARG_TYPE_INT, {.value_int = &ctx->npu_info.logic_id}, 0, false, .range.int_range = {0, 0}},
         {"-u", DEV_U, ARG_TYPE_INT, {.value_int = &ctx->udie_id}, sizeof(int), true, .range.int_range = {0, 1}},
         {"-p", DEV_P, ARG_TYPE_INT, {.value_int = &ctx->port_id}, sizeof(int), true, .range.int_range = {0, 9}},
-        {"-d", DEV_D, ARG_TYPE_STR, {.value_str = ctx->dev_name}, sizeof(ctx->dev_name)},
+        {"-d",
+         DEV_D,
+         ARG_TYPE_STR,
+         {.value_str = ctx->dev_name},
+         sizeof(ctx->dev_name),
+         false,
+         .range.int_range = {0, 0}},
         {"-optical_id",
          DEV_OPTICAL,
          ARG_TYPE_INT,
@@ -190,18 +197,16 @@ STATIC int parse_device_ids(int argc, char **argv, struct command_context *ctx, 
          sizeof(int),
          true,
          .range.int_range = {0, 4}},
-        {"-all", DEV_ALL, ARG_TYPE_FLAG, {.value_flag = &ctx->global_flag}},
-        {"-global", DEV_ALL, ARG_TYPE_FLAG, {.value_flag = &ctx->global_flag}},
+        {"-all", DEV_ALL, ARG_TYPE_FLAG, {.value_flag = &ctx->global_flag}, 0, false, .range.int_range = {0, 0}},
+        {"-global", DEV_ALL, ARG_TYPE_FLAG, {.value_flag = &ctx->global_flag}, 0, false, .range.int_range = {0, 0}},
     };
-    int entry_size = ARRAY_SIZE_COMPUTE(dev_entry);
     int arg_idx = ARGS_MAIN_CMD_INDEX + 1;
     char *argv_opt = NULL;
     char *argv_val = NULL;
-    int entry_idx = 0;
-    int ret;
+    int entry_idx = 0, ret;
 
-    for (; arg_idx < argc; arg_idx++) {
-        for (entry_idx = 0; entry_idx < entry_size; entry_idx++) {
+    while (arg_idx < argc) {
+        for (entry_idx = 0; entry_idx < ARRAY_SIZE_COMPUTE(dev_entry); entry_idx++) {
             if (strcmp(argv[arg_idx], dev_entry[entry_idx].name) != 0) {
                 continue;
             }
@@ -221,9 +226,10 @@ STATIC int parse_device_ids(int argc, char **argv, struct command_context *ctx, 
         }
 
         // arg could be private, no need to parse the remaining args
-        if (entry_idx == entry_size) {
+        if (entry_idx == ARRAY_SIZE_COMPUTE(dev_entry)) {
             break;
         }
+        arg_idx++;
     }
 
     if (ctx->dev_mask == 0 || !check_dev_combination(ctx->match_cmd, ctx->dev_mask)) {
@@ -249,8 +255,8 @@ STATIC struct cmd_entry *find_match_cmd(struct command_context *ctx, const char 
     unsigned int func_count = 0;
     struct cmd_entry *cmds = NULL;
     unsigned int cmd_count = 0;
-    int func_idx = 0;
-    int cmd_idx = 0;
+    unsigned int func_idx = 0;
+    unsigned int cmd_idx = 0;
 
     // non-help cmds
     tool_get_main_cmds_funcs(&cmds_func, &func_count);
@@ -317,7 +323,8 @@ STATIC int parse_verb_args(int argc, char **argv, struct command_context *ctx)
                    ctx->help_level = HELP_LEVEL_CMD, 0);
 
     CHK_PRT_RETURN(!CHECK_HCCN_BIT(ctx->match_cmd->mode_mask, ctx->mode),
-                   TOOL_PRINT_ERR("The cmd %s does not support mode %s", ctx->match_cmd->name, argv[ARGS_MODE_INDEX]),
+                   hccn_err("Unsupported operation: The cmd %s does not support mode %s", ctx->match_cmd->name,
+                            argv[ARGS_MODE_INDEX]),
                    TOOL_PUBLIC_CMD_MODE_ERR);
 
     // hccn_tool -h -mode
@@ -370,7 +377,7 @@ STATIC int parse_private_args(int argc, char **argv, struct command_context *ctx
 
     if (idx == argc) {
         CHK_PRT_RETURN(ctx->match_cmd->alloc_args != NULL && is_mode_required_in_sub_opts(ctx),
-                       hccn_err("match_cmd needs sub options to be input, idx:%d argc:%d", idx, argc),
+                       hccn_err("match_cmd need input sub options, idx:%d argc:%d", idx, argc),
                        TOOL_PRIVATE_ARGS_NUM_ERR);
         return 0;
     }

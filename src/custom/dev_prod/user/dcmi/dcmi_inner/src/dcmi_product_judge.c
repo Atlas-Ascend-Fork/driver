@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -12,12 +12,18 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include <time.h>
+#include <stdbool.h>
+#include <errno.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #ifndef _WIN32
 #include <unistd.h>
 #include <sys/mman.h>
 #endif
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 
 #ifndef _WIN32
 #include "ascend_hal.h"
@@ -30,13 +36,24 @@
 #include "dcmi_environment_judge.h"
 #include "dcmi_npu_link_intf.h"
 #include "dcmi_virtual_intf.h"
+#include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
+#include "dcmi_symbol_control.h"
 #include "dcmi_product_judge.h"
+
+/*
+ * NPU SERDES A5 主板白名单
+ * 定义在 .c 文件中，避免头文件中的 multiple definition 问题
+ */
+const unsigned int g_serdes_a5_mainboard_whitelist[WHITELIST_MAX] = {
+    DCMI_A_X_950_UBX_MAIN_BOARD_ID, DCMI_A_X_950_TX_MAIN_BOARD_ID, DCMI_A_X_950_DY_MAIN_BOARD_ID,
+    DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID, DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID};
 
 /*
  * NPU SERDES 端口状态表 - 用board_id直接索引
  * 定义在 .c 文件中，避免头文件中的 multiple definition 问题
  */
-const unsigned char g_npu_serdes_status_table[256][NPU_SERDES_PORT_NUM] = {
+const unsigned char g_npu_serdes_status_table[SERDES_STATUS_TABLE_SIZE][NPU_SERDES_PORT_NUM] = {
     [DCMI_A_X_950_UBX_MAIN_BOARD_ID] =
         {/* UBX */
          /* U-die 0 */
@@ -46,9 +63,58 @@ const unsigned char g_npu_serdes_status_table[256][NPU_SERDES_PORT_NUM] = {
          /* U-die 1 */
          NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_INVALID,
          NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_INVALID},
+    [DCMI_A_X_950_TX_MAIN_BOARD_ID] =
+        {/* 银河 */
+         /* U-die 0 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_INVALID, NPU_SERDES_STATUS_INVALID, NPU_SERDES_STATUS_INVALID, NPU_SERDES_STATUS_INVALID,
+         NPU_SERDES_STATUS_VALID,
+         /* U-die 1 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_INVALID},
+    [DCMI_A_X_950_DY_MAIN_BOARD_ID] =
+        {/* 大禹 */
+         /* U-die 0 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_INVALID,
+         /* U-die 1 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID},
+    [DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID] =
+        {/* PC16 */
+         /* U-die 0 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID,
+         /* U-die 1 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_INVALID},
+    [DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID] =
+        {/* PC16 */
+         /* U-die 0 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID,
+         /* U-die 1 */
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
+         NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID, NPU_SERDES_STATUS_VALID,
          NPU_SERDES_STATUS_INVALID}
     /* 可在此处添加更多型号的端口状态记录 */
 };
+
+const unsigned int g_mainboard_topo_table[][3] = {
+    {DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID, 8, 2},
+    {DCMI_A5_POD_1D_MAIN_BOARD_ID, 2, 4},
+    {DCMI_A5_POD_1D_MAIN_BOARD_ID, 4, 2},
+    {DCMI_A_K_950_0_8_MAIN_BOARD_ID, 4, 2},
+    {DCMI_A_K_950_0_0_MAIN_BOARD_ID, 4, 2},
+};
+const unsigned int g_mainboard_topo_table_size = sizeof(g_mainboard_topo_table) / sizeof(g_mainboard_topo_table[0]);
 
 int dcmi_board_type_is_card(void)
 {
@@ -105,11 +171,12 @@ int dcmi_board_chip_type_is_ascend_310p(void)
     return (dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D310P) ? TRUE : FALSE;
 }
 
-// clang-format off
 int dcmi_board_chip_type_is_ascend_310p_200i_pro(void)
 {
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D310P) &&
-            (dcmi_get_board_id_inner() == DCMI_310P_1P_XP_BOARD_ID)) ? TRUE : FALSE;
+            (dcmi_get_board_id_inner() == DCMI_310P_1P_XP_BOARD_ID)) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_chip_type_is_ascend_310b(void)
@@ -139,15 +206,18 @@ int dcmi_board_chip_type_is_ascend_950(void)
 
 int dcmi_board_chip_type_is_ascend_950_card(void)
 {
-    return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D950) &&
-            (dcmi_get_board_type() == DCMI_BOARD_TYPE_CARD)) ? TRUE : FALSE;
+    return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D950) && (dcmi_get_board_type() == DCMI_BOARD_TYPE_CARD)) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_chip_type_is_ascend_950_pod(void)
 {
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D950) &&
             ((g_mainboard_info.mainboard_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) ==
-            MAINBOARD_ID_HIGH_3BIT_POD) ? TRUE : FALSE;
+                MAINBOARD_ID_HIGH_3BIT_POD) ?
+               TRUE :
+               FALSE;
 }
 
 // A+K
@@ -155,36 +225,44 @@ int dcmi_board_chip_type_is_ascend_950_server(void)
 {
     unsigned int mainboard_id = dcmi_get_maindboard_id_inner();
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D950) &&
-            ((mainboard_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) ==
-            MAINBOARD_ID_HIGH_3BIT_A_K) ? TRUE : FALSE;
+            ((mainboard_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) == MAINBOARD_ID_HIGH_3BIT_A_K) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_chip_type_is_ascend_950_a_x(void)
 {
     unsigned int mainboard_id = dcmi_get_maindboard_id_inner();
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D950) &&
-            ((mainboard_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) ==
-            MAINBOARD_ID_HIGH_3BIT_A_X) ? TRUE : FALSE;
+            ((mainboard_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) == MAINBOARD_ID_HIGH_3BIT_A_X) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_chip_type_is_ascend_910b_300i_a2(void)
 {
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D910B) &&
             ((dcmi_get_board_id_inner() == DCMI_A300I_A2_BIN2_BOARD_ID) ||
-             (dcmi_get_board_id_inner() == DCMI_A300I_A2_BIN2_64G_BOARD_ID))) ? TRUE : FALSE;
+             (dcmi_get_board_id_inner() == DCMI_A300I_A2_BIN2_64G_BOARD_ID))) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_chip_type_is_ascend_910b_200t_box_a2(void)
 {
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D910B) &&
             (dcmi_get_board_id_inner() >= DCMI_A200T_BOX_A1_BIN3_BOARD_ID) &&
-            (dcmi_get_board_id_inner() <= DCMI_A200I_BOX_A1_BIN2X_1_BOARD_ID)) ? TRUE : FALSE;
+            (dcmi_get_board_id_inner() <= DCMI_A200I_BOX_A1_BIN2X_1_BOARD_ID)) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_chip_type_is_ascend_310p_300v(void)
 {
     return ((dcmi_get_board_chip_type() == DCMI_CHIP_TYPE_D310P) &&
-            (dcmi_get_board_id_inner() == DCMI_310P_1P_CARD_BOARD_ID_V3)) ? TRUE : FALSE;
+            (dcmi_get_board_id_inner() == DCMI_310P_1P_CARD_BOARD_ID_V3)) ?
+               TRUE :
+               FALSE;
 }
 
 int dcmi_board_type_is_a300i_duo(void)
@@ -194,10 +272,11 @@ int dcmi_board_type_is_a300i_duo(void)
 
 int dcmi_board_type_is_310p_duo_chips(void)
 {
-    return (dcmi_get_product_type_inner() == DCMI_A300I_DUO ||
-            dcmi_get_product_type_inner() == DCMI_A300I_DUOA) ? TRUE : FALSE;
+    return (dcmi_get_product_type_inner() == DCMI_A300I_DUO || dcmi_get_product_type_inner() == DCMI_A300I_DUOA) ?
+               TRUE :
+               FALSE;
 }
-// clang-format on
+
 int dcmi_board_type_is_A500_A2(void)
 {
     return (dcmi_get_product_type_inner() == DCMI_A500_A2) ? TRUE : FALSE;
@@ -222,7 +301,7 @@ int dcmi_310p_chip_is_ag(void)
 }
 
 // Atlas 300I DuoA卡从c83开始支持，因此不支持pkcs切换
-int check_pkcs_support_product_type(void)
+DCMIDLL_HIDDEN int check_pkcs_support_product_type(void)
 {
     switch (dcmi_get_product_type_inner()) {
         case DCMI_A300I_PRO:
@@ -406,7 +485,7 @@ void dcmi_init_product_type_inner(int card_id, int device_id)
     struct tag_pcie_idinfo_all tag_pcie_info = {0};
     struct dcmi_board_info board_info = {0};
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         ret = dcmiv2_get_device_board_info(card_id, &board_info);
     } else {
         ret = dcmi_get_device_board_info(card_id, device_id, &board_info);
@@ -419,7 +498,7 @@ void dcmi_init_product_type_inner(int card_id, int device_id)
     if (dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
         dcmi_init_chip_board_product_950((struct dsmi_board_info_stru *)&board_info);
     } else {
-        if (dcmi_board_chip_type_is_ascend_950()) {
+        if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
             ret = dcmiv2_get_device_pcie_info(card_id, &pcie_info);
         } else {
             ret = dcmi_get_device_pcie_info_v2(card_id, device_id, &pcie_info);
@@ -429,7 +508,7 @@ void dcmi_init_product_type_inner(int card_id, int device_id)
         }
         ret = memmove_s(&tag_pcie_info, sizeof(struct tag_pcie_idinfo_all), &pcie_info,
                         sizeof(struct dcmi_pcie_info_all));
-        if (ret != EOK) {
+        if (ret < 0) {
             gplog(LOG_ERR, "call memmove_s failed. ret is %d", ret);
         }
         ret = dcmi_init_chip_board_product_type(&tag_pcie_info);
@@ -463,11 +542,14 @@ int dcmi_mainboard_is_arm_910_93(unsigned int main_board_id)
 
 int dcmi_mainboard_is_a900_a5_pcie(unsigned int main_board_id)
 {
+    unsigned int mode = 0;
+    int form_bits = (main_board_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK;
     // A+X、标卡、装备PCIE启动
     return ((g_board_details.chip_type == DCMI_CHIP_TYPE_D950) &&
-            (((main_board_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) == MAINBOARD_ID_HIGH_3BIT_A_X ||
-             ((((main_board_id >> DCMI_SHIFT_FIVE_BITS) & A5_MAINBOARD_ID_MASK) == MAINBOARD_ID_HIGH_3BIT_CARD) &&
-              main_board_id != DCMI_950_EQUIP_CARD_UBOE_MAIN_BOARD_ID)));
+            ((form_bits == MAINBOARD_ID_HIGH_3BIT_A_X ||
+              ((form_bits == MAINBOARD_ID_HIGH_3BIT_CARD) && main_board_id != DCMI_950_EQUIP_CARD_UBOE_MAIN_BOARD_ID) ||
+              ((form_bits == MAINBOARD_ID_HIGH_3BIT_EQU) && dcmi_get_rc_ep_mode(&mode) == DCMI_OK &&
+               mode == DCMI_PCIE_EP_MODE))));
 }
 
 int dcmi_mainboard_is_a900_a5_ub(unsigned int main_board_id)
@@ -488,6 +570,62 @@ int dcmi_mainboard_is_a900_a5_uboe(unsigned int main_board_id)
             ((main_board_id == DCMI_A_K_950_UBOE_MAIN_BOARD_ID) ||
              (main_board_id == DCMI_A_K_950_0_8_UBOE_MAIN_BOARD_ID) ||
              (main_board_id == DCMI_A_K_950_0_0_UBOE_MAIN_BOARD_ID)));
+}
+
+int dcmi_mainboard_is_a900_a5_ubx(unsigned int main_board_id)
+{
+    return ((g_board_details.chip_type == DCMI_CHIP_TYPE_D950) && (main_board_id == DCMI_A_X_950_UBX_MAIN_BOARD_ID));
+}
+
+int dcmi_mainboard_is_a_k_950_non_1825_exp_uboe(unsigned int main_board_id, int dev_id, int *is_uboe)
+{
+    // 根据super_pod_intercon_type判断UBG/UBOe
+    struct dsmi_spod_info spod_info = {0};
+    unsigned int spod_len = sizeof(struct dsmi_spod_info);
+    int ret;
+
+    if (is_uboe == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    ret = dcmiv2_get_device_info(dev_id, DCMI_MAIN_CMD_CHIP_INF, DCMI_CHIP_INF_SUB_CMD_SPOD_INFO, &spod_info,
+                                 &spod_len);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to get device info. (ret=%d)", ret);
+        return ret;
+    }
+
+    // 不为0x4时，是UBoE口
+    *is_uboe = ((spod_info.super_pod_intercon_type != 0x4) &&
+                (main_board_id == DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID)) ?
+                   1 :
+                   0;
+
+    return DCMI_OK;
+}
+
+int dcmi_mainboard_is_a5_uboe(unsigned int main_board_id, int dev_id, int *is_uboe)
+{
+    int err;
+
+    if (is_uboe == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    // 非PC16机型
+    if (main_board_id != DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID) {
+        *is_uboe = dcmi_mainboard_is_a900_a5_uboe(main_board_id) ? 1 : 0;
+        return DCMI_OK;
+    }
+
+    // A+K 16卡机型 0+8 SERVER DAVID NPU节点/port 8 判断UB/UBoE模式
+    err = dcmi_mainboard_is_a_k_950_non_1825_exp_uboe(main_board_id, dev_id, is_uboe);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "Mainboard is a_k_950_non_1825_exp_uboe check failed. (ret=%d)", err);
+        return err;
+    }
+
+    return DCMI_OK;
 }
 
 int dcmi_a900_a3_superpod_fp_card_id_convert(int card_id, int device_id)
@@ -588,7 +726,17 @@ int dcmi_is_has_pcieinfo(void)
     }
 }
 
-int check_macro_id_valid(int chip_type, int macro_id, int max_id)
+DCMIDLL_HIDDEN int check_mainboard_in_serdes_whitelist(unsigned int mainboard_id)
+{
+    for (int i = 0; i < WHITELIST_MAX; i++) {
+        if (g_serdes_a5_mainboard_whitelist[i] == mainboard_id) {
+            return DCMI_OK;
+        }
+    }
+    return DCMI_ERR_CODE_INVALID_PARAMETER;
+}
+
+DCMIDLL_HIDDEN int check_macro_id_valid(int chip_type, int macro_id, int max_id)
 {
     if (macro_id < MIN_MACRO_ID) {
         gplog(LOG_ERR, "macro_id is invalid. macro_id is %d", macro_id);
@@ -596,9 +744,9 @@ int check_macro_id_valid(int chip_type, int macro_id, int max_id)
     }
 
     unsigned int mainboard_id = g_mainboard_info.mainboard_id;
-    if (mainboard_id == DCMI_A_X_950_UBX_MAIN_BOARD_ID) {
-        if (macro_id > MAX_A_X_950_UBX_MACRO_ID) {
-            gplog(LOG_ERR, "macro_id %d is out of range [0, %d].", macro_id, MAX_A_X_950_UBX_MACRO_ID);
+    if (check_mainboard_in_serdes_whitelist(mainboard_id) == DCMI_OK) {
+        if (macro_id > MAX_A_X_950_MACRO_ID) {
+            gplog(LOG_ERR, "macro_id %d is out of range [0, %d].", macro_id, MAX_A_X_950_MACRO_ID);
             return DCMI_ERR_CODE_INVALID_PARAMETER;
         }
 
@@ -692,7 +840,7 @@ int dcmi_get_max_macro_id(int card_id, int device_id, int chip_type, int *max_id
     return ret;
 }
 
-int check_serdes_environment_is_invalid(int card_id, int device_id, int macro_id)
+DCMIDLL_HIDDEN int check_serdes_environment_is_invalid(int card_id, int device_id, int macro_id)
 {
     int ret;
     int max_id;
@@ -739,6 +887,12 @@ int dcmiv2_get_950_max_macro_id(int dev_id, int *max_id)
             break;
         case DCMI_A_X_950_UBX_MAIN_BOARD_ID:
             *max_id = MAX_A_X_950_UBX_MACRO_ID;
+            break;
+        case DCMI_A_X_950_TX_MAIN_BOARD_ID:
+            *max_id = MAX_A_X_950_TX_MACRO_ID;
+            break;
+        case DCMI_A_X_950_DY_MAIN_BOARD_ID:
+            *max_id = MAX_A_X_950_DY_MACRO_ID;
             break;
         default:
             gplog(LOG_OP, "This device does not support get max macro id.");
@@ -802,16 +956,23 @@ int dcmi_check_950_0_0_server_macro_id(int dev_id, int macro_id)
     return DCMI_OK;
 }
 
-int checkv2_serdes_environment_is_invalid(int dev_id, int macro_id)
+DCMIDLL_HIDDEN int checkv2_serdes_environment_is_invalid(int dev_id, int macro_id)
 {
     int ret;
     int max_id;
     int chip_type = DCMI_CHIP_TYPE_INVALID;
+    unsigned int mainboard_id;
 
     if (dcmiv2_check_chip_is_in_split_mode(dev_id) == DCMI_ERR_CODE_OPER_NOT_PERMITTED) {
         gplog(LOG_OP, "In the vNPU scenario, this device does not support dcmi_get_serdes_quality_info.");
         return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
     }
+
+    ret = dcmiv2_get_mainboard_id(dev_id, &mainboard_id);
+    if (ret != DCMI_OK) {
+        return ret;
+    }
+    g_mainboard_info.mainboard_id = mainboard_id;
 
     ret = dcmi_check_950_0_0_server_macro_id(dev_id, macro_id);
     if (ret != DCMI_OK) {
@@ -827,10 +988,349 @@ int checkv2_serdes_environment_is_invalid(int dev_id, int macro_id)
     return check_macro_id_valid(chip_type, macro_id, max_id);
 }
 
-// A5代际Pod 2D没有亲和性
-int dcmi_check_product_of_get_affinity(unsigned int main_board_id)
+int dcmi_determine_nic_count(int dev_id, unsigned int *nic_num)
 {
-    return (
-        (g_board_details.chip_type == DCMI_CHIP_TYPE_D950) &&
-        ((main_board_id != DCMI_A5_POD_2D_BACKUP_MAIN_BOARD_ID) && (main_board_id != DCMI_A5_POD_2D_MAIN_BOARD_ID)));
+    int ret = 0;
+
+    if (nic_num == NULL) {
+        gplog(LOG_ERR, "Invalid parameter: nic_num is NULL");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (g_board_details.chip_type != DCMI_CHIP_TYPE_D950) {
+        gplog(LOG_OP, "This device does not have the 1825 module.");
+        return DCMI_OK;
+    }
+
+    if (!dcmi_board_chip_type_is_ascend_950_pod() && !dcmi_board_chip_type_is_ascend_950_server()) {
+        gplog(LOG_OP, "This device does not have the 1825 module.");
+        return DCMI_OK;
+    }
+
+    if (dcmi_board_chip_type_is_ascend_950_pod()) {
+        ret = dcmiv2_get_dpucount_info(dev_id, nic_num);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "Call dcmiv2_get_dpucount_info failed. (dev_id=%d, ret=%d)", dev_id, ret);
+            return ret;
+        }
+
+        *nic_num /= A5_SUPERPOD_NODE_NUM;
+
+        return ret;
+    }
+
+    for (unsigned int i = 0; i < g_mainboard_topo_table_size; i++) {
+        if (g_mainboard_info.mainboard_id == g_mainboard_topo_table[i][0]) {
+            *nic_num = g_mainboard_topo_table[i][MAINBOARD_TOPO_NIC_IDX];
+            return ret;
+        }
+    }
+
+    return ret;
+}
+
+int dcmi_get_slot_divisor_by_topo(unsigned int mainboard_id, unsigned int nic_num, unsigned int *slot_divisor)
+{
+    int ret = DCMI_ERR_CODE_INNER_ERR;
+
+    if (slot_divisor == NULL) {
+        gplog(LOG_ERR, "slot_divisor is NULL");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (unsigned int i = 0; i < g_mainboard_topo_table_size; i++) {
+        if (mainboard_id == g_mainboard_topo_table[i][0] &&
+            nic_num == g_mainboard_topo_table[i][MAINBOARD_TOPO_NIC_IDX]) {
+            *slot_divisor = g_mainboard_topo_table[i][MAINBOARD_TOPO_DIVISOR_IDX];
+            ret = DCMI_OK;
+            break;
+        }
+    }
+
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR,
+              "Unsupported combination of mainboard_id and nic_num for slot_divisor. "
+              "(mainboard_id=0x%x, nic_num=%u)",
+              mainboard_id, nic_num);
+    }
+    return ret;
+}
+
+const unsigned int g_topo_mainboard_whitelist[] = {
+    DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID,
+    DCMI_A5_POD_1D_MAIN_BOARD_ID,
+    DCMI_A_K_950_0_8_MAIN_BOARD_ID,
+    DCMI_A_K_950_0_0_MAIN_BOARD_ID,
+};
+
+DCMIDLL_HIDDEN bool is_topo_mainboard_id(unsigned int mainboard_id)
+{
+    for (unsigned int i = 0; i < sizeof(g_topo_mainboard_whitelist) / sizeof(g_topo_mainboard_whitelist[0]); i++) {
+        if (mainboard_id == g_topo_mainboard_whitelist[i]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int dcmi_get_slot_divisor(unsigned int mainboard_id, unsigned int *slot_divisor)
+{
+    int ret = DCMI_ERR_CODE_INNER_ERR;
+    if (slot_divisor == NULL) {
+        gplog(LOG_ERR, "slot_divisor is NULL");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (unsigned int i = 0; i < g_mainboard_topo_table_size; i++) {
+        if (mainboard_id == g_mainboard_topo_table[i][0]) {
+            *slot_divisor = g_mainboard_topo_table[i][MAINBOARD_TOPO_DIVISOR_IDX];
+            ret = DCMI_OK;
+            break;
+        }
+    }
+
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR,
+              "Unsupported combination of mainboard_id for slot_divisor. "
+              "(mainboard_id=0x%x)",
+              mainboard_id);
+    }
+    return ret;
+}
+
+int dcmi_read_hex_value_by_path(const char *path, unsigned int *value)
+{
+    FILE *fp = fopen(path, "r");
+    char *endptr = NULL;
+    int base = DCMI_NIC_SLOT_ID_BASE;
+    char buf[DCMI_NIC_HEX_READ_BUF_SIZE] = {0};
+    if (fp == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (fgets(buf, sizeof(buf), fp) == NULL) {
+        (void)fclose(fp);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    (void)fclose(fp);
+
+    if (strncmp(buf, "0x", DCMI_NIC_HEX_PREFIX_LEN) == 0 || strncmp(buf, "0X", DCMI_NIC_HEX_PREFIX_LEN) == 0) {
+        base = DCMI_NIC_HEX_BASE;
+    } else {
+        char *p = buf;
+        while (*p != '\0' && *p != '\n' && *p != '\r') {
+            if (isalpha((unsigned char)*p)) {
+                base = DCMI_NIC_HEX_BASE;
+                break;
+            }
+            p++;
+        }
+    }
+    *value = strtol(buf, &endptr, base);
+    if (endptr == buf) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    return DCMI_OK;
+}
+
+STATIC int read_and_set_nic_value(const char *device_name, const char *attr_name, int *value)
+{
+    char path[DCMI_PATH_BUF_SIZE] = {0};
+    unsigned int uint_value = 0;
+
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, SYS_CLASS_INFINIBAND_DIR "/%s/%s", device_name, attr_name) <
+        0) {
+        return DCMI_ERR_CODE_INNER_ERR;
+    }
+    if (dcmi_read_hex_value_by_path(path, &uint_value) != DCMI_OK) {
+        *value = -1;
+    } else {
+        *value = (int)uint_value;
+    }
+    return DCMI_OK;
+}
+
+STATIC int add_nic_to_list(nic_info_t nic_list[], int count, const char *interface_name)
+{
+    if (count >= NIC_MAX_DEVICES) {
+        return DCMI_ERR_CODE_INNER_ERR;
+    }
+
+    if (strncpy_s(nic_list[count].interface_name, sizeof(nic_list[count].interface_name), interface_name,
+                  sizeof(nic_list[count].interface_name) - 1) != 0) {
+        return DCMI_ERR_CODE_INNER_ERR;
+    }
+
+    if (read_and_set_nic_value(interface_name, "slot_id", &nic_list[count].slot_id) != DCMI_OK) {
+        return DCMI_ERR_CODE_INNER_ERR;
+    }
+
+    if (read_and_set_nic_value(interface_name, "port_id", &nic_list[count].port_id) != DCMI_OK) {
+        return DCMI_ERR_CODE_INNER_ERR;
+    }
+
+    return DCMI_OK;
+}
+
+STATIC bool is_dir_or_symlink(const char *base_dir, const char *name)
+{
+    char path[DCMI_PATH_BUF_SIZE] = {0};
+    struct stat st = {0};
+
+    if (base_dir == NULL || name == NULL) {
+        return false;
+    }
+
+    if (snprintf_s(path, sizeof(path), sizeof(path) - 1, "%s/%s", base_dir, name) < 0) {
+        return false;
+    }
+
+    if (lstat(path, &st) != 0) {
+        return false;
+    }
+
+    return S_ISLNK(st.st_mode) || S_ISDIR(st.st_mode);
+}
+
+DCMIDLL_HIDDEN int get_nic_list_from_infiniband(nic_info_t nic_list[], int *nic_count)
+{
+    DIR *dir = NULL;
+    struct dirent *entry = NULL;
+    int count = 0;
+    int saved_errno = 0;
+
+    if (nic_list == NULL || nic_count == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    dir = opendir(SYS_CLASS_INFINIBAND_DIR);
+    if (dir == NULL) {
+        gplog(LOG_ERR, "opendir %s failed. errno is %d", SYS_CLASS_INFINIBAND_DIR, errno);
+        return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
+    }
+
+    /* POSIX：readdir 正常读尽时不改 errno、出错才置位，需在每次调用前重置，
+       避免循环体内 lstat/fopen 残留 errno 导致误判 */
+    while (1) {
+        errno = 0;
+        entry = readdir(dir);
+        if (entry == NULL) {
+            if (errno != 0) {
+                /* 中途出错：先定格 errno，再打日志/关目录，防止后续调用覆盖 */
+                saved_errno = errno;
+                gplog(LOG_ERR, "readdir %s failed at entry %d. errno is %d", SYS_CLASS_INFINIBAND_DIR, count,
+                      saved_errno);
+                closedir(dir);
+                return DCMI_ERR_CODE_FILE_OPERATE_FAIL;
+            }
+            break; /* 正常读尽 */
+        }
+
+        if (!is_dir_or_symlink(SYS_CLASS_INFINIBAND_DIR, entry->d_name)) {
+            continue;
+        }
+
+        if (count >= NIC_MAX_DEVICES) {
+            break;
+        }
+
+        if (add_nic_to_list(nic_list, count, entry->d_name) != DCMI_OK) {
+            gplog(LOG_ERR, "add_nic_to_list failed. (interface=%s)", entry->d_name);
+            continue;
+        }
+
+        count++;
+    }
+
+    closedir(dir);
+    *nic_count = count;
+    return DCMI_OK;
+}
+
+int dcmi_get_slot_id_and_port_id_by_nic_name(const char *interface_name, unsigned int *nic_slot_id,
+                                             unsigned int *nic_port_id)
+{
+    if (interface_name == NULL || nic_slot_id == NULL || nic_port_id == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    char slot_path[DCMI_PATH_BUF_SIZE] = {0};
+    char port_path[DCMI_PATH_BUF_SIZE] = {0};
+    unsigned int slot_value = 0;
+    unsigned int port_value = 0;
+
+    if (snprintf_s(slot_path, sizeof(slot_path), sizeof(slot_path) - 1, "/sys/class/infiniband/%s/slot_id",
+                   interface_name) < 0) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (snprintf_s(port_path, sizeof(port_path), sizeof(port_path) - 1, "/sys/class/infiniband/%s/port_id",
+                   interface_name) < 0) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (dcmi_read_hex_value_by_path(slot_path, &slot_value) != DCMI_OK) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (dcmi_read_hex_value_by_path(port_path, &port_value) != DCMI_OK) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    *nic_slot_id = slot_value;
+    *nic_port_id = port_value;
+    return DCMI_OK;
+}
+
+int dcmiv2_get_topo_info_by_device_id_and_nic_name(int dev_id, const char *nic_name, int nic_name_len, int *topo_type)
+{
+    int ret = 0;
+    unsigned int npu_slot_id = 0;
+    unsigned int chip_id = 0;
+    unsigned int nic_slot_id = 0;
+    unsigned int nic_port_id = 0;
+    unsigned int slot_divisor = 0;
+    unsigned int main_board_id;
+    if (topo_type == NULL || nic_name == NULL || (strlen(nic_name) != nic_name_len)) {
+        gplog(LOG_ERR, "input topo_type or nic_name is invalid.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    if (!(dcmi_board_chip_type_is_ascend_950_pod()) && !(dcmi_board_chip_type_is_ascend_950_server())) {
+        gplog(LOG_OP, "This product does not support this api.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+    ret = dcmiv2_get_mainboard_id(dev_id, &main_board_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to query main board id of card %d. err is %d", dev_id, ret);
+        return ret;
+    }
+    ret = dcmiv2_get_slot_id_and_chip_id_by_dev_id(dev_id, &npu_slot_id, &chip_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to get slot ID. (dev_id=%d, ret=%d)", dev_id, ret);
+        return ret;
+    }
+    ret = dcmi_get_slot_id_and_port_id_by_nic_name(nic_name, &nic_slot_id, &nic_port_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to get nic slot id or port id. (nic_name=%s, ret=%d)", nic_name, ret);
+        return ret;
+    }
+    // 如果是pod，只要是nic_name合法，dev_id有效，就返回UB建联，因为pod是通过switch互联；
+    if (dcmi_board_chip_type_is_ascend_950_pod()) {
+        *topo_type = DCMI_TOPO_TYPE_UB;
+        return DCMI_OK;
+    }
+
+    ret = dcmi_get_slot_divisor(main_board_id, &slot_divisor);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to get slot divisor main board id is %d. err is %d", main_board_id, ret);
+        return ret;
+    }
+
+    // 其他产品形态，按照物理slot号，是否对应来判断。以上逻辑都只是UB判断逻辑
+    if ((npu_slot_id / slot_divisor) == (unsigned int)nic_slot_id) {
+        *topo_type = DCMI_TOPO_TYPE_UB;
+    } else {
+        *topo_type = DCMI_TOPO_TYPE_BUTT;
+    }
+
+    return DCMI_OK;
 }

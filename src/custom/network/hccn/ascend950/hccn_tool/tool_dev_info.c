@@ -19,6 +19,7 @@
 #include "dev_info_data.h"
 #include "tool_comm.h"
 #include "tool_cmd_err.h"
+#include "hccn_media_comm.h"
 #include "tool_dev_info.h"
 
 void tool_info_print_help(struct command_context *ctx, unsigned int mode)
@@ -38,9 +39,9 @@ void tool_info_print_help(struct command_context *ctx, unsigned int mode)
 
 STATIC void tool_print_port_info(struct port_info_data *result)
 {
-#define PORT_INFO_LINE_FMT   "+%-7s+%-7s+%-19s+%-9s+%-11s+%-10s+"
+#define PORT_INFO_LINE_FMT "+%-7s+%-7s+%-19s+%-9s+%-11s+%-10s+"
 #define PORT_INFO_HEADER_FMT "| %-7s | %-7s | %-19s | %-9s | %-11s | %-10s |"
-#define PORT_INFO_DATA_FMT   "| %-7u | %-7u | %-19u | %-9s | %-11s | %-10s |"
+#define PORT_INFO_DATA_FMT "| %-7u | %-7u | %-19u | %-9s | %-11s | %-10s |"
     struct port_info *info = NULL;
     unsigned int i;
 
@@ -50,14 +51,14 @@ STATIC void tool_print_port_info(struct port_info_data *result)
     }
 
     TOOL_PRINT_INFO(PORT_INFO_LINE_FMT, LINE_BAR_7, LINE_BAR_7, LINE_BAR_19, LINE_BAR_9, LINE_BAR_11, LINE_BAR_10);
-    TOOL_PRINT_INFO(PORT_INFO_HEADER_FMT, "UDie ID", "Port ID", "Speed Ability(Gbps)",
-        "Port Type", "Link Status", "Media Type");
+    TOOL_PRINT_INFO(PORT_INFO_HEADER_FMT, "UDie ID", "Port ID", "Speed Ability(Gbps)", "Port Type", "Link Status",
+                    "Media Type");
     TOOL_PRINT_INFO(PORT_INFO_LINE_FMT, LINE_BAR_7, LINE_BAR_7, LINE_BAR_19, LINE_BAR_9, LINE_BAR_11, LINE_BAR_10);
     for (i = 0; i < MIN(result->num, DEV_INFO_MAX_PORT_NUM); i++) {
         info = &result->data[i];
         TOOL_PRINT_INFO(PORT_INFO_DATA_FMT, info->udie_id, info->port_id, info->speed_ability,
-            GET_PORT_TYPE_STR(info->port_type), GET_LINK_STATUS_STR(info->link_status),
-            GET_MEDIA_TYPE_STR(info->media_type));
+                        GET_PORT_TYPE_STR(info->port_type), GET_LINK_STATUS_STR(info->link_status),
+                        get_str_info_by_media_type(info->media_type));
     }
     TOOL_PRINT_INFO(PORT_INFO_LINE_FMT, LINE_BAR_7, LINE_BAR_7, LINE_BAR_19, LINE_BAR_9, LINE_BAR_11, LINE_BAR_10);
     return;
@@ -81,45 +82,56 @@ STATIC int tool_get_all_port_info(struct command_context *ctx)
     return 0;
 }
 
-STATIC void tool_convert_sock_addr_to_str(union sockaddr_t *addr, char *buf, unsigned int buf_len)
+STATIC void tool_convert_sock_addr_to_str(bool is_bond, union sockaddr_t *addr, char *buf, unsigned int buf_len)
 {
     const char *str = NULL;
+    int ret;
 
     (void)memset_s(buf, buf_len, 0, buf_len);
     if (addr->sa.sa_family == AF_INET) {
         str = inet_ntop(AF_INET, &addr->sa_in.sin_addr, buf, buf_len);
-    } else { // addr->sa.sa_family == AF_INET6
+    } else if (!is_bond && addr->sa.sa_family == AF_INET6) {
         str = inet_ntop(AF_INET6, &addr->sa_in6.sin6_addr, buf, buf_len);
+    } else {
+        ret = memcpy_s(buf, buf_len, NA_STR, strlen(NA_STR));
+        if (ret != 0) {
+            hccn_err("memcpy_s failed. (ret=%d)", ret);
+            return;
+        }
     }
 
     if (str == NULL) {
         hccn_err("getnameinfo failed, ret:%d", errno);
-        (void)memcpy_s(buf, buf_len, NA_STR, strlen(NA_STR));
+        ret = memcpy_s(buf, buf_len, NA_STR, strlen(NA_STR));
+        if (ret != 0) {
+            hccn_err("memcpy_s failed. (ret=%d)", ret);
+            return;
+        }
     }
     return;
 }
 
-STATIC const char *tool_convert_ifa_addr_to_str(union sockaddr_t *addr)
+STATIC const char *tool_convert_ifa_addr_to_str(bool is_bond, union sockaddr_t *addr)
 {
     static char buf[INET6_ADDRSTRLEN + 1] = {0};
 
-    tool_convert_sock_addr_to_str(addr, buf, INET6_ADDRSTRLEN);
+    tool_convert_sock_addr_to_str(is_bond, addr, buf, INET6_ADDRSTRLEN);
     return buf;
 }
 
-STATIC const char *tool_convert_ifa_mask_to_str(union sockaddr_t *mask)
+STATIC const char *tool_convert_ifa_mask_to_str(bool is_bond, union sockaddr_t *mask)
 {
     static char buf[INET6_ADDRSTRLEN + 1] = {0};
 
-    tool_convert_sock_addr_to_str(mask, buf, INET6_ADDRSTRLEN);
+    tool_convert_sock_addr_to_str(is_bond, mask, buf, INET6_ADDRSTRLEN);
     return buf;
 }
 
 STATIC void tool_print_netdev_info(struct netdev_info_data *result)
 {
-#define NDEV_INFO_LINE_FMT   "+%-15s+%-42s+%-42s+%-9s+%-15s+"
+#define NDEV_INFO_LINE_FMT "+%-15s+%-42s+%-42s+%-9s+%-15s+"
 #define NDEV_INFO_HEADER_FMT "| %-15s | %-42s | %-42s | %-9s | %-15s |"
-#define NDEV_INFO_DATA_FMT   NDEV_INFO_HEADER_FMT
+#define NDEV_INFO_DATA_FMT NDEV_INFO_HEADER_FMT
     struct netdev_info *info = NULL;
     unsigned int i, j, k;
 
@@ -129,14 +141,19 @@ STATIC void tool_print_netdev_info(struct netdev_info_data *result)
     for (i = 0; i < MIN(result->num, DEV_INFO_MAX_DEV_NUM); i++) {
         info = &result->data[i];
         for (j = 0; j < info->list_size; j++) {
+            // skip default IPv6 configuration when IPv4 is configured on the bond device.
+            if (info->is_bond && info->list_size > DEV_INFO_BOND_IP_NUM &&
+                info->addr_list[j].sa.sa_family == AF_INET6) {
+                continue;
+            }
             for (k = 0; k < DEV_INFO_DEFAULT_BOND_SLAVE_NUM; k++) {
-                TOOL_PRINT_INFO(NDEV_INFO_DATA_FMT,
-                    (j == 0 && k == 0) ? info->ifname : "",
-                    (k == 0) ? tool_convert_ifa_addr_to_str(&info->addr_list[j]) : "",
-                    (k == 0) ? tool_convert_ifa_mask_to_str(&info->mask_list[j]) : "",
-                    (j == 0 && k == 0) ? GET_IS_BOND_STR(info->is_bond, info->bond_info.bond_mode) : "",
-                    (j == 0 && k == 0) ? GET_BOND_SLAVE0_STR(info->is_bond, info->bond_info.slaves_ifname[k]) :
-                        ((j == 0 && k == 1) ? info->bond_info.slaves_ifname[k] : ""));
+                TOOL_PRINT_INFO(NDEV_INFO_DATA_FMT, (j == 0 && k == 0) ? info->ifname : "",
+                                (k == 0) ? tool_convert_ifa_addr_to_str(info->is_bond, &info->addr_list[j]) : "",
+                                (k == 0) ? tool_convert_ifa_mask_to_str(info->is_bond, &info->mask_list[j]) : "",
+                                (j == 0 && k == 0) ? GET_IS_BOND_STR(info->is_bond, info->bond_info.bond_mode) : "",
+                                (j == 0 && k == 0) ?
+                                    GET_BOND_SLAVE0_STR(info->is_bond, info->bond_info.slaves_ifname[k]) :
+                                    ((j == 0 && k == 1) ? info->bond_info.slaves_ifname[k] : ""));
                 // only bond need to print with slaves
                 if (!info->is_bond) {
                     break;
@@ -149,20 +166,35 @@ STATIC void tool_print_netdev_info(struct netdev_info_data *result)
 
 STATIC int tool_get_all_netdev_info(struct command_context *ctx)
 {
-    struct netdev_info_data result_data = {0};
+    struct netdev_info_data *result_data = NULL;
     struct dsmi_info info = {0};
     unsigned int size = 0;
     int ret;
 
-    size = sizeof(result_data);
-    ctx->result = (char *)&result_data;
+    result_data = (struct netdev_info_data *)calloc(1, sizeof(struct netdev_info_data));
+    CHK_PRT_RETURN(result_data == NULL, hccn_err("calloc result_data failed"), -ENOMEM);
+
+    size = sizeof(*result_data);
+    ctx->result = (char *)result_data;
     DSMI_FILL_INFO(info, (char *)ctx, sizeof(struct command_context), NULL, 0, ctx->result, &size);
 
     ret = dsmi_exe_get_info(ctx->npu_info.logic_id, DS_GET_ALL_NETDEV_INFO, &info);
-    CHK_PRT_RETURN(ret != 0, hccn_err("dsmi get all netdev info failed, ret:%d", ret), ret);
+    if (ret != 0) {
+        hccn_err("dsmi get all netdev info failed, ret:%d", ret);
+        free(result_data);
+        result_data = NULL;
+        return ret;
+    }
 
-    CHK_PRT_RETURN(result_data.num == 0, hccn_err("result_data.num:%u is 0", result_data.num), -EIO);
-    tool_print_netdev_info(&result_data);
+    if (result_data->num == 0) {
+        hccn_err("result_data.num:%u is 0", result_data->num);
+        free(result_data);
+        result_data = NULL;
+        return -EIO;
+    }
+    tool_print_netdev_info(result_data);
+    free(result_data);
+    result_data = NULL;
     return 0;
 }
 
@@ -176,9 +208,9 @@ STATIC int tool_compare_udev_info(const void *a, const void *b)
 
 STATIC void tool_print_udev_info(struct udev_info_data *result)
 {
-#define UDEV_INFO_LINE_FMT   "+%-15s+%-9s+%-39s+"
+#define UDEV_INFO_LINE_FMT "+%-15s+%-9s+%-39s+"
 #define UDEV_INFO_HEADER_FMT "| %-15s | %-9s | %-39s |"
-#define UDEV_INFO_DATA_FMT   "| %-15s | %-9u | %-39s |"
+#define UDEV_INFO_DATA_FMT "| %-15s | %-9u | %-39s |"
     char eid_str[URMA_EID_STR_LEN + 1] = {0};
     struct udev_info *info = NULL;
     unsigned int i, j;
@@ -254,7 +286,7 @@ int tool_info_exec(struct command_context *ctx)
         hccn_err("tool_get_all_udev_info failed, ret:%d", ret);
         ret_result = ret;
     }
-    return (ret_result == 0) ? 0 : TOOL_EXE_DEV_INFO_ERR;
+    return (ret_result == 0) ? 0 : TOOL_INNER_ERR;
 }
 
 int tool_get_bond_slaves(struct command_context *ctx, struct netdev_info *ndev_info)
@@ -271,4 +303,3 @@ int tool_get_bond_slaves(struct command_context *ctx, struct netdev_info *ndev_i
 
     return 0;
 }
-

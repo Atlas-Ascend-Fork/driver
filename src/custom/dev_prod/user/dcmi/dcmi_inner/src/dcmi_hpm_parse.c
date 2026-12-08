@@ -75,15 +75,15 @@ int dcmi_start_vrd_upgrade(int card_id, int index)
                 break;
             }
         }
- 
+
         sleep(3); // 延时3s
         ret = dcmi_get_upgrade_status(card_id, index);
         if (ret == DCMI_OK) {
             break;
         }
-        
+
         gplog(LOG_ERR, "Vrd upgrade failed, retry again.(times=%d).", i + 1);
-        sleep(5);    // 延时5S
+        sleep(5); // 延时5S
     }
     return ret;
 }
@@ -204,8 +204,8 @@ int dcmi_parse_bin_name_info(char bin_file_names[][MAX_LENTH], int bin_file_num,
     return DCMI_OK;
 }
 
-static int check_parameters(DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info,
-    char bin_file_names[][MAX_LENTH], int *bin_file_num, char filter_file_names[][MAX_LENTH])
+static int check_parameters(DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info, char bin_file_names[][MAX_LENTH],
+                            int *bin_file_num, char filter_file_names[][MAX_LENTH])
 {
     if (current_vrd_info == NULL) {
         gplog(LOG_ERR, "Input parameter error: current vrd info is null.");
@@ -228,6 +228,105 @@ static int check_parameters(DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info,
 }
 
 /*******************************************************************************
+  函 数 名		:  dcmi_alloc_vrd_buffers
+  功能描述		:  分配VRD升级所需的缓冲区内存
+  输入参数		:  None
+  输出参数		:  bin_file_names : bin文件名缓冲区指针
+                  filter_file_names : 过滤后bin文件名缓冲区指针
+                  current_vrd_info : 当前VRD信息缓冲区指针
+  返 回 值		:  分配成功，返回DCMI_OK；失败则返回相应错误码
+*******************************************************************************/
+STATIC int dcmi_alloc_vrd_buffers(char (**bin_file_names)[MAX_LENTH], char (**filter_file_names)[MAX_LENTH],
+                                  DCMI_VRD_APP_UPGRADE_INFO **current_vrd_info)
+{
+    *bin_file_names = malloc(DCMI_MAX_VRD_FILE_NUM * MAX_LENTH);
+    if (*bin_file_names == NULL) {
+        gplog(LOG_ERR, "Malloc bin_file_names failed.");
+        return DCMI_ERR_CODE_MEM_OPERATE_FAIL;
+    }
+    (void)memset_s(*bin_file_names, DCMI_MAX_VRD_FILE_NUM * MAX_LENTH, 0, DCMI_MAX_VRD_FILE_NUM * MAX_LENTH);
+
+    *filter_file_names = malloc(DCMI_MAX_VRD_FILE_NUM * MAX_LENTH);
+    if (*filter_file_names == NULL) {
+        gplog(LOG_ERR, "Malloc filter_file_names failed.");
+        free(*bin_file_names);
+        *bin_file_names = NULL;
+        return DCMI_ERR_CODE_MEM_OPERATE_FAIL;
+    }
+    (void)memset_s(*filter_file_names, DCMI_MAX_VRD_FILE_NUM * MAX_LENTH, 0, DCMI_MAX_VRD_FILE_NUM * MAX_LENTH);
+
+    *current_vrd_info = malloc(DCMI_MAX_VRD_FILE_NUM * sizeof(DCMI_VRD_APP_UPGRADE_INFO));
+    if (*current_vrd_info == NULL) {
+        gplog(LOG_ERR, "Malloc current_vrd_info failed.");
+        free(*bin_file_names);
+        free(*filter_file_names);
+        *bin_file_names = NULL;
+        *filter_file_names = NULL;
+        return DCMI_ERR_CODE_MEM_OPERATE_FAIL;
+    }
+    (void)memset_s(*current_vrd_info, DCMI_MAX_VRD_FILE_NUM * sizeof(DCMI_VRD_APP_UPGRADE_INFO), 0,
+                   DCMI_MAX_VRD_FILE_NUM * sizeof(DCMI_VRD_APP_UPGRADE_INFO));
+    return DCMI_OK;
+}
+
+/*******************************************************************************
+  函 数 名		:  dcmi_filter_bin_files
+  功能描述		:  过滤bin文件，先找校验文件vrd_00，再找需要升级的文件
+  输入参数		:  file_num : bin文件个数
+                  bin_file_names : bin文件名列表
+                  current_vrd_num : 当前VRD个数
+                  current_vrd_info : 当前VRD信息
+                  vrd_upgrade_info : 升级包中VRD信息
+  输出参数		:  filter_file_names : 过滤后的bin文件名
+                  filtered_file_num : 过滤后的bin文件个数
+  返 回 值		:  过滤成功，返回DCMI_OK；失败则返回相应错误码
+*******************************************************************************/
+STATIC int dcmi_filter_bin_files(int file_num, char bin_file_names[][MAX_LENTH], int current_vrd_num,
+                                 DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info,
+                                 DCMI_VRD_APP_UPGRADE_INFO *vrd_upgrade_info, char filter_file_names[][MAX_LENTH],
+                                 int *filtered_file_num)
+{
+    int ret;
+    int filtered = 0;
+
+    for (int i = 0; i < file_num; i++) {
+        if (strstr(bin_file_names[i], "vrd_00_") != NULL) {
+            ret = sprintf_s(filter_file_names[filtered], MAX_LENTH, "%s", bin_file_names[i]);
+            if (ret < EOK) {
+                gplog(LOG_ERR, "Call sprintf_s fail.(ret=%d).", ret);
+                return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+            }
+            filtered++;
+            break;
+        }
+    }
+
+    for (int i = 0; i < file_num; i++) {
+        if (strstr(bin_file_names[i], "vrd_00_") != NULL) {
+            continue;
+        }
+        for (int j = 0; j < current_vrd_num; j++) {
+            if (strcmp(vrd_upgrade_info[i].supplier, current_vrd_info[j].supplier) != 0 ||
+                (vrd_upgrade_info[i].index != current_vrd_info[j].index)) {
+                continue;
+            }
+            if (current_vrd_info[j].version >= vrd_upgrade_info[i].version) {
+                continue;
+            }
+            ret = sprintf_s(filter_file_names[filtered], MAX_LENTH, "%s", bin_file_names[i]);
+            if (ret < EOK) {
+                gplog(LOG_ERR, "Call sprintf_s fail.(ret=%d).", ret);
+                return DCMI_ERR_CODE_SECURE_FUN_FAIL;
+            }
+            filtered++;
+            break;
+        }
+    }
+    *filtered_file_num = filtered;
+    return DCMI_OK;
+}
+
+/*******************************************************************************
   函 数 名		:  dcmi_filter_bin_fileNames
   功能描述		:  将字符current_vrd_version转换结构体current_vrd_info表示
   输入参数		:  current_vrd_num : 当前 VRD 的个数
@@ -238,7 +337,7 @@ static int check_parameters(DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info,
   返 回 值		:  过滤成功， 返回DCMI_OK；失败则返回相应错误码
 *******************************************************************************/
 int dcmi_filter_bin_fileNames(int current_vrd_num, DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info,
-    char bin_file_names[][MAX_LENTH], int *bin_file_num, char filter_file_names[][MAX_LENTH])
+                              char bin_file_names[][MAX_LENTH], int *bin_file_num, char filter_file_names[][MAX_LENTH])
 {
     int ret = check_parameters(current_vrd_info, bin_file_names, bin_file_num, filter_file_names);
     if (ret != DCMI_OK) {
@@ -254,42 +353,21 @@ int dcmi_filter_bin_fileNames(int current_vrd_num, DCMI_VRD_APP_UPGRADE_INFO *cu
         gplog(LOG_ERR, "Call dcmi_parse_bin_name_info fail(ret=%d).", ret);
         return ret;
     }
-    
-    // 先找校验文件的，再找其他符合条件的
-    for (int i = 0; i < file_num; i++) {
-        if (strstr(bin_file_names[i], "vrd_00_") != NULL) {
-            ret = sprintf_s(filter_file_names[filtered_file_num], MAX_LENTH, "%s", bin_file_names[i]);
-            if (ret < EOK) {
-                gplog(LOG_ERR, "Call sprintf_s fail.(ret=%d).", ret);
-                return DCMI_ERR_CODE_SECURE_FUN_FAIL;
-            }
-            filtered_file_num++;
-            break;
-        }
+
+    for (int i = 0; i < current_vrd_num; i++) {
+        gplog(LOG_OP, "Current vrd info[%d]: supplier=%s, index=%d, version=0x%lx.", i, current_vrd_info[i].supplier,
+              current_vrd_info[i].index, current_vrd_info[i].version);
     }
 
     for (int i = 0; i < file_num; i++) {
-        if (strstr(bin_file_names[i], "vrd_00_") != NULL) {
-            continue;
-        }
-        // 当前的binFileNames顺序和vrdUpgradeInfo的顺序一一对应，找到了vrdUpgradeInfo的下标即是binFileName的下标
-        for (int j = 0; j < current_vrd_num; j++) {
-            if (strcmp(vrd_upgrade_info[i].supplier, current_vrd_info[j].supplier) != 0 ||
-                (vrd_upgrade_info[i].index != current_vrd_info[j].index)) {
-                continue;
-            }
-            // 比较版本防止回退
-            if (current_vrd_info[j].version >= vrd_upgrade_info[i].version) {
-                continue;
-            }
-            ret = sprintf_s(filter_file_names[filtered_file_num], MAX_LENTH, "%s", bin_file_names[i]);
-            if (ret < EOK) {
-                gplog(LOG_ERR, "Call sprintf_s fail.(ret=%d).", ret);
-                return DCMI_ERR_CODE_SECURE_FUN_FAIL;
-            }
-            filtered_file_num++;
-            break;
-        }
+        gplog(LOG_OP, "Upgrade vrd info[%d]: supplier=%s, index=%d, version=0x%lx.", i, vrd_upgrade_info[i].supplier,
+              vrd_upgrade_info[i].index, vrd_upgrade_info[i].version);
+    }
+
+    ret = dcmi_filter_bin_files(file_num, bin_file_names, current_vrd_num, current_vrd_info, vrd_upgrade_info,
+                                filter_file_names, &filtered_file_num);
+    if (ret != DCMI_OK) {
+        return ret;
     }
     *bin_file_num = filtered_file_num;
     return DCMI_OK;
@@ -301,8 +379,8 @@ int dcmi_transport_vrd_file(int card_id, char *fileName, int index, int cur_bin_
     int upgrade_status = DCMI_UPGRADE_STATE_NONE;
     // 传输文件，最多重试10次
     for (int times = 0; times < DCMI_TRY_TRANS_FILE_TIMES; times++) {
-        DCMI_VRD_PER_UPGRADE_INFO per_vrd_info = dcmi_set_vrd_per_upgrade_info(card_id, index, cur_bin_idx,
-                                                                               bin_num, false);
+        DCMI_VRD_PER_UPGRADE_INFO per_vrd_info = dcmi_set_vrd_per_upgrade_info(card_id, index, cur_bin_idx, bin_num,
+                                                                               false);
         ret = dcmi_trans_vrd_file(fileName, &per_vrd_info);
         if (ret == DCMI_OK || ret == DCMI_ERR_CODE_OPER_NOT_PERMITTED) {
             break;
@@ -313,8 +391,8 @@ int dcmi_transport_vrd_file(int card_id, char *fileName, int index, int cur_bin_
         gplog(LOG_ERR, "Call dcmi_trans_vrd_file fail(card_id=%d, ret=%d).", card_id, ret);
         return ret;
     }
-    
-     /* 获取升级状态，最多重试10次 */
+
+    /* 获取升级状态，最多重试10次 */
     for (int times = 0; times < DCMI_TRY_TRANS_FILE_TIMES; times++) {
         ret = dcmi_get_single_vrd_upgrade_status(card_id, &upgrade_status, index);
         if ((ret != DCMI_OK) || (upgrade_status == DCMI_UPGRADE_UPGRADE_FAIL)) {
@@ -340,8 +418,8 @@ int dcmi_transport_vrd_file(int card_id, char *fileName, int index, int cur_bin_
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Call dcmi_send_clear_file_msg fail(card_id=%d, ret=%d).", card_id, ret);
     }
-    gplog(LOG_OP, "Upgrade the VRD firmware of NPU Board(card_id=%d, result=%s, ret=%d).",
-        card_id, (ret == DCMI_OK) ?  "success" : "failed", ret);
+    gplog(LOG_OP, "Upgrade the VRD firmware of NPU Board(card_id=%d, result=%s, ret=%d).", card_id,
+          (ret == DCMI_OK) ? "success" : "failed", ret);
     return ret;
 }
 
@@ -358,7 +436,7 @@ int dcmi_transport_vrd_upgrade_firmware(int card_id, char bin_file_names[][MAX_L
 {
     int ret;
     int index = -1;
-    
+
     for (int i = 0; i < bin_file_num; i++) {
         ret = dcmi_convert_str_to_int(strrchr(bin_file_names[i], '_') + 1, &index);
         if (ret != DCMI_OK) {
@@ -409,7 +487,7 @@ int dcmi_set_vrd_info_from_version(char *current_vrd_version, int len, DCMI_VRD_
         char *index = current_vrd_version + index_offset;
         char *supplier = index + DCMI_VRD_APP_INDEX_LEN;
         char *version = supplier + DCMI_VRD_APP_SUPPLIER_LEN;
-        
+
         current_vrd_info[i].index = *index;
         ret = sprintf_s(current_vrd_info[i].supplier, DCMI_SUPPLIER_NAME_LEN, "%02x", *supplier);
         if (ret < EOK) {
@@ -451,46 +529,55 @@ int dcmi_get_vrd_current_version(int card_id, DCMI_VRD_APP_UPGRADE_INFO *current
 *******************************************************************************/
 int dcmi_parse_single_vrd_hpm(int card_id, const char *file)
 {
-    // 1.从hpm文件中解析出bin文件
+    int ret;
     int bin_file_num = 0;
     char dir_path[MAX_LENTH] = {0};
-    char bin_file_names[DCMI_MAX_VRD_FILE_NUM][MAX_LENTH] = { { 0 } };
-    int ret = dcmi_parse_bin_file_from_vrd_hpm(card_id, file, bin_file_names, &bin_file_num, dir_path);
+
+    char(*bin_file_names)[MAX_LENTH] = NULL;
+    char(*filter_file_names)[MAX_LENTH] = NULL;
+    DCMI_VRD_APP_UPGRADE_INFO *current_vrd_info = NULL;
+
+    ret = dcmi_alloc_vrd_buffers(&bin_file_names, &filter_file_names, &current_vrd_info);
     if (ret != DCMI_OK) {
-        (void)dcmi_remove_dir(dir_path);
         return ret;
     }
-    // 2.根据index进行排序
+
+    ret = dcmi_parse_bin_file_from_vrd_hpm(card_id, file, bin_file_names, &bin_file_num, dir_path);
+    if (ret != DCMI_OK) {
+        (void)dcmi_remove_dir(dir_path);
+        goto cleanup;
+    }
+
     qsort(bin_file_names, bin_file_num, sizeof(bin_file_names[0]), dcmi_compare_bin_name_index);
-    
-    // 3.校验版本信息，根据版本信息来过滤
-    DCMI_VRD_APP_UPGRADE_INFO current_vrd_info[DCMI_MAX_VRD_FILE_NUM] = {0};
+
     int current_vrd_num = 0;
     ret = dcmi_get_vrd_current_version(card_id, current_vrd_info, &current_vrd_num);
     if (ret != DCMI_OK) {
         (void)dcmi_remove_dir(dir_path);
-        return ret;
+        goto cleanup;
     }
 
-    // 4.过滤排序后的bin文件，得到需要上传的filter_file_names、bin_file_num
-    char filter_file_names[DCMI_MAX_VRD_FILE_NUM][MAX_LENTH] = { { 0 } };
-    ret = dcmi_filter_bin_fileNames(current_vrd_num, current_vrd_info, bin_file_names,
-                                    &bin_file_num, filter_file_names);
+    ret = dcmi_filter_bin_fileNames(current_vrd_num, current_vrd_info, bin_file_names, &bin_file_num,
+                                    filter_file_names);
     if (ret != DCMI_OK) {
         (void)dcmi_remove_dir(dir_path);
-        return ret;
+        goto cleanup;
     }
-    // 如果当前文件夹里只存在vrd_00的校验文件，则不进行vrd升级
+
     if (bin_file_num == 1 && strstr(filter_file_names[0], "vrd_00_") != NULL) {
         gplog(LOG_OP, "Card %d no need to upgrade vrd.", card_id);
         (void)dcmi_remove_dir(dir_path);
-        return DCMI_OK;
+        ret = DCMI_OK;
+        goto cleanup;
     }
 
-    // 5.传递vrd固件
     ret = dcmi_transport_vrd_upgrade_firmware(card_id, filter_file_names, bin_file_num);
-    // 传包后删除目录
     (void)dcmi_remove_dir(dir_path);
+
+cleanup:
+    free(bin_file_names);
+    free(filter_file_names);
+    free(current_vrd_info);
     return ret;
 }
 
@@ -504,8 +591,8 @@ int dcmi_parse_single_vrd_hpm(int card_id, const char *file)
                   dir_path : 存放解析出的bin文件路径
   返 回 值		:  匹配成功，返回DCMI_OK，否则返回对应错误码
 *******************************************************************************/
-int dcmi_parse_bin_file_from_vrd_hpm(int card_id, const char *file, char bin_file_names[][MAX_LENTH],
-    int *bin_file_num, char *dir_path)
+int dcmi_parse_bin_file_from_vrd_hpm(int card_id, const char *file, char bin_file_names[][MAX_LENTH], int *bin_file_num,
+                                     char *dir_path)
 {
     if ((file == NULL) || (dir_path == NULL) || (bin_file_names == NULL) || (bin_file_num == NULL)) {
         gplog(LOG_ERR, "Input parameter error: file, bin_file or dir_path is null.");
@@ -789,7 +876,7 @@ int dcmi_get_vrd_image_info(const char *cms_file, unsigned int *recOffset, unsig
     }
 
     recHeadOffset = dcmi_get_image_file_offset(&cmsFileHead) + sizeof(DCMI_IMAGE_HEADER) +
-        sizeof(DCMI_UPGRADE_ACTION_TYPE);
+                    sizeof(DCMI_UPGRADE_ACTION_TYPE);
     recHeadLen = sizeof(DCMI_UPGRADE_RECORD_HEAD);
 
     // 获取镜像文件在hpm文件中的偏移和长度
@@ -873,13 +960,13 @@ unsigned int dcmi_get_image_file_offset(DCMI_CMS_FILE_HEADER *cmsFileHead)
 unsigned int dcmi_make_dword(unsigned char a, unsigned char b, unsigned char c, unsigned char d)
 {
     return (((((unsigned int)a) & 0xff) << DCMI_SHIFT_TWENTY_FOUR_BITS) |
-        ((((unsigned int)b) & 0xff) << DCMI_SHIFT_SIXTEEN_BITS) |
-        ((((unsigned int)c) & 0xff) << DCMI_SHIFT_EIGHT_BITS) | (((unsigned int)d) & 0xff));
+            ((((unsigned int)b) & 0xff) << DCMI_SHIFT_SIXTEEN_BITS) |
+            ((((unsigned int)c) & 0xff) << DCMI_SHIFT_EIGHT_BITS) | (((unsigned int)d) & 0xff));
 }
 
 // 镜像文件长度
 unsigned int dcmi_get_image_record_length(DCMI_BANK_INFO *bankInfo)
 {
     return dcmi_make_dword(bankInfo->length[DCMI_DWORD_HIGHEST_BYTE], bankInfo->length[DCMI_DWORD_SEC_HIGHEST_BYTE],
-        bankInfo->length[DCMI_DWORD_SEC_LOWEST_BYTE], bankInfo->length[DCMI_DWORD_LOWEST_BYTE]);
+                           bankInfo->length[DCMI_DWORD_SEC_LOWEST_BYTE], bankInfo->length[DCMI_DWORD_LOWEST_BYTE]);
 }

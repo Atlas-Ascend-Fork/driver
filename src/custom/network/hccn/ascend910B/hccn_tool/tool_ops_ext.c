@@ -45,8 +45,8 @@ STATIC int tool_set_roce_port_custom_mode(int logic_id, int argc, char **argv)
             return UDA_PARAM_INVALID_ERR;
         }
         roce_port = (unsigned int)strtol(argv[1], NULL, NUMBER_BASE);
-    } else if (argc == ARGC_ID_6) {
-        // 基于ip对配置udp端口号属于custom模式的特殊形式，基于ip对配置udp端口号不触发模式切换
+    } else if (argc ==
+               ARGC_ID_6) { // 基于ip对配置udp端口号属于custom模式的特殊形式，基于ip对配置udp端口号不触发模式切换
         return tool_update_roce_port_ippair(logic_id, argc, argv, IPPAIR_SET);
     } else {
         roce_err("Invalid option.");
@@ -599,7 +599,7 @@ STATIC int tool_get_netdetect_ipv6(int argc, char **argv, const struct tool_para
         }
     }
 
-    TOOL_PRINT_INFO("netdetect addr: %s", address);
+    TOOL_PRINT_INFO("netdetect address: %s", address);
     return 0;
 }
 
@@ -2032,7 +2032,7 @@ STATIC int tool_show_dump_optical_page_info(struct ds_optical_register_info *inf
             return ret;
         }
         for (int col = 0; col < SHOW_ONE_ROW; col++) {
-            ret = sprintf_s(value + strlen(value), DUMP_PAGE_LEN - strlen(value), " %02x",
+            ret = sprintf_s(value + strlen(value), TOOL_DUMP_REG_MARGIN + strlen(value), " %02x",
                             info->page_info[value_index]);
             if (ret < 0) {
                 roce_err("sprintf_s cmd fail. ret[%d]", ret);

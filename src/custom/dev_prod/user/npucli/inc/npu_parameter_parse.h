@@ -17,6 +17,8 @@
 #define STYPE_CMD_HCCS "hccs"
 #endif
 
+#include "npu_smi.h"
+
 int parse_upgrade_help_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
 
 int check_para_i_is_support(unsigned int index);
@@ -45,9 +47,9 @@ int parse_card_param(struct npu_smi_operate_info *operate_info, int cur, int arg
 
 int parse_chip_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
 
-int parse_watch_type_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
+int parse_info_s_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
 
-int parse_watch_delay_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
+int parse_info_d_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
 
 int parse_chip_all_param(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv);
 

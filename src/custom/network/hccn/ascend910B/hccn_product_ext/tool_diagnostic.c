@@ -263,12 +263,9 @@ STATIC int tool_check_and_set_diagnostic_i2c_access_reg_value(char **argv, struc
 {
     unsigned long reg_value;
     char *p_tmp = NULL;
-    char *p_regval = argv[TOOL_DIAG_I2C_PARAM_INDEX_REG_VALUE + 1];
 
-    /* 不能转换的字符串，返回值是0且p_tmp指向p_regval起始位置*/
-    reg_value = strtoul(p_regval, &p_tmp, 0);
-    if ((reg_value == 0 && p_tmp == p_regval) || (*p_tmp != '\0') ||
-        (reg_value > TOOL_MAX_UINT_BYTES(i2c_access_params->xsfp.reg_size))) {
+    reg_value = strtoul(argv[TOOL_DIAG_I2C_PARAM_INDEX_REG_VALUE + 1], &p_tmp, 0);
+    if ((*p_tmp != '\0') || (reg_value < 0) || (reg_value > TOOL_MAX_UINT_BYTES(i2c_access_params->xsfp.reg_size))) {
         roce_err("The value of reg value is wrong. [0 ~ %d]", TOOL_MAX_UINT_BYTES(i2c_access_params->xsfp.reg_size));
         return UDA_PARAM_INVALID_ERR;
     }
@@ -420,7 +417,7 @@ STATIC int tool_sprintf_xsfp_diagnostic_i2c_access_col(int index, struct i2c_acc
     int ret;
 
     for (col = 0; col < SHOW_ONE_ROW && (index + col) < i2c_access_params.xsfp.reg_size; col++) {
-        ret = sprintf_s(value + strlen(value), DUMP_PAGE_LEN - strlen(value), " %02x",
+        ret = sprintf_s(value + strlen(value), TOOL_DUMP_REG_MARGIN + strlen(value), " %02x",
                         i2c_access_params.xsfp.reg_value[*value_index]);
         if (ret < 0) {
             roce_err("sprintf_s cmd fail. ret[%d]", ret);
@@ -487,7 +484,7 @@ static int tool_show_cpld_diag_print_line(char *addr, char *value, int length, i
     int ret, temp = num;
     while (temp++ % DIAG_CPLD_ROW_LEN) {
         ret = sprintf_s(addr + strlen(addr), length - strlen(addr), "  --  |") < 0 ? 1 : 0;
-        ret += sprintf_s(value + strlen(value), length - strlen(value), "  --  |") < 0 ? 1 : 0;
+        ret += sprintf_s(value + strlen(value), length - strlen(addr), "  --  |") < 0 ? 1 : 0;
         if (ret) {
             return ret;
         }

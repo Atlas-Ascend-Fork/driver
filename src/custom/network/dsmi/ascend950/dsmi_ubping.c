@@ -14,21 +14,23 @@
 #include "tool_serdes.h"
 #include "ascend_hal.h"
 #include "securec.h"
-#include "tool_errcode.h"
 #include "ds_net_interface.h"
 #include "comm_channel.h"
 #include "tool_cmd_err.h"
 #include "dsmi_common_product.h"
 #include "dsmi_common_interface.h"
 #include "tool_product.h"
+#ifndef EXPORT_FUNCTION
+#define EXPORT_FUNCTION __attribute__((visibility("default")))
+#endif
 
 static int cmpfunc(const void *a, const void *b)
 {
-    return *(long*)a - *(long*)b;
+    return *(long *)a - *(long *)b;
 }
 
-void get_ub_ping_result(struct ub_ping_operate *ping_args, struct ub_ping_result *ping_result,
-    long *cost_time, int time_size)
+void get_ub_ping_result(struct ub_ping_operate *ping_args, struct ub_ping_result *ping_result, long *cost_time,
+                        int time_size)
 {
     int seq = 0;
     long sum_time = 0, recv_num = 0;
@@ -38,8 +40,8 @@ void get_ub_ping_result(struct ub_ping_operate *ping_args, struct ub_ping_result
     }
     for (seq = 0; seq < time_size; seq++) {
         if (cost_time[seq] > 0) {
-                sum_time += cost_time[seq];
-                cost_time[recv_num++] = cost_time[seq];
+            sum_time += cost_time[seq];
+            cost_time[recv_num++] = cost_time[seq];
         }
     }
     ping_result->avg_time = recv_num == 0 ? 0 : sum_time / recv_num;
@@ -48,13 +50,13 @@ void get_ub_ping_result(struct ub_ping_operate *ping_args, struct ub_ping_result
 }
 
 EXPORT_FUNCTION int dsmi_get_ub_ping_info(struct command_context *ctx, struct ub_ping_operate *ping_args,
-    struct ub_ping_result* ping_result, bool flag)
+                                          struct ub_ping_result *ping_result, bool flag)
 {
     struct product_channel_msg msg = {0};
     int ret, pkt_idx;
     char tmp_str[PING_RESULT_BUF_SIZE] = {0};
     long *cost_time = calloc(ping_args->pkt_send_num, sizeof(long));
- 
+
     if (cost_time == NULL) {
         hccn_err("calloc cost time array failed. (num=%d)", ping_args->pkt_send_num);
         return DRV_ERROR_MEMORY_OPT_FAIL;
@@ -71,20 +73,22 @@ EXPORT_FUNCTION int dsmi_get_ub_ping_info(struct command_context *ctx, struct ub
         switch (cost_time[pkt_idx]) {
             case 0:
                 ping_result->fail_pkt_num++;
-                ret = sprintf_s(tmp_str, PING_RESULT_BUF_SIZE, "recv time out seq:%u", pkt_idx);
+                ret = sprintf_s(tmp_str, PING_RESULT_BUF_SIZE, "recv time out seq:%d", pkt_idx);
                 break;
             case PKT_SEND_FAIL:
                 ping_result->fail_pkt_num++;
-                ret = sprintf_s(tmp_str, PING_RESULT_BUF_SIZE, "pkt send fail seq:%u", pkt_idx);
+                ret = sprintf_s(tmp_str, PING_RESULT_BUF_SIZE, "pkt send fail seq:%d", pkt_idx);
                 break;
             default:
-                ping_result->max_time = ping_result->max_time < cost_time[pkt_idx] ?
-                    cost_time[pkt_idx] : ping_result->max_time;
-                ping_result->min_time = (ping_result->min_time > cost_time[pkt_idx] ||
-                    ping_result->min_time == 0) ? cost_time[pkt_idx] : ping_result->min_time;
+                ping_result->max_time = ping_result->max_time < cost_time[pkt_idx] ? cost_time[pkt_idx] :
+                                                                                     ping_result->max_time;
+                ping_result->min_time = (ping_result->min_time > cost_time[pkt_idx] || ping_result->min_time == 0) ?
+                                            cost_time[pkt_idx] :
+                                            ping_result->min_time;
                 ping_result->suc_pkt_num++;
-                ret = sprintf_s(tmp_str, PING_RESULT_BUF_SIZE, "recv seq:%u,time:%ld.%06ldms", pkt_idx,
-                    cost_time[pkt_idx] / NS_CHANGE_TO_US, (cost_time[pkt_idx] % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
+                ret = sprintf_s(tmp_str, PING_RESULT_BUF_SIZE, "recv seq:%d,time:%ld.%06ldms", pkt_idx,
+                                cost_time[pkt_idx] / NS_CHANGE_TO_US,
+                                (cost_time[pkt_idx] % NS_CHANGE_TO_US) * NS_CHANGE_TO_US);
 
                 break;
         }

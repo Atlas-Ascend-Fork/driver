@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -10,6 +10,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_os_adapter.h"
 #include "dcmi_fault_manage_intf.h"
 #include "dcmi_log.h"
@@ -23,19 +24,19 @@ STATIC int dcmi_init_for_soc310p_310b(const int *device_id_list, int device_coun
 {
     int ret, num_id, device_id_logic;
     unsigned int device_phy_id;
-    struct dsmi_board_info_stru board_info = { 0 };
+    struct dsmi_board_info_stru board_info = {0};
 
     g_board_details.is_has_mcu = TRUE;
     g_board_details.is_has_npu = TRUE;
-    g_board_details.mcu_access_chan = dcmi_board_chip_type_is_ascend_310b() ?
-                                      DCMI_MCU_ACCESS_DIRECT : DCMI_MCU_ACCESS_BY_NPU;
+    g_board_details.mcu_access_chan = dcmi_board_chip_type_is_ascend_310b() ? DCMI_MCU_ACCESS_DIRECT :
+                                                                              DCMI_MCU_ACCESS_BY_NPU;
     g_board_details.device_count = device_count;
 
     g_board_details.card_info[0].card_id = 0;
     g_board_details.card_info[0].device_count = device_count;
     g_board_details.card_info[0].board_id_pos = DCMI_BOARD_ID_ACCESS_BY_MCU;
-    g_board_details.card_info[0].elabel_pos = dcmi_board_chip_type_is_ascend_310b() ?
-                                              DCMI_ELABEL_ACCESS_BY_NPU : DCMI_ELABEL_ACCESS_BY_MCU;
+    g_board_details.card_info[0].elabel_pos = dcmi_board_chip_type_is_ascend_310b() ? DCMI_ELABEL_ACCESS_BY_NPU :
+                                                                                      DCMI_ELABEL_ACCESS_BY_MCU;
     g_board_details.card_count = 1;
 
     for (num_id = 0; num_id < device_count; num_id++) {
@@ -43,7 +44,7 @@ STATIC int dcmi_init_for_soc310p_310b(const int *device_id_list, int device_coun
         ret = dsmi_get_board_info(device_id_logic, &board_info);
         if (ret != DSMI_OK) {
             gplog(LOG_ERR, "dsmi_get_board_info failed.%d. %s %d %s.", ret, "get chip", device_id_logic,
-                "board information failed. Reboot OS to repair if necessary");
+                  "board information failed. Reboot OS to repair if necessary");
             continue;
         }
 

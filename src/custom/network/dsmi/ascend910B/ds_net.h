@@ -22,8 +22,7 @@
 #include "tls.h"
 #include "xsfp_comm.h"
 
-int dsmi_cmd_get_network_device_info(int device_id, const char *inbuf,
-                                     unsigned int size_in, char *outbuf,
+int dsmi_cmd_get_network_device_info(int device_id, const char *inbuf, unsigned int size_in, char *outbuf,
                                      unsigned int *size_out);
 
 #define MAX_CMD_SEND_LEN 2048
@@ -33,8 +32,10 @@ int dsmi_cmd_get_network_device_info(int device_id, const char *inbuf,
 #define MAX_ROUTE_TABLE_LEN 386000
 #define MAX_TRANS_DATA_LEN 386000
 #define MAX_NETDEV_STATUS_LEN 5000
-#define ETH_REG_DUMP_LEN    6144
+#define ETH_REG_DUMP_LEN 6144
 
+/* 采用自己的定义，解决跟dsmi_mon_api.h中定义冲突问题 */
+#undef MAX_IP_LEN
 #define MAX_IP_LEN 20
 #define MAX_IPV6_LEN 48
 #define MAX_IPV6_NUM 16
@@ -43,14 +44,14 @@ int dsmi_cmd_get_network_device_info(int device_id, const char *inbuf,
 #define DS_MAX_LOGIC_ID 15
 #define MAX_PORT_ID 7
 
-#define DS_MAC_STR_LEN        17
-#define DS_MAC_ADDR_LEN       6
-#define DS_MAC_FILTER_PRE_UPPER  "01:80:C2"
-#define DS_MAC_FILTER_PRE_LOWER  "01:80:c2"
-#define DS_MAC_FILTER_SIZE    18
+#define DS_MAC_STR_LEN 17
+#define DS_MAC_ADDR_LEN 6
+#define DS_MAC_FILTER_PRE_UPPER "01:80:C2"
+#define DS_MAC_FILTER_PRE_LOWER "01:80:c2"
+#define DS_MAC_FILTER_SIZE 18
 
-#define DSCP_MAX        63
-#define TC_MAX    3
+#define DSCP_MAX 63
+#define TC_MAX 3
 
 #define DSMI_MIN_MTU_SIZE 68
 #define DSMI_MAX_MTU_SIZE 9702
@@ -65,48 +66,48 @@ int dsmi_cmd_get_network_device_info(int device_id, const char *inbuf,
 #define DSMI_MIN_TM_SHAPING_BW_LIMIT 10000
 #define DSMI_MAX_TM_SHAPING_BW_LIMIT 100000
 
-#define DSMI_TLS_ALARM_MAX_DAYS  180
-#define DSMI_TLS_ALARM_MIN_DAYS  7
+#define DSMI_TLS_ALARM_MAX_DAYS 180
+#define DSMI_TLS_ALARM_MIN_DAYS 7
 #define DSMI_TLS_ALARM_DISABLE 0
 
-#define NAME_LEN             17
-#define OUI_LEN              3
-#define PN_LEN               17
-#define WAVE_LEN             2
-#define SN_LEN               17
-#define DATACODE_LEN         11
-#define IDENTIFIER_LEN       20
+#define NAME_LEN 17
+#define OUI_LEN 3
+#define PN_LEN 17
+#define WAVE_LEN 2
+#define SN_LEN 17
+#define DATACODE_LEN 11
+#define IDENTIFIER_LEN 20
 
-#define TOOL_MAC_ADDR_LEN       6
+#define TOOL_MAC_ADDR_LEN 6
 
-#define AUTO_ADAPT_INBUFF_LEN       4
-#define GENERIC_INFO_INBUFF_LEN     20
-#define GENERIC_INFO_OUTBUFF_LEN    1000
-#define GENERIC_INFO_SPEED_UNKNOWN  0
-#define GENERIC_INFO_PARM_NUM       1
-#define GENERIC_INFO_SPEED_100G     100000
-#define GENERIC_INFO_SPEED_200G     200000
-#define GENERIC_INFO_SPEED_400G     400000
+#define AUTO_ADAPT_INBUFF_LEN 4
+#define GENERIC_INFO_INBUFF_LEN 20
+#define GENERIC_INFO_OUTBUFF_LEN 1000
+#define GENERIC_INFO_SPEED_UNKNOWN 0
+#define GENERIC_INFO_PARM_NUM 1
+#define GENERIC_INFO_SPEED_100G 100000
+#define GENERIC_INFO_SPEED_200G 200000
+#define GENERIC_INFO_SPEED_400G 400000
 
-#define ETH_SELF_TEST_OUTBUFF_LEN   500
+#define ETH_SELF_TEST_OUTBUFF_LEN 500
 #define ETH_SELF_TEST_MODE_TYPE_MAX 1
-#define UDHCPC_QUIT_INBUFF_LEN      4
+#define UDHCPC_QUIT_INBUFF_LEN 4
 
-#define CHIP_DIE_CNT                    2
-#define UNSIGNED_INT_RADIX              10
-#define ATLAS_9000_A3_MAINBOARD_ID      0x1C
-#define ATLAS_9000_A3_MAINBOARD_ID_2    0x1D
-#define ATLAS_900_A3_MAINBOARD_ID_1     0x18
-#define ATLAS_900_A3_MAINBOARD_ID_2     0x19
-#define ATLAS_900_A3_MAINBOARD_A_K      0x14
-#define ATLAS_900_A3_MAINBOARD_A_X      0x15
+#define CHIP_DIE_CNT 2
+#define UNSIGNED_INT_RADIX 10
+#define ATLAS_9000_A3_MAINBOARD_ID 0x1C
+#define ATLAS_9000_A3_MAINBOARD_ID_2 0x1D
+#define ATLAS_900_A3_MAINBOARD_ID_1 0x18
+#define ATLAS_900_A3_MAINBOARD_ID_2 0x19
+#define ATLAS_900_A3_MAINBOARD_A_K 0x14
+#define ATLAS_900_A3_MAINBOARD_A_X 0x15
 
-#define ENABLE    1
-#define DISABLE   0
+#define ENABLE 1
+#define DISABLE 0
 
-#define DS_CLEAR_PFC_MODE_MAX          2
+#define DS_CLEAR_PFC_MODE_MAX 2
 
-#define HCCN_TOOL_GET_LOCK_FAIL        0x100
+#define HCCN_TOOL_GET_LOCK_FAIL 0x100
 
 struct ipv_addr {
     int ip_flag;
@@ -122,21 +123,20 @@ struct generic_info_parse_param {
     int (*parse_proc)(struct generic_info *generic_info, int *cur, int argc, char **argv);
 };
 
+#define DEFAULT_UDHCPC_TIMEOUT 3
+#define UDHCPC_OUTBUFF_LEN 400
+#define UDHCPC_RUN_INFO_LEN 300
+#define UDHCPC_MAX_TIMEOUT 300
+#define UDHCPC_MIN_TIMEOUT 1
+#define NORMAL_BUF_SIZE 100
 
-#define DEFAULT_UDHCPC_TIMEOUT  3
-#define UDHCPC_OUTBUFF_LEN      400
-#define UDHCPC_RUN_INFO_LEN     300
-#define UDHCPC_MAX_TIMEOUT      300
-#define UDHCPC_MIN_TIMEOUT      1
-#define NORMAL_BUF_SIZE         100
- 
 struct udhcpc_param {
     unsigned int timeout;
     int recovery_flag;
     bool retain_process;
     bool is_ipv6;
 };
- 
+
 struct udhcpc_parse_param {
     char *param;
     int (*parse_proc)(struct udhcpc_param *param, int *cur, int argc, char **argv);
@@ -153,13 +153,13 @@ enum ds_net_context_type {
 
 enum ds_net_opcode_type {
     DS_MIN_CMD = 0x0,
-    DS_SET_NET_DETECT   = 0x0001,
-    DS_GET_NET_LLDP_NEIGHBOR_INFO   = 0x0002,
-    DS_SET_DEFAULT_GATEWAY  = 0x0003,
-    DS_DEL_DEFAULT_GATEWAY  = 0x0004,
-    DS_GET_DEFAULT_GATEWAY  = 0x0005,
-    DS_GET_MAC_ADDRESS  = 0x0006,
-    DS_SET_NETDEV_STATUS  = 0x0007,
+    DS_SET_NET_DETECT = 0x0001,
+    DS_GET_NET_LLDP_NEIGHBOR_INFO = 0x0002,
+    DS_SET_DEFAULT_GATEWAY = 0x0003,
+    DS_DEL_DEFAULT_GATEWAY = 0x0004,
+    DS_GET_DEFAULT_GATEWAY = 0x0005,
+    DS_GET_MAC_ADDRESS = 0x0006,
+    DS_SET_NETDEV_STATUS = 0x0007,
     DS_INSPECT_ETH_STATUS = 0x0008,
     DS_SET_MTU = 0x0009,
     DS_GET_MTU = 0x000A,
@@ -195,7 +195,7 @@ enum ds_net_opcode_type {
     DS_SET_CFG_STATUS = 0x0028,
     DS_GET_CFG_STATUS = 0x0029,
     DS_GET_NETDEV_STATUS = 0x002A,
-    DS_SET_GENERIC_INFO  = 0x002B,
+    DS_SET_GENERIC_INFO = 0x002B,
     DS_GET_LINK_HIS_DATA = 0x002C,
     DS_CLEAR_LINK_HIS_DATA = 0x002D,
     DS_GET_ROCE_DFX_LEN = 0x002E,
@@ -228,7 +228,7 @@ enum ds_cmd_opetation {
 
 struct context_cmd_info {
     enum ds_net_context_type type;
-    const char  *cmd;
+    const char *cmd;
 };
 
 struct ds_cmd_detect {
@@ -344,14 +344,14 @@ struct ds_arp_table_value {
     unsigned int eth_id;
     unsigned int ip_address;
     unsigned char mac_address[TOOL_MAC_ADDR_LEN];
-    char cmd_type;             /* g-get s-add d-del */
+    char cmd_type; /* g-get s-add d-del */
 };
 
 struct ds_neigh_table_value {
     unsigned int eth_id;
     struct in6_addr ip6_address;
     unsigned char mac_address[TOOL_MAC_ADDR_LEN];
-    char cmd_type;             /* g-get s-add d-del */
+    char cmd_type; /* g-get s-add d-del */
 };
 
 struct ds_route_table_value {
@@ -376,7 +376,7 @@ struct ds_optical_info {
     struct xsfp_additional_info additional_info;
 };
 
-#define DS_MAX_USER_TOS    64
+#define DS_MAX_USER_TOS 64
 
 struct dsmi_shaping_info {
     int IR_B;
@@ -423,7 +423,7 @@ struct ds_roce_dfx {
 };
 
 struct ds_rdma_hw_stats {
-    const char * const *names;
+    const char *const *names;
     int num_counters;
     unsigned long long value[];
 };
@@ -464,10 +464,6 @@ struct ds_mac_type {
     unsigned int mac_type;
 };
 
-// 测量带宽的默认时间与最大可用时间
-#define DEFAULT_TIME_INTERVAL 1000
-#define MIN_TIME_INTERVAL 100
-#define MAX_TIME_INTERVAL 10000
 // 为了生成两位小数的结果需要引入一个值为100的宏
 #define PERCENTAGE_BASE 100
 
@@ -484,12 +480,12 @@ int dsmi_set_mtu(int logic_id, int port_id, unsigned int mtu);
 int dsmi_get_mtu(int logic_id, int port_id, unsigned int *mtu);
 int dsmi_set_dscp_map(int logic_id, unsigned int port_id, unsigned char dscp_val, unsigned char tc_val);
 int dsmi_get_dscp_map(int logic_id, unsigned int port_id, unsigned char dscp_val, unsigned char *tc_val);
-int dsmi_set_port_shaping(int logic_id, unsigned int port_id,  int bw_limit);
-int dsmi_get_port_shaping(int logic_id, unsigned int port_id,  struct dsmi_shaping_info *shaping_info);
+int dsmi_set_port_shaping(int logic_id, unsigned int port_id, int bw_limit);
+int dsmi_get_port_shaping(int logic_id, unsigned int port_id, struct dsmi_shaping_info *shaping_info);
 int dsmi_get_route_table(int logic_id, int port_id, char *route, unsigned int len);
 int dsmi_get_pci_info(int logic_id, int port_id, char *pci, unsigned int len);
-int dsmi_get_roce_context(int logic_id, int port_id,
-    struct dsmi_roce_context_factors roce_context_factors, char *context);
+int dsmi_get_roce_context(int logic_id, int port_id, struct dsmi_roce_context_factors roce_context_factors,
+                          char *context);
 int dsmi_get_eth_reg_info(int logic_id, int port_id, char *dump_info, unsigned int len);
 int dsmi_get_optical_info(int logic_id, int port_id, struct ds_optical_info *info);
 int dsmi_set_tls_cfg(int logic_id, struct tls_cert_ky_crl_info *tls_cfg);
@@ -501,16 +497,16 @@ int dsmi_get_tls_ca_cfg(int logic_id, int port_id, struct tls_ca_new_certs *ca_c
 int dsmi_set_tls_ca_cfg(int logic_id, int port_id, struct tls_ca_new_certs *ca_cert_info, unsigned int num);
 int dsmi_clear_tls_ca_cfg(int logic_id, unsigned int save_mode);
 int dsmi_set_default_gateway_address(int logic_id, int port, struct ds_gateway_addr gateway_addr);
-int dsmi_get_default_gateway_address(int logic_id, int *port, unsigned int *gateway,
-    unsigned int *default_phy_id, bool is_gateway_on_eth);
+int dsmi_get_default_gateway_address(int logic_id, int *port, unsigned int *gateway, unsigned int *default_phy_id,
+                                     bool is_gateway_on_eth);
 int dsmi_get_mac_address(int logic_id, int port, unsigned char *mac_addr);
 int dsmi_set_mac_address(int logic_id, int port, const unsigned char *mac_addr);
 int dsmi_set_netdev_link(int logic_id, int port, int enable_flag);
 int dsmi_get_firmware_version(int logic_id, int port_id, char *version, unsigned int length);
-int dsmi_add_route_table(int logic_id, int port_id, struct ds_route_table_value *route_param,
-    char *outbuf, unsigned int len);
-int dsmi_del_route_table(int logic_id, int port_id, struct ds_route_table_value *route_param,
-    char *outbuf, unsigned int len);
+int dsmi_add_route_table(int logic_id, int port_id, struct ds_route_table_value *route_param, char *outbuf,
+                         unsigned int len);
+int dsmi_del_route_table(int logic_id, int port_id, struct ds_route_table_value *route_param, char *outbuf,
+                         unsigned int len);
 int dsmi_get_vnic_status(int logic_id, int port, int *link);
 int dsmi_get_device_process(int logic_id, int port_id, int *found, unsigned int length);
 int dsmi_get_tls_digital_envelope_pub_ky(int logic_id, struct envelope_pub_info *pub_info);
@@ -528,11 +524,11 @@ int dsmi_get_network_register(int logic_id, int port_id, unsigned long long addr
 int dsmi_get_eth_test_info(int logic_id, char mode);
 int dsmi_get_rdma_hw_stats(int logic_id, int port, struct ds_rdma_hw_stats *stats);
 int dsmi_acquire_dhcp_ip(int logic_id, int port, const struct udhcpc_param *udhcpc_param, char *outbuf,
-    unsigned int len);
+                         unsigned int len);
 int dsmi_get_dcqcn_info(int logic_id, struct ds_dcqcn_info *info);
 int dsmi_set_dcqcn_info(int logic_id, struct ds_dcqcn_info *info);
 int dsmi_release_dhcp_ip(int logic_id, int port, const struct udhcpc_param *udhcpc_param, char *outbuf,
-    unsigned int len);
+                         unsigned int len);
 int dsmi_set_optical_loopback(int logic_id, int port_id, int mode, int is_write);
 int dsmi_get_link_cnt(int logic_id, int port_id, unsigned int *link_cnt);
 int dsmi_get_mac_type(int logic_id, int port_id, unsigned int *mac_type);
@@ -544,28 +540,30 @@ int dsmi_analysis_dsmi_ret_to_uda(int ret);
 bool is_ATLAS_900_A3_SUPERPOD(unsigned int mainboard_id);
 bool is_ATLAS_9000_A3_SUPERPOD(unsigned int mainboard_id);
 
-#define DSMI_SET_TRANS_DATA(_trans_data, _cmd, _inbuf, _size_in, _outbuf, _size_out) do { \
-    (_trans_data).cmd = (enum ds_net_opcode_type)(_cmd); \
-    (_trans_data).inbuf = (_inbuf); \
-    (_trans_data).size_in = (unsigned int)(_size_in); \
-    (_trans_data).outbuf = (_outbuf); \
-    (_trans_data).size_out = (_size_out); \
-    (_trans_data).result = (-1); \
-    (_trans_data).pid = (*(_trans_data).size_out > MAX_CMD_PAYLOAD_LEN) ? getpid() : 0; \
-} while (0)
+#define DSMI_SET_TRANS_DATA(_trans_data, _cmd, _inbuf, _size_in, _outbuf, _size_out)        \
+    do {                                                                                    \
+        (_trans_data).cmd = (enum ds_net_opcode_type)(_cmd);                                \
+        (_trans_data).inbuf = (_inbuf);                                                     \
+        (_trans_data).size_in = (unsigned int)(_size_in);                                   \
+        (_trans_data).outbuf = (_outbuf);                                                   \
+        (_trans_data).size_out = (_size_out);                                               \
+        (_trans_data).result = (-1);                                                        \
+        (_trans_data).pid = (*(_trans_data).size_out > MAX_CMD_PAYLOAD_LEN) ? getpid() : 0; \
+    } while (0)
 
-#define DSMI_PRINT_INFO(fmt, args...)  \
-    do { \
+#define DSMI_PRINT_INFO(fmt, args...)      \
+    do {                                   \
         fprintf(stdout, fmt "\n", ##args); \
     } while (0)
 
-#define DSMI_CHECK_PTR_VALID_RETURN_VAL(p, ret) do { \
-    if ((p) == NULL) { \
-        roce_err("ptr is NULL!"); \
-        return ret; \
-    } \
-} while (0)
+#define DSMI_CHECK_PTR_VALID_RETURN_VAL(p, ret) \
+    do {                                        \
+        if ((p) == NULL) {                      \
+            roce_err("ptr is NULL!");           \
+            return ret;                         \
+        }                                       \
+    } while (0)
 
-#define MIN(a, b)   (((a) > (b)) ? (b) : (a))
+#define MIN(a, b) (((a) > (b)) ? (b) : (a))
 
 #endif

@@ -10,6 +10,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 #ifndef _WIN32
 #include <unistd.h>
 #include <sys/mman.h>
@@ -50,7 +51,7 @@ struct npu_smi_type_map g_type_info_map_list[] = {
     {"ecc-enable", ECC_ENABLE, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_WIN_SPT_ALL, CMD_SPT_ALL},
     {"p2p-enable", P2P_ENABLE_FLAG, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_WIN_SPT_ALL, CMD_SPT_310 | CMD_SPT_310B},
     {"ecc", ECC, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_WIN_SPT_ALL, CMD_SPT_ALL},
-    {"common", COMMON, CMD_HW_SPT_CARD, CMD_ENV_SPT_ALL, CMD_WIN_SPT_ALL, CMD_SPT_ALL},
+    {"common", COMMON, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_WIN_SPT_ALL, CMD_SPT_ALL},
     {"license", CUSTOMIZED_INFO, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_SPT_310_CARD, CMD_SPT_310_CARD},
     {"i2c_check", IIC_CHECK, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_SPT_310_CARD, CMD_SPT_310_CARD},
     {"ssh-enable", SSH_ENABLE, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, CMD_SPT_310_CARD,
@@ -71,9 +72,9 @@ struct npu_smi_type_map g_type_info_map_list[] = {
     {"mac-addr", MAC_ADDR, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_310B},
     {"ip", IP, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, 0, CMD_SPT_STATION_HILEN | CMD_SPT_310_CARD},
     {"device-share", DEVICE_SHARE, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, 0,
-     CMD_SPT_310_SOC | CMD_SPT_STATION | CMD_SPT_310B | CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93},
+     CMD_SPT_310_SOC | CMD_SPT_STATION | CMD_SPT_310B | CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"device-share-cfg-recover", DEVICE_SHARE_CFG_RECOVER, CMD_HW_SPT_COMMON, CMD_ENV_SPT_DOCKER, 0,
-     CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93},
+     CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"nve-level", NVE_LEVEL, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, 0, CMD_SPT_310_SOC | CMD_SPT_310B},
     {"aicpu-config", AICPU_CONF, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, 0, CMD_SPT_310_SOC},
     {"sensors", SENSORS, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, 0,
@@ -146,13 +147,19 @@ struct npu_smi_type_map g_type_info_map_list[] = {
      CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"custom-op-secverify-mode", CUSTOM_OP_SECVERIFY_MODE, CMD_HW_SPT_CARD,
      CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
-    {"op-timeout", OP_TIMEOUT, CMD_HW_SPT_CHIP, CMD_ENV_SPT_ALL, 0, CMD_SPT_910B | CMD_SPT_910_93},
+    {"op-timeout", OP_TIMEOUT, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ALL, 0, CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
+    {"qos-master-config", QOS_MASTER_CONFIG, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93 | CMD_SPT_950},
+    {"qos-mata-config", QOS_MATA_CONFIG, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93 | CMD_SPT_950},
     {"current-fault-event", CURRENT_FAULT_EVENT, CMD_HW_SPT_CHIP, CMD_ENV_SPT_ALL, 0, CMD_SPT_950},
     {"custom-op-secverify-cert", CUSTOM_OP_SECVERIFY_CERT, CMD_HW_SPT_CARD,
      CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910B | CMD_SPT_910_93},
     {"multi-die-policy", MULTI_DIE_POLICY, CMD_HW_SPT_COMMON, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93},
     {"multi-die-policy-cfg-recover", MULTI_DIE_POLICY_CFG_RECOVER, CMD_HW_SPT_COMMON, CMD_ENV_SPT_DOCKER, 0,
      CMD_SPT_910_93},
+    {"bf16-saturation-mode", BF16_SATURATION_MODE, CMD_HW_SPT_COMMON, CMD_ENV_SPT_ALL, 0, CMD_SPT_ALL},
+    {"int-saturation-mode", INT_SATURATION_MODE, CMD_HW_SPT_COMMON, CMD_ENV_SPT_ALL, 0, CMD_SPT_ALL},
+    {"swplugin-policy", SWPLUGIN_POLICY, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0,
+     CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {NULL}};
 
 struct npu_smi_type_map g_type_set_map_list[] = {
@@ -171,14 +178,15 @@ struct npu_smi_type_map g_type_set_map_list[] = {
     {"disk-power", DISK_POWER, CMD_HW_SPT_CARD_CHIP, 0, 0, CMD_SPT_STATION_HILEN | CMD_SPT_310B},
     {"ip", IP, CMD_HW_SPT_CARD_CHIP, 0, 0, CMD_SPT_STATION_HILEN | CMD_SPT_310_CARD},
     {"device-share", DEVICE_SHARE, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0,
-     CMD_SPT_310_SOC | CMD_SPT_STATION_HILEN | CMD_SPT_310B | CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93},
+     CMD_SPT_310_SOC | CMD_SPT_STATION_HILEN | CMD_SPT_310B | CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93 |
+         CMD_SPT_950},
     {"device-share-cfg-recover", DEVICE_SHARE_CFG_RECOVER, CMD_HW_SPT_COMMON, CMD_ENV_SPT_DOCKER, 0,
-     CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93},
+     CMD_SPT_310P | CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"nve-level", NVE_LEVEL, CMD_HW_SPT_CARD_CHIP, 0, 0, CMD_SPT_310_SOC | CMD_SPT_310B},
     {"aicpu-config", AICPU_CONF, CMD_HW_SPT_CARD_CHIP, 0, 0, CMD_SPT_310_SOC},
     {"mac-addr", MAC_ADDR, CMD_HW_SPT_CHIP, 0, 0, CMD_SPT_310B},
     {"revocate", REVOCATION, CMD_HW_SPT_CARD_CHIP, 0, 0,
-     CMD_SPT_910_CARD | CMD_SPT_SERVER | CMD_SPT_910B | CMD_SPT_910_93},
+     CMD_SPT_910_CARD | CMD_SPT_SERVER | CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"customized-info", CUSTOMIZED_INFO, CMD_HW_SPT_CARD_CHIP, 0, 0, CMD_SPT_310P},
     {"clear-ecc-info", ECC_INFO_CLEAR, CMD_HW_SPT_CARD_CHIP, 0, 0,
      CMD_SPT_910_CARD | CMD_SPT_SERVER | CMD_SPT_910B | CMD_SPT_310P_CARD | CMD_SPT_910_93 | CMD_SPT_950},
@@ -218,13 +226,21 @@ struct npu_smi_type_map g_type_set_map_list[] = {
      CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"custom-op-secverify-mode", CUSTOM_OP_SECVERIFY_MODE, CMD_HW_SPT_CARD,
      CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
-    {"op-timeout-cfg", OP_TIMEOUT, CMD_HW_SPT_CHIP, CMD_ENV_SPT_ROOT, 0, CMD_SPT_910B | CMD_SPT_910_93},
+    {"op-timeout-cfg", OP_TIMEOUT, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_ROOT, 0,
+     CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {"custom-op-secverify-cert", CUSTOM_OP_SECVERIFY_CERT, CMD_HW_SPT_CARD,
      CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910B | CMD_SPT_910_93},
-    {"qos-master-config", QOS_MASTER_CONFIG, CMD_HW_SPT_CHIP, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93},
+    {"qos-master-config", QOS_MASTER_CONFIG, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93 | CMD_SPT_950},
+    {"qos-mata-config", QOS_MATA_CONFIG, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93 | CMD_SPT_950},
     {"multi-die-policy", MULTI_DIE_POLICY, CMD_HW_SPT_COMMON, CMD_ENV_SPT_DOCKER, 0, CMD_SPT_910_93},
     {"multi-die-policy-cfg-recover", MULTI_DIE_POLICY_CFG_RECOVER, CMD_HW_SPT_COMMON, CMD_ENV_SPT_DOCKER, 0,
      CMD_SPT_910_93},
+    {"bf16-saturation-mode", BF16_SATURATION_MODE, CMD_HW_SPT_COMMON,
+     CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_ALL},
+    {"int-saturation-mode", INT_SATURATION_MODE, CMD_HW_SPT_COMMON,
+     CMD_ENV_SPT_NON_ROOT | CMD_ENV_SPT_VM | CMD_ENV_SPT_DOCKER, 0, CMD_SPT_ALL},
+    {"swplugin-policy", SWPLUGIN_POLICY, CMD_HW_SPT_CARD_CHIP, CMD_ENV_SPT_DOCKER, 0,
+     CMD_SPT_910B | CMD_SPT_910_93 | CMD_SPT_950},
     {NULL}};
 
 static struct npu_smi_type_map g_type_clear_map_list[] = {
@@ -328,22 +344,81 @@ int set_qos_cfg_para_parse(struct npu_smi_operate_info *operate_info, int cur, i
 {
     int ret = 0, pos = 0, len = 0;
 
-    if (cur + QOS_MAX > argc) { // -s后参数数量为8
-        gplog(LOG_ERR, "Parameter missing, expected %d QoS parameters.", QOS_MAX);
+    if (cur + QOS_MASTER_CFG_PARA_NUM_MAX > argc) { // -s后参数数量为8
+        gplog(LOG_ERR, "Parameter missing, expected %d QoS parameters.", QOS_MASTER_CFG_PARA_NUM_MAX);
         return NPU_ERR_CODE_INVALID_PARAMETER;
     }
 
-    for (int i = 0; i < QOS_MAX; i++) {
+    for (int i = 0; i < QOS_MASTER_CFG_PARA_NUM_MAX; i++) {
         if (argv[cur + i] == NULL) {
             return NPU_ERR_CODE_INVALID_PARAMETER;
         }
         len = strlen(argv[cur + i]);
         if (pos + len + 1 > NPU_MAX_LENTH) {
             gplog(LOG_ERR, "Parameter missing at index %d, expected %d QoS parameters, but parameter %d is NULL.", i,
-                  QOS_MAX, i);
+                  QOS_MASTER_CFG_PARA_NUM_MAX, i);
             return NPU_ERR_CODE_INNER_ERR;
         }
         ret = strcpy_s(operate_info->sdata + pos, NPU_MAX_LENTH - pos, argv[cur + i]);
+        if (ret != EOK) {
+            gplog(LOG_ERR, "call strcpy_s failed, ret = %d", ret);
+            return NPU_ERR_CODE_SECURE_FUN_FAIL;
+        }
+        pos += len + 1; // +1 for the \0
+    }
+    operate_info->sdata[pos] = '\0';
+    return NPU_OK;
+}
+
+int query_qos_master_para_parse(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
+{
+    int ret = 0, pos = 0, len = 0;
+
+    if (cur + QOS_MASTER_INFO_PARAM_CNT > argc) {
+        gplog(LOG_ERR, "Parameter missing, expected %d QoS info parameters.", QOS_MASTER_INFO_PARAM_CNT);
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (int i = 0; i < QOS_MASTER_INFO_PARAM_CNT; i++) {
+        if (argv[cur + i] == NULL) {
+            return NPU_ERR_CODE_INVALID_PARAMETER;
+        }
+        len = strlen(argv[cur + i]);
+        if (pos + len + 1 > NPU_LONG_STR_MAX_LENGTH) {
+            gplog(LOG_ERR, "Parameter too long at index %d.", i);
+            return NPU_ERR_CODE_INNER_ERR;
+        }
+        ret = strcpy_s(operate_info->sdata + pos, NPU_LONG_STR_MAX_LENGTH - pos, argv[cur + i]);
+        if (ret != EOK) {
+            gplog(LOG_ERR, "call strcpy_s failed, ret = %d", ret);
+            return NPU_ERR_CODE_SECURE_FUN_FAIL;
+        }
+        pos += len + 1; // +1 for the \0
+    }
+    operate_info->sdata[pos] = '\0';
+    return NPU_OK;
+}
+
+int set_qos_mata_para_parse(struct npu_smi_operate_info *operate_info, int cur, int argc, const char **argv)
+{
+    int ret = 0, pos = 0, len = 0;
+
+    if (cur + QOS_MATA_CONFIG_PARA_NUM_MAX > argc) {
+        gplog(LOG_ERR, "Parameter missing, expected %d QoS mata parameters.", QOS_MATA_CONFIG_PARA_NUM_MAX);
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (int i = 0; i < QOS_MATA_CONFIG_PARA_NUM_MAX; i++) {
+        if (argv[cur + i] == NULL) {
+            return NPU_ERR_CODE_INVALID_PARAMETER;
+        }
+        len = strlen(argv[cur + i]);
+        if (pos + len + 1 > NPU_LONG_STR_MAX_LENGTH) {
+            gplog(LOG_ERR, "Parameter too long at index %d, expected %d QoS mata parameters.", i,
+                  QOS_MATA_CONFIG_PARA_NUM_MAX);
+            return NPU_ERR_CODE_INNER_ERR;
+        }
+        ret = strcpy_s(operate_info->sdata + pos, NPU_LONG_STR_MAX_LENGTH - pos, argv[cur + i]);
         if (ret != EOK) {
             gplog(LOG_ERR, "call strcpy_s failed, ret = %d", ret);
             return NPU_ERR_CODE_SECURE_FUN_FAIL;
@@ -358,8 +433,8 @@ static struct npu_smi_parse_param g_parse_info_param_arr[] = {
     {"-i", parse_card_param},
     {"-t", parse_type_param},
     {"-c", parse_chip_param},
-    {"-s", parse_watch_type_param},
-    {"-d", parse_watch_delay_param},
+    {"-s", parse_info_s_param},
+    {"-d", parse_info_d_param},
     {"-l", parse_chip_all_param},
     {"-m", parse_chip_mapping_param},
     {"-h", parse_help_param},
@@ -426,24 +501,45 @@ static void check_ai_cube_support(struct npu_smi_operate_info *operate_info)
     }
 }
 
+static int parse_npu_info_qos_master_cfg(struct npu_smi_operate_info *operate_info, int cur, int argc, char **argv,
+                                         int *step)
+{
+    int ret;
+    if (strncmp(operate_info->stype, "qos-master-config", strlen("qos-master-config")) != 0 ||
+        strncmp(argv[cur], "-s", strlen("-s")) != 0) {
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+    ret = parse_npu_info_qos_master_cfg_param(operate_info, cur, argc, argv);
+    if (ret == NPU_ERR_CODE_NOT_SUPPORT) {
+        printf("This device does not support querying %s.\n", argv[cur + 1]);
+    } else if (ret != NPU_ERR_CODE_OPER_NOT_PERMITTED && ret != NPU_ERR_CODE_PARAMETER_SHOW_HELP && ret != NPU_OK) {
+        printf("Error parameter of -s\n");
+    }
+    *step = QOS_MASTER_INFO_PARAM_CNT;
+    return ret;
+}
+
 int parse_npu_info_not_watch_proc_param(struct npu_smi_operate_info *operate_info, int argc, char **argv, int para_num)
 {
     struct npu_smi_parse_param *cmd = NULL;
-    int i, tmp_para_num;
-    int single_flag = 0;
-    int i_flag = 0;
-    int c_flag = 0;
-    tmp_para_num = para_num;
+    int i, tmp_para_num = para_num, single_flag = 0, i_flag = 0, c_flag = 0, is_single = 0, ret = NPU_OK, step = 0;
     npu_smi_info_map_load();
 
     for (i = PARAM_START_INDEX + tmp_para_num; i < argc; i = i + PARAM_STEP) {
         char *command = argv[i];
-        int is_single = 0;
-        int ret = NPU_OK;
         ret = check_conflict_commands(command, &single_flag, &i_flag, &c_flag, &is_single);
         if (ret != NPU_OK) {
             printf("Error parameter of %s\n", command);
             return ret;
+        }
+        ret = parse_npu_info_qos_master_cfg(operate_info, i, argc, argv, &step);
+        if (ret != NPU_ERR_CODE_INVALID_PARAMETER) {
+            if (ret != NPU_OK) {
+                return ret;
+            }
+            i += step;
+            tmp_para_num++;
+            continue;
         }
         for (cmd = g_parse_info_param_arr; cmd->parse_proc != NULL; cmd++) {
             size_t len_tmp = ((strlen(command) > strlen(cmd->param)) ? strlen(command) : strlen(cmd->param));
@@ -490,6 +586,15 @@ int parse_npu_info_param(struct npu_smi_operate_info *operate_info, int argc, ch
     return parse_npu_info_not_watch_proc_param(operate_info, argc, argv, para_num);
 }
 
+int parse_npu_info_qos_master_cfg_param(struct npu_smi_operate_info *operate_info, int cur, int argc, char **argv)
+{
+    int ret = query_qos_master_para_parse(operate_info, cur + 1, argc, (const char **)argv);
+    if (ret != NPU_OK) {
+        return ret;
+    }
+    return NPU_OK;
+}
+
 static struct npu_smi_parse_param g_parse_set_param_arr[] = {
     {"-t", parse_type_param},   {"-i", parse_card_param},  {"-c", parse_chip_param},        {"-s", parse_str_param},
     {"-d", parse_enable_param}, {"-v", parse_multi_param}, {"-g", parse_virgroup_id_param}, {"-m", parse_chan_param},
@@ -510,7 +615,29 @@ int parse_npu_setqos_master_cfg_param(struct npu_smi_operate_info *operate_info,
 {
     int ret = 0, tmp = 0;
     ret = param_info->parse_proc(operate_info, cur, argc, (const char **)argv);
-    tmp = cur + QOS_MAX - 1;
+    tmp = cur + QOS_MASTER_CFG_PARA_NUM_MAX - 1;
+    if (ret == NPU_ERR_CODE_NOT_SUPPORT) {
+        npu_print_not_support(operate_info, tmp, argv);
+        return ret;
+    } else if (ret == NPU_ERR_CODE_OPER_NOT_PERMITTED) {
+        return ret;
+    } else if ((ret != NPU_OK) && (ret != NPU_ERR_CODE_PARAMETER_SHOW_HELP)) {
+        printf("Error parameter of -s\n");
+        return ret;
+    }
+    if (param_info->parse_proc == NULL) {
+        printf("Error parameter of -s\n");
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
+    return NPU_OK;
+}
+
+int parse_npu_setqos_mata_cfg_param(struct npu_smi_operate_info *operate_info, struct npu_smi_parse_param *param_info,
+                                    int cur, int argc, char **argv)
+{
+    int ret = 0, tmp = 0;
+    ret = param_info->parse_proc(operate_info, cur, argc, (const char **)argv);
+    tmp = cur + QOS_MATA_CONFIG_PARA_NUM_MAX - 1;
     if (ret == NPU_ERR_CODE_NOT_SUPPORT) {
         npu_print_not_support(operate_info, tmp, argv);
         return ret;
@@ -553,6 +680,9 @@ int parse_npu_set_param(struct npu_smi_operate_info *operate_info, int argc, cha
             if (strncmp(operate_info->stype, "qos-master-config", strlen("qos-master-config")) == 0 &&
                 strncmp(argv[i], "-s", strlen("-s")) == 0) {
                 return parse_npu_setqos_master_cfg_param(operate_info, param_info, i, argc, argv);
+            } else if (strncmp(operate_info->stype, "qos-mata-config", strlen("qos-mata-config")) == 0 &&
+                       strncmp(argv[i], "-s", strlen("-s")) == 0) {
+                return parse_npu_setqos_mata_cfg_param(operate_info, param_info, i, argc, argv);
             } else {
                 ret = param_info->parse_proc(operate_info, i, argc, (const char **)argv);
                 break;
@@ -676,7 +806,7 @@ static int is_reset_vnpu_supported(int chip_type, const char *arg)
 
 static int is_custom_op_secverify_mode_or_cert_supported(int chip_type, const char *arg)
 {
-    return (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93) &&
+    return (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) &&
            (strcmp(arg, "custom-op-secverify-mode") == 0 || strcmp(arg, "custom-op-secverify-cert") == 0);
 }
 
@@ -687,18 +817,38 @@ static int is_basic_reset_supported(int chip_type, const char *arg)
 
 static int is_op_timeout_supported(int chip_type, const char *arg)
 {
-    return (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93) && (strcmp(arg, "op-timeout-cfg") == 0);
+    return (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) &&
+           (strcmp(arg, "op-timeout-cfg") == 0);
 }
 
 static int is_device_share_and_recover_supported(int chip_type, const char *arg)
 {
-    return (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_310P) &&
+    return (chip_type == NPU_CHIP_950 || chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 ||
+            chip_type == NPU_CHIP_310P) &&
            ((strcmp(arg, "device-share") == 0) || (strcmp(arg, "device-share-cfg-recover") == 0));
 }
 
-static int is_qos_master_config_supported(int chip_type, const char *arg)
+static int is_qos_config_supported(int chip_type, const char *arg)
 {
-    return chip_type == NPU_CHIP_910_93 && strcmp(arg, "qos-master-config") == 0;
+    return (chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) &&
+           (strcmp(arg, "qos-master-config") == 0 || strcmp(arg, "qos-mata-config") == 0);
+}
+
+static int is_saturation_mode_supported(int chip_type, const char *arg)
+{
+    return (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93) &&
+           ((strcmp(arg, "bf16-saturation-mode") == 0) || (strcmp(arg, "int-saturation-mode") == 0));
+}
+
+static int is_key_manage_supported(int chip_type, const char *arg)
+{
+    return ((chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93) && strcmp(arg, "key-manage") == 0);
+}
+
+static int is_swplugin_policy_supported(int chip_type, const char *arg)
+{
+    return ((chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) &&
+            strcmp(arg, "swplugin-policy") == 0);
 }
 
 static int set_type_is_support(int chip_type, const char *input_str)
@@ -707,7 +857,9 @@ static int set_type_is_support(int chip_type, const char *input_str)
            is_custom_op_secverify_mode_or_cert_supported(chip_type, input_str) ||
            is_basic_reset_supported(chip_type, input_str) ||
            is_device_share_and_recover_supported(chip_type, input_str) ||
-           is_qos_master_config_supported(chip_type, input_str) || is_op_timeout_supported(chip_type, input_str);
+           is_qos_config_supported(chip_type, input_str) || is_op_timeout_supported(chip_type, input_str) ||
+           is_key_manage_supported(chip_type, input_str) || is_saturation_mode_supported(chip_type, input_str) ||
+           is_swplugin_policy_supported(chip_type, input_str);
 }
 
 int type_support_in_vm_or_docker(int argc, char **argv)

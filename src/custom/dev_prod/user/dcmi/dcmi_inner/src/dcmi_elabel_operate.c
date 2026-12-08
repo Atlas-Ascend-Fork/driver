@@ -1,5 +1,5 @@
 ﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_i2c_operate.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_log.h"
@@ -97,12 +98,10 @@ static int dcmi_elabel_item_set_default(unsigned int i)
     int ret;
     g_elabel_env.elabel_data->magic_num = ELABEL_MAGIC_NUMBEER;
 
-    struct dcmi_elabel_field_bytes *data =
-        (struct dcmi_elabel_field_bytes *)((unsigned char *)(g_elabel_env.elabel_data) + elabel_items[i].offset);
-    ret = memcpy_s(data->data,
-        elabel_items[i].max_len,
-        (char const *)elabel_items[i].def_value,
-        strlen((char const *)elabel_items[i].def_value) + 1);
+    struct dcmi_elabel_field_bytes *
+        data = (struct dcmi_elabel_field_bytes *)((unsigned char *)(g_elabel_env.elabel_data) + elabel_items[i].offset);
+    ret = memcpy_s(data->data, elabel_items[i].max_len, (char const *)elabel_items[i].def_value,
+                   strlen((char const *)elabel_items[i].def_value) + 1);
     if (ret != EOK) {
         gplog(LOG_ERR, "[dcmi_elabel_item_set_default] memcpy_s failed. ret is %d", ret);
         return DCMI_ERR_CODE_SECURE_FUN_FAIL;
@@ -140,16 +139,13 @@ static int dcmi_elabel_verify(struct dcmi_elabel_data *elabel_data)
     unsigned int elabel_index;
 
     for (elabel_index = 0; elabel_index < sizeof(elabel_items) / sizeof(elabel_items[0]); elabel_index++) {
-        struct dcmi_elabel_field_bytes *data =
-            (struct dcmi_elabel_field_bytes *)((unsigned char *)elabel_data + elabel_items[elabel_index].offset);
+        struct dcmi_elabel_field_bytes *data = (struct dcmi_elabel_field_bytes *)((unsigned char *)elabel_data +
+                                                                                  elabel_items[elabel_index].offset);
 
         if (data->len > elabel_items[elabel_index].max_len) {
             dcmi_elabel_item_set_default(elabel_index);
-            gplog(LOG_ERR,
-                "item(%u) data length %hu > max_len %hu ",
-                elabel_index,
-                data->len,
-                elabel_items[elabel_index].max_len);
+            gplog(LOG_ERR, "item(%u) data length %hu > max_len %hu ", elabel_index, data->len,
+                  elabel_items[elabel_index].max_len);
             return DCMI_ERR_CODE_INNER_ERR;
         }
 
@@ -170,14 +166,13 @@ static void dcmi_elabel_set_default(void)
     g_elabel_env.elabel_data->magic_num = ELABEL_MAGIC_NUMBEER;
 
     for (elabel_index = 0; elabel_index < sizeof(elabel_items) / sizeof(elabel_items[0]); elabel_index++) {
-        struct dcmi_elabel_field_bytes *data =
-            (struct dcmi_elabel_field_bytes *)((unsigned char *)(g_elabel_env.elabel_data) +
-                                               elabel_items[elabel_index].offset);
+        struct dcmi_elabel_field_bytes *data = (struct dcmi_elabel_field_bytes *)((unsigned char *)(g_elabel_env
+                                                                                                        .elabel_data) +
+                                                                                  elabel_items[elabel_index].offset);
 
-        ret = memcpy_s(data->data,
-            elabel_items[elabel_index].max_len,
-            (char const *)elabel_items[elabel_index].def_value,
-            strlen((char const *)elabel_items[elabel_index].def_value) + 1);
+        ret = memcpy_s(data->data, elabel_items[elabel_index].max_len,
+                       (char const *)elabel_items[elabel_index].def_value,
+                       strlen((char const *)elabel_items[elabel_index].def_value) + 1);
         if (ret != EOK) {
             gplog(LOG_ERR, "call memcpy_s failed. ret is %d", ret);
             return;
@@ -199,7 +194,7 @@ int dcmi_flash_read_elabel(unsigned char *obuffer, int begin, int read_len)
     if (dcmi_board_chip_type_is_ascend_310b()) {
         offset = I2C_REG_ADDR + ELABEL_310B_OFFSET;
     }
- 
+
     ret = dcmi_i2c_get_data(g_i2c_dev_name, I2C_ELABEL_ADDR, offset, obuffer, read_len);
     if (ret < DCMI_OK) {
         gplog(LOG_ERR, "call dcmi_i2c_get_data error. ret is %d.", ret);
@@ -347,9 +342,9 @@ int dcmi_flash_erase_elabel(void)
     if (dcmi_board_chip_type_is_ascend_310b()) {
         offset = I2C_REG_ADDR + ELABEL_310B_OFFSET;
     }
- 
+
     ret = dcmi_i2c_set_data(g_i2c_dev_name, I2C_ELABEL_ADDR, offset, (const char *)tmp,
-        sizeof(struct dcmi_elabel_data));
+                            sizeof(struct dcmi_elabel_data));
     if (ret < DCMI_OK) {
         gplog(LOG_ERR, "call driver_i2c_set_data failed. ret is %d", ret);
         return DCMI_ERR_CODE_INNER_ERR;
@@ -398,8 +393,8 @@ int dcmi_elabel_update(void)
         return DCMI_ERR_CODE_MEM_OPERATE_FAIL;
     }
 
-    ret = memcpy_s(elabel_bak, sizeof(struct dcmi_elabel_data),
-                   g_elabel_env.elabel_data, sizeof(struct dcmi_elabel_data));
+    ret = memcpy_s(elabel_bak, sizeof(struct dcmi_elabel_data), g_elabel_env.elabel_data,
+                   sizeof(struct dcmi_elabel_data));
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed. ret is %d", ret);
         free(elabel_bak);
@@ -462,8 +457,8 @@ int dcmi_elabel_clear(void)
     return DCMI_OK;
 }
 
-int item_value_validation(const struct dcmi_elabel_item *item, unsigned char item_id, unsigned short offset,
-    unsigned char len)
+STATIC int item_value_validation(const struct dcmi_elabel_item *item, unsigned char item_id, unsigned short offset,
+                                 unsigned char len)
 {
     if (item == NULL) {
         gplog(LOG_ERR, "item_value_validation: no item %u\r\n", item_id);
@@ -594,26 +589,22 @@ static int dcmi_host_cpu_get_elabel_info(struct dcmi_elabel_info *elabel_info)
     unsigned short length = 0;
 
     dcmi_get_elabel_item_it(&dcmi_elabel_sn, &dcmi_elabel_mf, &dcmi_elabel_pn, &dcmi_elabel_model);
-    err = dcmi_elabel_get_data(
-        dcmi_elabel_sn, (unsigned char *)elabel_info->serial_number, MAX_LENTH, &length);
+    err = dcmi_elabel_get_data(dcmi_elabel_sn, (unsigned char *)elabel_info->serial_number, MAX_LENTH, &length);
     if (err != DCMI_OK) {
         gplog(LOG_ERR, "call driver_elabel_get_data failed. err is %d.", err);
         dcmi_set_default_elabel_str(elabel_info->serial_number, sizeof(elabel_info->serial_number));
     }
-    err = dcmi_elabel_get_data(dcmi_elabel_mf, (unsigned char *)(elabel_info->manufacturer),
-                               MAX_LENTH, &length);
+    err = dcmi_elabel_get_data(dcmi_elabel_mf, (unsigned char *)(elabel_info->manufacturer), MAX_LENTH, &length);
     if (err != DCMI_OK) {
         gplog(LOG_ERR, "call driver_elabel_get_data failed. err is %d.", err);
         dcmi_set_default_elabel_str(elabel_info->manufacturer, sizeof(elabel_info->manufacturer));
     }
-    err = dcmi_elabel_get_data(dcmi_elabel_pn, (unsigned char *)(elabel_info->product_name),
-                               MAX_LENTH, &length);
+    err = dcmi_elabel_get_data(dcmi_elabel_pn, (unsigned char *)(elabel_info->product_name), MAX_LENTH, &length);
     if (err != DCMI_OK) {
         gplog(LOG_ERR, "call driver_elabel_get_data failed. err is %d.", err);
         dcmi_set_default_elabel_str(elabel_info->product_name, sizeof(elabel_info->product_name));
     }
-    err = dcmi_elabel_get_data(dcmi_elabel_model, (unsigned char *)(elabel_info->model),
-                               MAX_LENTH, &length);
+    err = dcmi_elabel_get_data(dcmi_elabel_model, (unsigned char *)(elabel_info->model), MAX_LENTH, &length);
     if (err != DCMI_OK) {
         gplog(LOG_ERR, "call driver_elabel_get_data failed. err is %d.", err);
         dcmi_set_default_elabel_str(elabel_info->model, sizeof(elabel_info->model));
@@ -664,7 +655,6 @@ int dcmi_ao_get_elabel_info(int card_id, int device_id, unsigned char item_id, c
     }
 
     item_data = (struct dcmi_elabel_field_bytes *)((unsigned char *)elabel_data + item->offset);
- 
     ret = memcpy_s(data, data_size, item_data->data, item_data->len);
     if (ret != EOK) {
         gplog(LOG_ERR, "call memcpy_s failed. ret is %d", ret);

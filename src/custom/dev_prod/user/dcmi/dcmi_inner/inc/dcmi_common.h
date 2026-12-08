@@ -1,5 +1,5 @@
-﻿/**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+/**
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -12,6 +12,7 @@
 #define __DCMI_COMMON_H__
 #include <stdbool.h>
 #include "dcmi_interface_api.h"
+#include "dcmi_symbol_control.h"
 
 #ifdef __cplusplus
 #if __cplusplus
@@ -137,7 +138,6 @@ extern "C" {
 #define MAP_MASK (MAP_SIZE - 1)
 
 #define MAX_PROC_NUM_IN_DEVICE 64
-#define DCMI_PROC_MEM_INFO_MAX_NUM 32
 
 #define MAX_CHAR_LEN 64
 
@@ -267,6 +267,11 @@ struct cert_show_info {
 enum dcmi_op_timeout_exponent {
     MIN_TIMEOUT_EXPONENT = 20,
     MAX_TIMEOUT_EXPONENT = 32
+};
+
+enum dcmi_swplugin_policy_exponent {
+    MIN_SWPLUGIN_POLICY_EXPONENT = 0,
+    MAX_SWPLUGIN_POLICY_EXPONENT = 2
 };
 
 enum dcmi_pcie_info_index {
@@ -445,6 +450,10 @@ struct ATTEST_OPERATE_RESPONSE {
     unsigned char data[BUF_MAX_LEN_HDC];
 };
 
+struct dsmi_util_info_all;
+
+struct npu_process_name_info;
+
 unsigned short crc16(unsigned char *buffer, unsigned int length);
 
 int dcmi_gen_rand_num(void);
@@ -506,6 +515,10 @@ int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag);
 int dsmi_attest_get_evidence(unsigned int device_id, struct ATTEST_OPERATE_REQUEST *req,
                              struct ATTEST_OPERATE_RESPONSE *rep);
 int dsmi_attest_get_akcert(unsigned int device_id, unsigned int *ak_cert_len, struct ATTEST_OPERATE_RESPONSE *rep);
+int dsmi_get_device_util_average(unsigned int device_id, int period, struct dsmi_util_info_all *util_info_all);
+int dsmi_get_dpu_count_info(unsigned int device_id, unsigned int *dpu_count);
+int dsmi_get_npu_boot_status(unsigned int device_id, unsigned int *boot_status);
+int dsmi_get_npu_process_names(struct npu_process_name_info *info);
 #ifdef SOC
 inline int dsmi_get_hbm_manufacturer_id(unsigned int device_id, unsigned int *manufacturer_id)
 {

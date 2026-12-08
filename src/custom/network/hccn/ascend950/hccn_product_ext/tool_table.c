@@ -13,12 +13,13 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdbool.h>
-#include "tool_table.h"
-#include "tool_errcode.h"
+
+#include "hccn_err.h"
 #include "tool_lib.h"
 #include "securec.h"
 #include "hccn_log.h"
 #include "tool_param.h"
+#include "tool_table.h"
 
 // TOOL_PRINT_INFO会自动在打印后加换行，所以这里另起打印宏
 #define PRINT(fmt, ...)                      \
@@ -298,6 +299,9 @@ int print_table_data_line(void *input, unsigned int size)
 
     PRINT("|");
     for (i = 0; g_table[i].name; i++) {
+        if (offset < 0 || ((unsigned int)offset > size)) {
+            return -TOOL_TABLE_ERROR;
+        }
         step = table_load_in_data(i, input + offset, size - offset, &value);
         if (step < 0) {
             hccn_err("print table failed. (col=%d, ret=%d)\n", i, step);
@@ -339,10 +343,10 @@ int print_table_data_line(void *input, unsigned int size)
 
 int table_flush_length(void *input, unsigned int row, unsigned int size)
 {
-    int i, j;
+    unsigned int i, j;
     unsigned int left = row * size;
-    unsigned int offset = 0;
     int step;
+    unsigned int offset = 0;
     struct table_value_t value = {0};
 
     // 首先识别表头长度
@@ -354,11 +358,11 @@ int table_flush_length(void *input, unsigned int row, unsigned int size)
         for (j = 0; g_table[j].name; j++) {
             step = table_load_in_data(j, input + offset, left - offset, &value);
             if (step < 0) {
-                hccn_err("check table length failed. (row=%d; col=%d; offset=%u; ret=%d)", i, j, offset, step);
+                hccn_err("check table length failed. (row=%u; col=%u; offset=%u; ret=%d)", i, j, offset, step);
                 return step;
             }
             g_table[j].len = max(g_table[j].len, table_get_len(j, &value));
-            offset += g_table[j].offset ? g_table[j].offset : step;
+            offset += g_table[j].offset ? g_table[j].offset : (unsigned int)step;
         }
     }
     return 0;
@@ -367,10 +371,14 @@ int table_flush_length(void *input, unsigned int row, unsigned int size)
 /** 根据输入的数据打印表格。input是入参，row是有几行，size是单个元素的大小 */
 int print_table_by_input(void *input, unsigned int row, unsigned int size)
 {
-    int i;
+    unsigned int i;
     unsigned int left = row * size;
     int offset = 0, step;
     if (input == NULL) {
+        return TOOL_TABLE_ERROR;
+    }
+    if (row > TABLE_ROW_NUM_MAX || size > TABLE_ROW_SIZE_MAX) {
+        hccn_err("table row or size overflow. (row=%u; size=%u)", row, size);
         return TOOL_TABLE_ERROR;
     }
     if (table_flush_length(input, row, size)) {
@@ -382,8 +390,8 @@ int print_table_by_input(void *input, unsigned int row, unsigned int size)
     for (i = 0; i < row; i++) {
         step = print_table_data_line(input + offset, left - offset);
         if (step < 0) {
-            hccn_err("print table failed. (row=%d; offset=%d; ret=%d)\n", i, offset, step);
-            return step;
+            hccn_err("print table failed. (row=%u; offset=%d; ret=%d)\n", i, offset, step);
+            return TOOL_TABLE_ERROR;
         }
         offset += step;
     }
@@ -419,7 +427,7 @@ void prepare_table_pack(int size, ...)
     int i;
     void *p1 = va_arg(va, void *);
     void *lastp = p1;
-    void *p = p1; // 若列数为1导致循环0次执行，p 退化为 p1，424行offset算出0，避免未初始化使用
+    void *p = p1;
     for (i = 0; g_table[i + 1].name && (i + 1 < TABLE_MAX); i++) {
         p = va_arg(va, void *);
         g_table[i].offset = (size + p - lastp) % size;
@@ -474,7 +482,7 @@ static int malloc_table_inner(int row, int col, unsigned int prefix_size, va_lis
         return TOOL_TABLE_ERROR;
     }
     g_table_temp = g_table_data;
-    g_table_row = row;
+    g_table_row = (unsigned int)row;
     g_table_size = size;
     return 0;
 }
@@ -514,7 +522,7 @@ static int malloc_table_inner_t(int row, int col, unsigned int prefix_size, stru
         return TOOL_TABLE_ERROR;
     }
     g_table_temp = g_table_data;
-    g_table_row = row;
+    g_table_row = (unsigned int)row;
     g_table_size = size;
     return 0;
 }
@@ -711,11 +719,11 @@ int goto_table_offset(int row, int col)
     int i;
 
     columns = get_table_col_len();
-    if (col >= columns || g_table[col].name == NULL || row >= g_table_row || g_table_data == NULL) {
+    if (col >= columns || g_table[col].name == NULL || (unsigned int)row >= g_table_row || g_table_data == NULL) {
         hccn_err("error on get_table_offset. (row=%d/%u, col=%d/%d)\n", row, g_table_row, col, columns);
         return TOOL_TABLE_ERROR;
     }
-    offset += (row * g_table_size);
+    offset += ((unsigned int)row * g_table_size);
     for (i = 0; i < col; i++) {
         if (g_table[i].type == TYPE_CHARS) {
             offset += g_table[i].offset;
@@ -728,7 +736,7 @@ int goto_table_offset(int row, int col)
         }
     }
     g_table_temp = g_table_data + offset;
-    g_table_index = col;
+    g_table_index = (unsigned int)col;
     return 0;
 }
 
@@ -753,7 +761,7 @@ int get_col(char *name)
     if (name == NULL) {
         return TOOL_TABLE_ERROR;
     }
-    for (i = 0; g_table[i].name && i < TABLE_MAX; i++) {
+    for (i = 0; i < TABLE_MAX && g_table[i].name; i++) {
         if (strcmp(name, g_table[i].name) == 0) {
             return i;
         }
@@ -804,7 +812,7 @@ int set_table_by_name(int num, int row, char *name, ...)
 int get_table_col_len(void)
 {
     int i = 0;
-    for (i = 0; g_table[i].name && i < TABLE_MAX; i++) {
+    for (i = 0; i < TABLE_MAX && g_table[i].name; i++) {
         // 不执行操作，仅是用for循环搜索g_table[i].name == NULL的终点
     }
     return i;

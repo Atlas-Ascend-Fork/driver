@@ -16,10 +16,12 @@ target_sources(drvdsmi_host PRIVATE
     dsmi_device_pcie_domain.c
     $<$<STREQUAL:${PRODUCT},ascend910B>:${CMAKE_CURRENT_LIST_DIR}/devdrv_alarm.c>
     $<$<STREQUAL:${PRODUCT},ascend910B>:${CMAKE_CURRENT_LIST_DIR}/dsmi_device_share.c>
+    $<$<STREQUAL:${PRODUCT},ascend910B>:${CMAKE_CURRENT_LIST_DIR}/dms_product_common.c>
     # $<$<STREQUAL:${PRODUCT},ascend910B>:${DRIVER_CUST_DIR}/network/dsmi/ds_net.c>
     # $<$<STREQUAL:${PRODUCT},ascend910B>:${DRIVER_CUST_DIR}/network/dsmi/ds_net_ext.c>
     # $<$<STREQUAL:${PRODUCT},ascend910B>:${DRIVER_CUST_DIR}/network/hccn/common/hccn_comm.c>
     $<$<STREQUAL:${PRODUCT},ascend950>:${CMAKE_CURRENT_LIST_DIR}/dsmi_device_share.c>
+    $<$<STREQUAL:${PRODUCT},ascend950>:${CMAKE_CURRENT_LIST_DIR}/dms_product_common.c>
 )
 
 target_include_directories(drvdsmi_host PRIVATE
@@ -86,4 +88,17 @@ target_compile_definitions(drvdsmi_host PRIVATE
     $<$<AND:$<STREQUAL:${ASCEND910_93_EX},true>,$<STREQUAL:${PRODUCT},ascend910B>>:CFG_ATTEST_EVIDENCE>
     $<$<STREQUAL:${PRODUCT},ascend950>:CFG_ATTEST_EVIDENCE>
     $<$<STREQUAL:${PRODUCT},ascend950>:CFG_FEATURE_SERDES_INFO_A5>
+)
+
+# 黄区同步代码在开源仓严格告警下产生的非致命告警，仅降级不屏蔽
+target_compile_options(drvdsmi_host PRIVATE
+    -Wno-error=unused-parameter
+    -Wno-error=redundant-decls
+    -Wno-error=discarded-qualifiers
+    -Wno-error=sign-conversion
+    -Wno-error=conversion
+    -Wno-error=strict-prototypes
+    -Wno-error=cast-qual
+    -Wno-error=sign-compare
+    -Wno-error=int-conversion
 )

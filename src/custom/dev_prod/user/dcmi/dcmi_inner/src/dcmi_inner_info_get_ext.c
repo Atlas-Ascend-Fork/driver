@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stddef.h>
+#include <stdbool.h>
 #include <time.h>
 #include <fcntl.h>
 #include <math.h>
@@ -20,6 +21,7 @@
 #endif
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 
 #ifndef _WIN32
 #include "ascend_hal.h"
@@ -42,115 +44,256 @@
 #include "dcmi_npu_link_intf.h"
 #include "dcmi_network_intf.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_support_feature_map.h"
+#include "dcmi_attribute_set.h"
 
-// 天成 POD  1D 2+6场景 David NPU节点
-const struct dcmi_port_list_info DCMI_A5_POD_1D_port_list_info = {
-    .die_nums = 2,
-    .die_list_data[0] = {.die_index = 0,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UB_MODE}}},
-    .die_list_data[1] = {.die_index = 1,
-                         .port_nums = 8,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE}}}};
+#define POD_INDEX 4
+#define POD_INDEX_MODULO 8
+#define DCMI_A5_NUMS 18
+#define DCMI_A5_UBOE_NUMS 19
+
+#define GET_QOS_ORIGIN_SUB_CMD(result) ((result) & 0xFF)
+
+static const struct {
+    unsigned int mainboard_id;
+    int port_nums;
+} g_board_port_map[] = {
+    {DCMI_A5_POD_1D_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_K_950_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_K_950_UBOE_MAIN_BOARD_ID, DCMI_A5_UBOE_NUMS},
+    {DCMI_A_K_950_0_8_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_K_950_0_8_UBOE_MAIN_BOARD_ID, DCMI_A5_UBOE_NUMS},
+    {DCMI_A_K_950_0_0_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_K_950_0_0_UBOE_MAIN_BOARD_ID, DCMI_A5_UBOE_NUMS},
+    {DCMI_A_X_950_UBX_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_X_950_DY_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_X_950_TX_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID, DCMI_A5_NUMS},
+    {DCMI_950_1P_MAINBOARD_ID, DCMI_A5_NUMS},
+    {DCMI_950_2P_MAINBOARD_ID, DCMI_A5_NUMS},
+    {DCMI_950_4P_MAINBOARD_ID, DCMI_A5_NUMS},
+};
+
+#define ONEUDIE_PORT_NUMS 9
+
+// POD 1D 2+6场景 David NPU节点 前4p
+const struct dcmi_port_info DCMI_A5_POD_1D_port_list_info_A[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE}, {0, 3, UB_MODE}, {0, 4, UB_MODE}, {0, 5, UB_MODE},
+    {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, UB_MODE}, {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE},
+    {1, 3, UB_MODE}, {1, 4, UB_MODE}, {1, 5, UB_MODE}, {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, INVALID_MODE},
+};
+
+// POD 1D 2+6场景 David NPU节点 后4p
+const struct dcmi_port_info DCMI_A5_POD_1D_port_list_info_B[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE},      {0, 3, UB_MODE}, {0, 4, UB_MODE}, {0, 5, UB_MODE},
+    {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, INVALID_MODE}, {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE},
+    {1, 3, UB_MODE}, {1, 4, UB_MODE}, {1, 5, UB_MODE},      {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, UB_MODE},
+};
 
 // A+K  0+8 SERVER DAVID NPU节点/port 8 UB
-const struct dcmi_port_list_info DCMI_A_K_950_0_8_port_list_info = {
-    .die_nums = 2,
-    .die_list_data[0] = {.die_index = 0,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UB_MODE}}},
-    .die_list_data[1] = {.die_index = 1,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UB_MODE}}}};
+const struct dcmi_port_info DCMI_A_K_950_0_8_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE}, {0, 3, UB_MODE}, {0, 4, UB_MODE}, {0, 5, UB_MODE},
+    {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, UB_MODE}, {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE},
+    {1, 3, UB_MODE}, {1, 4, UB_MODE}, {1, 5, UB_MODE}, {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, UB_MODE},
+};
 
 // A+K  0+8 SERVER DAVID NPU节点/port 8 2*UBoE X2
-const struct dcmi_port_list_info DCMI_A_K_950_0_8_UBOE_port_list_info = {
-    .die_nums = 2,
-    .die_list_data[0] = {.die_index = 0,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UB_MODE}}},
-    .die_list_data[1] = {.die_index = 1,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UBOE_MODE}}}};
+const struct dcmi_port_info DCMI_A_K_950_0_8_UBOE_port_list_info[DCMI_A5_UBOE_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE},   {0, 3, UB_MODE},   {0, 4, UB_MODE},
+    {0, 5, UB_MODE}, {0, 6, UB_MODE}, {0, 7, UB_MODE},   {0, 8, UB_MODE},   {1, 0, UB_MODE},
+    {1, 1, UB_MODE}, {1, 2, UB_MODE}, {1, 3, UB_MODE},   {1, 4, UB_MODE},   {1, 5, UB_MODE},
+    {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, UBOE_MODE}, {1, 9, UBOE_MODE},
+};
 
 // A+K  0口 SERVER DAVID NPU节点/port 8 UB
-const struct dcmi_port_list_info DCMI_A_K_950_0_0_port_list_info = {
-    .die_nums = 2,
-    .die_list_data[0] = {.die_index = 0, .port_nums = 1, .port_list_data = {{0, UB_MODE}}},
-    .die_list_data[1] = {.die_index = 1,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UB_MODE}}}};
+const struct dcmi_port_info DCMI_A_K_950_0_0_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE},      {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, INVALID_MODE},
+    {0, 5, INVALID_MODE}, {0, 6, INVALID_MODE}, {0, 7, INVALID_MODE}, {0, 8, INVALID_MODE}, {1, 0, UB_MODE},
+    {1, 1, UB_MODE},      {1, 2, UB_MODE},      {1, 3, UB_MODE},      {1, 4, UB_MODE},      {1, 5, UB_MODE},
+    {1, 6, UB_MODE},      {1, 7, UB_MODE},      {1, 8, UB_MODE},
+};
 
 // A+K  0口 SERVER DAVID NPU节点/port 8 2*UBoE X2
-const struct dcmi_port_list_info DCMI_A_K_950_0_0_UBOE_port_list_info = {
-    .die_nums = 2,
-    .die_list_data[0] = {.die_index = 0, .port_nums = 1, .port_list_data = {{0, UB_MODE}}},
-    .die_list_data[1] = {.die_index = 1,
-                         .port_nums = 9,
-                         .port_list_data = {{0, UB_MODE},
-                                            {1, UB_MODE},
-                                            {2, UB_MODE},
-                                            {3, UB_MODE},
-                                            {4, UB_MODE},
-                                            {5, UB_MODE},
-                                            {6, UB_MODE},
-                                            {7, UB_MODE},
-                                            {8, UBOE_MODE}}}};
+const struct dcmi_port_info DCMI_A_K_950_0_0_UBOE_port_list_info[DCMI_A5_UBOE_NUMS] = {
+    {0, 0, UB_MODE},      {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, INVALID_MODE},
+    {0, 5, INVALID_MODE}, {0, 6, INVALID_MODE}, {0, 7, INVALID_MODE}, {0, 8, INVALID_MODE}, {1, 0, UB_MODE},
+    {1, 1, UB_MODE},      {1, 2, UB_MODE},      {1, 3, UB_MODE},      {1, 4, UB_MODE},      {1, 5, UB_MODE},
+    {1, 6, UB_MODE},      {1, 7, UB_MODE},      {1, 8, UBOE_MODE},    {1, 9, UBOE_MODE},
+};
+
+// A+K  2+4口 SERVER DAVID NPU节点/port 8 UB
+const struct dcmi_port_info DCMI_A_K_950_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE}, {0, 3, UB_MODE}, {0, 4, UB_MODE}, {0, 5, UB_MODE},
+    {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, UB_MODE}, {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE},
+    {1, 3, UB_MODE}, {1, 4, UB_MODE}, {1, 5, UB_MODE}, {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, UB_MODE},
+};
+
+// A+K  2+4口 SERVER DAVID NPU节点/port 8 UBOEx2
+const struct dcmi_port_info DCMI_A_K_950_UBOE_port_list_info[DCMI_A5_UBOE_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE}, {0, 3, UB_MODE},   {0, 4, UB_MODE},
+    {0, 5, UB_MODE}, {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, UBOE_MODE}, {0, 9, UBOE_MODE},
+    {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE}, {1, 3, UB_MODE},   {1, 4, UB_MODE},
+    {1, 5, UB_MODE}, {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, UB_MODE},
+};
+
+// UBX
+const struct dcmi_port_info DCMI_A_X_950_UBX_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, INVALID_MODE}, {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, INVALID_MODE},
+    {0, 5, INVALID_MODE}, {0, 6, INVALID_MODE}, {0, 7, INVALID_MODE}, {0, 8, UB_MODE},      {1, 0, UB_MODE},
+    {1, 1, UB_MODE},      {1, 2, UB_MODE},      {1, 3, INVALID_MODE}, {1, 4, UB_MODE},      {1, 5, UB_MODE},
+    {1, 6, UB_MODE},      {1, 7, UB_MODE},      {1, 8, INVALID_MODE},
+};
+
+// 大禹
+const struct dcmi_port_info DCMI_A_X_950_DY_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, INVALID_MODE}, {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, UB_MODE},
+    {0, 5, UB_MODE},      {0, 6, UB_MODE},      {0, 7, UB_MODE},      {0, 8, UB_MODE},      {1, 0, UB_MODE},
+    {1, 1, UB_MODE},      {1, 2, UB_MODE},      {1, 3, UB_MODE},      {1, 4, UB_MODE},      {1, 5, UB_MODE},
+    {1, 6, UB_MODE},      {1, 7, UB_MODE},      {1, 8, INVALID_MODE},
+};
+
+// 银河
+const struct dcmi_port_info DCMI_A_X_950_YH_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, INVALID_MODE}, {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, INVALID_MODE},
+    {0, 5, INVALID_MODE}, {0, 6, INVALID_MODE}, {0, 7, INVALID_MODE}, {0, 8, UB_MODE},      {1, 0, UB_MODE},
+    {1, 1, UB_MODE},      {1, 2, UB_MODE},      {1, 3, UB_MODE},      {1, 4, UB_MODE},      {1, 5, UB_MODE},
+    {1, 6, UB_MODE},      {1, 7, UB_MODE},      {1, 8, INVALID_MODE},
+};
+
+// A+K 16卡机型 0+8 SERVER DAVID NPU节点/port 8 UB
+const struct dcmi_port_info DCMI_A5_PC16_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE}, {0, 3, UB_MODE}, {0, 4, UB_MODE}, {0, 5, UB_MODE},
+    {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, UB_MODE}, {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE},
+    {1, 3, UB_MODE}, {1, 4, UB_MODE}, {1, 5, UB_MODE}, {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, INVALID_MODE},
+};
+
+// A+K 16卡机型 0+8 SERVER DAVID NPU节点/port 8 UBoE模式
+const struct dcmi_port_info DCMI_A5_PC16_UBOE_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, UB_MODE}, {0, 1, UB_MODE}, {0, 2, UB_MODE},   {0, 3, UB_MODE}, {0, 4, UB_MODE}, {0, 5, UB_MODE},
+    {0, 6, UB_MODE}, {0, 7, UB_MODE}, {0, 8, UBOE_MODE}, {1, 0, UB_MODE}, {1, 1, UB_MODE}, {1, 2, UB_MODE},
+    {1, 3, UB_MODE}, {1, 4, UB_MODE}, {1, 5, UB_MODE},   {1, 6, UB_MODE}, {1, 7, UB_MODE}, {1, 8, INVALID_MODE},
+};
+
+// A5 标卡 3种模式
+const struct dcmi_port_info DCMI_950_1P_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, INVALID_MODE}, {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, INVALID_MODE},
+    {0, 5, INVALID_MODE}, {0, 6, INVALID_MODE}, {0, 7, INVALID_MODE}, {0, 8, INVALID_MODE}, {1, 0, INVALID_MODE},
+    {1, 1, INVALID_MODE}, {1, 2, INVALID_MODE}, {1, 3, INVALID_MODE}, {1, 4, INVALID_MODE}, {1, 5, INVALID_MODE},
+    {1, 6, INVALID_MODE}, {1, 7, INVALID_MODE}, {1, 8, INVALID_MODE},
+};
+
+const struct dcmi_port_info DCMI_950_2P_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, INVALID_MODE}, {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, UB_MODE},
+    {0, 5, UB_MODE},      {0, 6, UB_MODE},      {0, 7, INVALID_MODE}, {0, 8, UB_MODE},      {1, 0, INVALID_MODE},
+    {1, 1, INVALID_MODE}, {1, 2, INVALID_MODE}, {1, 3, INVALID_MODE}, {1, 4, INVALID_MODE}, {1, 5, INVALID_MODE},
+    {1, 6, INVALID_MODE}, {1, 7, INVALID_MODE}, {1, 8, INVALID_MODE},
+};
+
+const struct dcmi_port_info DCMI_950_4P_port_list_info[DCMI_A5_NUMS] = {
+    {0, 0, INVALID_MODE}, {0, 1, INVALID_MODE}, {0, 2, INVALID_MODE}, {0, 3, INVALID_MODE}, {0, 4, UB_MODE},
+    {0, 5, UB_MODE},      {0, 6, UB_MODE},      {0, 7, INVALID_MODE}, {0, 8, INVALID_MODE}, {1, 0, INVALID_MODE},
+    {1, 1, INVALID_MODE}, {1, 2, INVALID_MODE}, {1, 3, INVALID_MODE}, {1, 4, INVALID_MODE}, {1, 5, INVALID_MODE},
+    {1, 6, INVALID_MODE}, {1, 7, INVALID_MODE}, {1, 8, INVALID_MODE},
+};
+
+// 不包含单MAIN_BOARD_ID对应多种类型
+static const struct {
+    unsigned int mainboard_id;
+    const struct dcmi_port_info *port_info;
+} g_board_port_list_info_map[] = {
+    {DCMI_A_K_950_0_8_MAIN_BOARD_ID, DCMI_A_K_950_0_8_port_list_info},
+    {DCMI_A_K_950_0_8_UBOE_MAIN_BOARD_ID, DCMI_A_K_950_0_8_UBOE_port_list_info},
+    {DCMI_A_K_950_0_0_MAIN_BOARD_ID, DCMI_A_K_950_0_0_port_list_info},
+    {DCMI_A_K_950_0_0_UBOE_MAIN_BOARD_ID, DCMI_A_K_950_0_0_UBOE_port_list_info},
+    {DCMI_A_K_950_MAIN_BOARD_ID, DCMI_A_K_950_port_list_info},
+    {DCMI_A_K_950_UBOE_MAIN_BOARD_ID, DCMI_A_K_950_UBOE_port_list_info},
+    {DCMI_A_X_950_UBX_MAIN_BOARD_ID, DCMI_A_X_950_UBX_port_list_info},
+    {DCMI_A_X_950_DY_MAIN_BOARD_ID, DCMI_A_X_950_DY_port_list_info},
+    {DCMI_A_X_950_TX_MAIN_BOARD_ID, DCMI_A_X_950_YH_port_list_info},
+    {DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID, DCMI_A5_PC16_port_list_info},
+    {DCMI_950_1P_MAINBOARD_ID, DCMI_950_1P_port_list_info},
+    {DCMI_950_2P_MAINBOARD_ID, DCMI_950_2P_port_list_info},
+    {DCMI_950_4P_MAINBOARD_ID, DCMI_950_4P_port_list_info},
+};
+
+int dcmi_get_port_list_info_common(int dev_id, unsigned int phyid, unsigned int mainboard_id,
+                                   const struct dcmi_port_info **port_list_info_ptr)
+{
+    // 通用逻辑
+    unsigned int i;
+
+    if (port_list_info_ptr == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (i = 0; i < sizeof(g_board_port_list_info_map) / sizeof(g_board_port_list_info_map[0]); i++) {
+        if (g_board_port_list_info_map[i].mainboard_id == mainboard_id) {
+            *port_list_info_ptr = g_board_port_list_info_map[i].port_info;
+            return DCMI_OK;
+        }
+    }
+
+    gplog(LOG_OP, "This device does not support get device port list info.");
+    return DCMI_ERR_CODE_NOT_SUPPORT;
+}
+
+int dcmi_get_port_list_info_a5_pod_1d(int dev_id, unsigned int phyid, unsigned int mainboard_id,
+                                      const struct dcmi_port_info **port_list_info_ptr)
+{
+    // POD 1D 2+6场景 David NPU节点 判断上下层
+    int index;
+    index = phyid % POD_INDEX_MODULO;
+
+    if (port_list_info_ptr == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    *port_list_info_ptr = (index < POD_INDEX) ? DCMI_A5_POD_1D_port_list_info_A : DCMI_A5_POD_1D_port_list_info_B;
+
+    return DCMI_OK;
+}
+
+int dcmi_get_port_list_info_a_k_950_non_1825_exp(int dev_id, unsigned int phyid, unsigned int mainboard_id,
+                                                 const struct dcmi_port_info **port_list_info_ptr)
+{
+    // A+K 16卡机型 0+8 SERVER DAVID NPU节点/port 8 判断UB/UBoE模式
+    int is_uboe, err;
+
+    if (port_list_info_ptr == NULL) {
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    err = dcmi_mainboard_is_a5_uboe(mainboard_id, dev_id, &is_uboe);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "Mainboard is a5_uboe check failed. (ret=%d)", err);
+        return err;
+    }
+
+    *port_list_info_ptr = (is_uboe == 0) ? DCMI_A5_PC16_port_list_info : DCMI_A5_PC16_UBOE_port_list_info;
+    return DCMI_OK;
+}
+
+static const struct {
+    unsigned int mainboard_id;
+    int (*dcmi_get_port_list_info_func_ptr)(int, unsigned int, unsigned int, const struct dcmi_port_info **);
+} g_board_port_info_map[] = {
+    {DCMI_A5_POD_1D_MAIN_BOARD_ID, dcmi_get_port_list_info_a5_pod_1d},
+    {DCMI_A_K_950_0_8_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_0_8_UBOE_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_0_0_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_0_0_UBOE_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_UBOE_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_X_950_UBX_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_X_950_DY_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_X_950_TX_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_PC16_1825_EXP_MAIN_BOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_A_K_950_PC16_NON_1825_EXP_MAIN_BOARD_ID, dcmi_get_port_list_info_a_k_950_non_1825_exp},
+    {DCMI_950_1P_MAINBOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_950_2P_MAINBOARD_ID, dcmi_get_port_list_info_common},
+    {DCMI_950_4P_MAINBOARD_ID, dcmi_get_port_list_info_common},
+};
 
 int dcmi_get_npu_device_gateway(int card_id, int device_id, enum dcmi_port_type input_type, int port_id,
                                 struct dcmi_ip_addr *gateway)
@@ -175,8 +318,7 @@ int dcmi_get_npu_device_gateway(int card_id, int device_id, enum dcmi_port_type 
 int dcmi_get_npu_device_ip(int card_id, int device_id, enum dcmi_port_type input_type, int port_id,
                            struct dcmi_ip_addr *ip, struct dcmi_ip_addr *mask)
 {
-    int ret;
-    int device_logic_id = 0;
+    int ret, device_logic_id = 0;
 
     ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
@@ -262,18 +404,9 @@ int dcmi_get_npu_device_user_config(int card_id, int device_id, const char *conf
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-#ifndef ENABLE_EQUIPMENT
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-#else
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-#endif
-    }
-
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
@@ -522,13 +655,9 @@ int dcmi_get_npu_fault_event(int card_id, int device_id, int timeout, struct dcm
     int ret_clr;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
@@ -557,13 +686,9 @@ int dcmi_get_npu_current_fault_event(int card_id, int device_id, struct dcmi_eve
     int device_logic_id = 0;
     struct dsmi_event *dsmi_event_buf = NULL;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
@@ -655,8 +780,7 @@ int dcmi_get_npu_device_dvpp_ratio_info(int card_id, int device_id, struct dcmi_
     return dcmi_convert_error_code(err);
 }
 
-int dcmi_get_npu_proc_mem_info(int card_id, int device_id, struct dcmi_proc_mem_info *proc_info, int *proc_num,
-                               int proc_info_capacity)
+int dcmi_get_npu_proc_mem_info(int card_id, int device_id, struct dcmi_proc_mem_info *proc_info, int *proc_num)
 {
     int err;
     int i;
@@ -671,13 +795,9 @@ int dcmi_get_npu_proc_mem_info(int card_id, int device_id, struct dcmi_proc_mem_
     info.buf = proc_pids;
     info.buf_len = sizeof(int) * MAX_PROC_NUM_IN_DEVICE;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        err = dcmiv2_get_device_logic_id(&logic_id, card_id, device_id);
-    } else {
-        err = dcmi_get_device_logic_id(&logic_id, card_id, device_id);
-    }
-    if (err != DSMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_logic_id failed. (ret=%d)", err);
+    err = dcmi_get_common_device_logic_id(&logic_id, card_id, device_id);
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", err);
         return err;
     }
 
@@ -687,7 +807,7 @@ int dcmi_get_npu_proc_mem_info(int card_id, int device_id, struct dcmi_proc_mem_
         return dcmi_convert_error_code(err);
     }
 
-    for (i = 0; (i < MAX_PROC_NUM_IN_DEVICE) && (i < proc_info_capacity) && (proc_pids[i] != 0); i++) {
+    for (i = 0; (i < MAX_PROC_NUM_IN_DEVICE) && (proc_pids[i] != 0); i++) {
         para.resource_type = DSMI_DEV_PROCESS_MEM;
         para.owner_id = (unsigned int)proc_pids[i];
         info.buf = &mem_usage;
@@ -740,6 +860,37 @@ int dcmi_npu_get_capability_group_info(int card_id, int device_id, int ts_id, in
     }
 
     return ret;
+}
+
+int dcmiv2_get_npu_container_pids(int card_id, int container_pids[], int max_proc_num)
+{
+    int err;
+    struct dsmi_resource_para para = {0};
+    struct dsmi_resource_info info = {0};
+
+    if (container_pids == NULL) {
+        gplog(LOG_ERR, "Invalid input: container_pids is NULL");
+        return DCMI_ERR_CODE_INVALID_PARAMETER; // 返回参数无效错误码
+    }
+    // 验证max_proc_num大于0
+    if (max_proc_num <= 0 || max_proc_num > MAX_PROC_NUM_IN_DEVICE) {
+        gplog(LOG_ERR, "Invalid input: max_proc_num=%d (must be >0 and <= %d)", max_proc_num, MAX_PROC_NUM_IN_DEVICE);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    // 设置参数获取容器PID
+    para.owner_type = DSMI_PROCESS_RESOURCE;
+    para.resource_type = DSMI_DEV_PROCESS_CONTAINER_PID;
+    info.buf = container_pids;
+    info.buf_len = sizeof(int) * max_proc_num;
+
+    err = dsmi_get_resource_info((unsigned int)card_id, &para, &info);
+    if (err != DSMI_OK) {
+        gplog(LOG_ERR, "dsmi_get_resource_info get container pids failed (err=%d)", err);
+        return dcmi_convert_error_code(err);
+    }
+
+    return DCMI_OK;
 }
 
 int dcmi_npu_get_capability_group_aicore_usage(int card_id, int device_id, int group_id, int *rate)
@@ -914,35 +1065,6 @@ STATIC int dcmi_get_vnpu_memory(void *buf)
     return DCMI_OK;
 }
 
-STATIC unsigned int dcmi_convert_qos_sub_cmd_v2(unsigned int qos_main_index, unsigned int qos_sub_index,
-                                                unsigned int qos_third_index, unsigned int qos_sub_cmd)
-{
-    return (((qos_main_index) & ((1U << DCMI_QOS_INDEX_LEN) - 1U)) << DCMI_QOS_MAIN_INDEX_OFFSET) |
-           (((qos_sub_index) & ((1U << DCMI_QOS_INDEX_LEN) - 1U)) << DCMI_QOS_SUB_INDEX_OFFSET) |
-           (((qos_third_index) & ((1U << DCMI_QOS_INDEX_LEN) - 1U)) << DCMI_QOS_THIRD_INDEX_OFFSET) | (qos_sub_cmd);
-}
-
-static int dcmi_info_get_device_logic_id(int card_id, int device_id, int *device_logic_id)
-{
-    int ret;
-
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    }
-
-    return DCMI_OK;
-}
-
 int dcmi_get_npu_device_info(int card_id, int device_id, enum dcmi_main_cmd main_cmd, unsigned int sub_cmd, void *buf,
                              unsigned int *size)
 {
@@ -958,18 +1080,22 @@ int dcmi_get_npu_device_info(int card_id, int device_id, enum dcmi_main_cmd main
         return dcmi_convert_error_code(ret);
     }
 
-    ret = dcmi_info_get_device_logic_id(card_id, device_id, &device_logic_id);
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_info_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. err is %d.", ret);
         return ret;
     }
 
-    if (main_cmd == DCMI_MAIN_CMD_QOS && sub_cmd == DCMI_QOS_SUB_MASTER_CONFIG) {
-        sub_cmd = dcmi_convert_qos_sub_cmd_v2((unsigned int)(((struct dcmi_qos_master_config *)buf)->master), 0, 0,
-                                              DCMI_QOS_SUB_MASTER_CONFIG);
+    if (main_cmd == DCMI_MAIN_CMD_QOS && GET_QOS_ORIGIN_SUB_CMD(sub_cmd) == DCMI_QOS_SUB_MATA_CONFIG) {
+        struct dcmi_qos_mata_config_inner inner_cfg = {0};
+        unsigned int inner_size = sizeof(inner_cfg);
+        ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)main_cmd, sub_cmd, &inner_cfg, &inner_size);
+        if (ret == DSMI_OK) {
+            dcmi_qos_mata_config_from_inner(&inner_cfg, (struct dcmi_qos_mata_config *)buf);
+        }
+    } else {
+        ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)main_cmd, sub_cmd, buf, size);
     }
-
-    ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)main_cmd, sub_cmd, buf, size);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
         gplog(LOG_ERR, "call dsmi_get_device_info failed. err is %d.", ret);
         return dcmi_convert_error_code(ret);
@@ -999,12 +1125,16 @@ int dcmiv2_get_npu_device_info(int card_id, int device_id, enum dcmi_main_cmd ma
         return ret;
     }
 
-    if (main_cmd == DCMI_MAIN_CMD_QOS && sub_cmd == DCMI_QOS_SUB_MASTER_CONFIG) {
-        sub_cmd = dcmi_convert_qos_sub_cmd_v2(((struct dcmi_qos_master_config *)buf)->master, 0, 0,
-                                              DCMI_QOS_SUB_MASTER_CONFIG);
+    if (main_cmd == DCMI_MAIN_CMD_QOS && GET_QOS_ORIGIN_SUB_CMD(sub_cmd) == DCMI_QOS_SUB_MATA_CONFIG) {
+        struct dcmi_qos_mata_config_inner inner_cfg = {0};
+        unsigned int inner_size = sizeof(inner_cfg);
+        ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)main_cmd, sub_cmd, &inner_cfg, &inner_size);
+        if (ret == DSMI_OK) {
+            dcmi_qos_mata_config_from_inner(&inner_cfg, (struct dcmi_qos_mata_config *)buf);
+        }
+    } else {
+        ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)main_cmd, sub_cmd, buf, size);
     }
-
-    ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)main_cmd, sub_cmd, buf, size);
     if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
         gplog(LOG_ERR, "call dsmi_get_device_info failed. err is %d.", ret);
         return dcmi_convert_error_code(ret);
@@ -1049,154 +1179,6 @@ int dcmi_get_npu_device_mac(int card_id, int device_id, int mac_id, char *mac_ad
     }
 
     return dcmi_convert_error_code(ret);
-}
-
-int dcmi_get_custom_op_secverify_enable(int card_id, int device_id, unsigned char *enable)
-{
-    int ret;
-    int device_logic_id = card_id;
-    enum dcmi_unit_type device_type = NPU_TYPE;
-    // 仅支持物理机root + 虚机的root + 特权容器root
-    if (!(dcmi_is_in_phy_machine_root() || dcmi_is_in_vm_root() || dcmi_is_in_privileged_docker_root())) {
-        return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
-    }
-
-    if (card_id < 0) {
-        gplog(LOG_ERR, "input para is invalid. card_id=%d\n", card_id);
-        return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
-    if (enable == NULL) {
-        gplog(LOG_ERR, "enable pointer is NULL.\n");
-        return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-          dcmi_board_chip_type_is_ascend_950())) {
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_type(device_logic_id, &device_type);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_type failed. err is %d.", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id_and_type(card_id, device_id, &device_type, &device_logic_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id_and_type failed, err is %d.", ret);
-            return ret;
-        }
-    }
-
-    // chip为mcu时不涉及查询enable
-    if (device_type != NPU_TYPE) {
-        *enable = 0;
-        return DCMI_OK;
-    }
-
-    ret = dsmi_get_user_config(device_logic_id, "sign_auth_enable", sizeof(unsigned char), enable);
-    if (ret != DSMI_OK) {
-        gplog(LOG_ERR, "call dsmi_get_custom_op_secverify_enable failed. err is %d\n", ret);
-        return dcmi_convert_error_code(ret);
-    }
-
-    return DCMI_OK;
-}
-
-int dcmi_get_custom_op_secverify_cert(int card_id, int device_id, void *buf, unsigned int *size)
-{
-    int ret;
-    int device_logic_id = 0;
-    unsigned int certs_size = CUSTOM_OP_SECVERIFY_CERT_CHAIN_SIZE_MAX;
-    char *certs_chain_data = NULL;
-    char *cert_head = NULL;
-
-    if (buf == NULL || size == NULL) {
-        gplog(LOG_ERR, "input para buf is NULL or para size is NULL.");
-        return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
-    ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
-        return ret;
-    }
-
-    certs_chain_data = (char *)calloc(CUSTOM_OP_SECVERIFY_CERT_CHAIN_SIZE_MAX, sizeof(char));
-    if (certs_chain_data == NULL) {
-        gplog(LOG_ERR, "The certs_chain_data calloc failed.");
-        return DCMI_ERR_CODE_MEM_OPERATE_FAIL;
-    }
-
-    ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_SEC, DSMI_SEC_SUB_CMD_CUST_SIGN_USER_CERT,
-                               certs_chain_data, &certs_size);
-    if (ret != DSMI_OK) {
-        gplog(LOG_ERR, "call dsmi_get_device_info failed. err is %d.", ret);
-        goto OUT;
-    }
-
-    cert_head = certs_chain_data;
-    while ((cert_head = strstr(cert_head, CERT_SPLIT_NAME))) {
-        (*size) += sizeof(struct cert_show_info);
-        cert_head += 1;
-    }
-    ret = dsmi_get_custom_op_secverify_cert_show_info(device_logic_id, certs_chain_data, certs_size, buf, *size);
-    if (ret != DSMI_OK) {
-        gplog(LOG_ERR, "dsmi_get_custom_op_secverify_cert_show_info failed. err is %d.", ret);
-        goto OUT;
-    }
-OUT:
-    free(certs_chain_data);
-    return dcmi_convert_error_code(ret);
-}
-
-int dcmi_get_custom_op_secverify_mode(int card_id, int device_id, unsigned int *mode)
-{
-    int ret;
-    int device_logic_id = card_id;
-    unsigned int mode_size = sizeof(unsigned int);
-
-    // 不支持算力切分场景
-    if (dcmi_check_vnpu_in_docker_or_virtual(card_id)) {
-        gplog(LOG_OP, "This environment does not support get custom op secverify enable info.");
-        return DCMI_ERR_CODE_OPER_NOT_PERMITTED;
-    }
-
-    if (card_id < 0) {
-        gplog(LOG_ERR, "input para is invalid. card_id=%d\n", card_id);
-        return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
-    if (mode == NULL) {
-        gplog(LOG_ERR, "mode pointer is NULL.\n");
-        return DCMI_ERR_CODE_INVALID_PARAMETER;
-    }
-
-    if (!(dcmi_board_chip_type_is_ascend_910b() || dcmi_board_chip_type_is_ascend_910_93() ||
-          dcmi_board_chip_type_is_ascend_950())) {
-        return DCMI_ERR_CODE_NOT_SUPPORT;
-    }
-
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        device_logic_id = card_id;
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. err is %d.", ret);
-            return ret;
-        }
-    }
-
-    ret = dsmi_get_device_info(device_logic_id, (DSMI_MAIN_CMD)DCMI_MAIN_CMD_SEC, DCMI_SEC_SUB_CMD_CUST_SIGN_FLAG, mode,
-                               &mode_size);
-    if (ret != DSMI_OK) {
-        gplog(LOG_ERR, "call dsmi_get_device_info failed. err is %d\n", ret);
-        return dcmi_convert_error_code(ret);
-    }
-
-    return DCMI_OK;
 }
 
 int dcmi_get_npu_ub_port_link_status_info(int card_id, int device_id, struct dcmi_ub_port_link_status *ub_status)
@@ -1377,18 +1359,10 @@ int dcmi_get_npu_device_board_id(int card_id, int device_id, unsigned int *board
     struct dsmi_board_info_stru board_info = {0};
     const int chip_910_board_id_shif = 4;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
     ret = dsmi_get_board_info(device_logic_id, &board_info);
@@ -1411,18 +1385,10 @@ int dcmi_get_npu_device_component_count(int card_id, int device_id, unsigned int
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
     ret = dsmi_get_component_count(device_logic_id, component_count);
@@ -1439,26 +1405,10 @@ int dcmi_get_npu_device_component_list(int card_id, int device_id, enum dcmi_com
     int ret;
     int device_logic_id = 0;
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-#ifndef ENABLE_EQUIPMENT
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-#else
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
-#endif
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-        if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "call dcmi_get_device_logic_id failed. (ret=%d)", ret);
-            return ret;
-        }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
+        return ret;
     }
 
     ret = dsmi_get_component_list(device_logic_id, (DSMI_COMPONENT_TYPE *)(void *)component_table, component_count);
@@ -1520,25 +1470,16 @@ int dcmi_get_npu_device_utilization_rate_v2(int card_id, int device_id, struct d
     struct dcmi_multi_utilization_rate multi_util_info = {0};
     unsigned int out_size = sizeof(struct dcmi_multi_utilization_rate);
 
-    if (dcmi_board_chip_type_is_ascend_950()) {
-        ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
-    } else {
-        ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
-    }
+    ret = dcmi_get_common_device_logic_id(&device_logic_id, card_id, device_id);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "Call dcmi_get_device_logic_id failed. err is %d.", ret);
+        gplog(LOG_ERR, "call dcmi_get_common_device_logic_id failed. (ret=%d)", ret);
         return ret;
     }
 
     ret = dsmi_get_device_info(device_logic_id, DSMI_MAIN_CMD_TS, DSMI_TS_SUB_CMD_NPU_MULTI_UTILIZATION_RATE,
                                (void *)&multi_util_info, &out_size);
-    if (ret != DSMI_OK) {
-        // DSMI_ERR_NOT_SUPPORT means the backend wrote no response, so the
-        // caller must not observe it as a valid zero-utilization sample.
-        // Keep the log suppressed for the not-support case only.
-        if (ret != DSMI_ERR_NOT_SUPPORT) {
-            gplog(LOG_ERR, "Call dsmi_get_device_info failed. err is %d.", ret);
-        }
+    if ((ret != DSMI_OK) && (ret != DSMI_ERR_NOT_SUPPORT)) {
+        gplog(LOG_ERR, "Call dsmi_get_device_info failed. err is %d.", ret);
         return dcmi_convert_error_code(ret);
     }
 
@@ -1555,17 +1496,30 @@ int dcmi_get_npu_device_utilization_rate_v2(int card_id, int device_id, struct d
 
 int dcmi_get_device_health_950(int card_id, int device_id, unsigned int *health)
 {
-    int ret;
+    int ret, device_logic_id = 0;
     unsigned int health_ao_index = 0;
+
+    ret = dcmiv2_get_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmiv2_get_device_logic_id failed. (ret=%d)", ret);
+        return ret;
+    }
+
     ret = dcmi_get_npu_device_health(card_id, device_id, health);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_npu_device_health failed. health=%u, err is %d.", *health, ret);
         return ret;
     }
-    ret = dcmi_mcu_get_health(card_id, &health_ao_index);
-    if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_ao_health failed. err is %d.", ret);
-        return ret;
+    // 判断有误心跳丢失场景，如果没有，再去获取AO区健康状态
+    ret = dcmiv2_check_device_heartbeat_state(device_logic_id);
+    if (ret != DCMI_ERR_CODE_INNER_ERR) {
+        ret = dcmi_mcu_get_health(card_id, &health_ao_index);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "dcmi_get_ao_health failed. err is %d.", ret);
+            return ret;
+        }
+    } else {
+        ret = DCMI_OK;
     }
     *health = (*health > health_ao_index) ? *health : health_ao_index;
     return ret;
@@ -1615,16 +1569,23 @@ int dcmi_get_npu_outband_channel_state(int *channel_state)
 #endif
 }
 
+STATIC bool dcmi_support_get_device_outband_channel_state()
+{
+    unsigned int main_board_id = dcmi_get_maindboard_id_inner();
+    if (dcmi_mainboard_is_arm_910_93(main_board_id) || dcmi_board_chip_type_is_ascend_950_pod() ||
+        dcmi_board_chip_type_is_ascend_950_server()) {
+        return TRUE;
+    }
+    return FALSE;
+}
+
 int dcmi_get_device_npu_outband_channel_state(int card_id, int device_id, int *channel_state)
 {
     int ret = 0;
-    unsigned int main_board_id = 0;
     unsigned char reset_state = BMC_RESET_CHIP_FAILED; /* 默认是复位失败 */
     const int CHANNEL_STATUS_SUCCESS = 1;
 
-    main_board_id = dcmi_get_maindboard_id_inner();
-    if (dcmi_mainboard_is_arm_910_93(main_board_id) || dcmi_board_chip_type_is_ascend_950_pod() ||
-        dcmi_board_chip_type_is_ascend_950_server()) {
+    if (dcmi_support_get_device_outband_channel_state()) {
         // 910_93场景下bmc不支持直接获取复位状态
         ret = dcmi_get_npu_outband_channel_state(channel_state);
         if (ret != DCMI_OK || *channel_state != CHANNEL_STATUS_SUCCESS) {
@@ -1712,7 +1673,7 @@ int dcmiv2_get_device_chip_slot(int dev_id, int *chip_pos_id)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1762,7 +1723,7 @@ int dcmiv2_get_fault_device_num_in_card(int dev_id, int *device_num)
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This product does not support this api.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
@@ -1793,39 +1754,231 @@ int dcmiv2_get_fault_device_num_in_card(int dev_id, int *device_num)
     return DCMI_ERR_CODE_INVALID_PARAMETER;
 }
 
-int dcmi_get_device_port_list_info_inner(unsigned int *main_board_id, struct dcmi_port_list_info *port_list_info)
+int dcmi_get_device_port_count_inner(unsigned int *mainboard_id, int *port_count)
 {
-    const struct dcmi_port_list_info *port_list_info_ptr = NULL;
+    unsigned int i;
 
-    if (main_board_id == NULL || port_list_info == NULL) {
-        gplog(LOG_ERR, "The parameter is invalid. main_board_id[%d] or port_list_info[%d] is NULL",
-              main_board_id == NULL, port_list_info == NULL);
+    if (mainboard_id == NULL || port_count == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. mainboard_id or port_count is NULL");
+
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    switch (*main_board_id) {
-        case DCMI_A5_POD_1D_MAIN_BOARD_ID:
-            port_list_info_ptr = &DCMI_A5_POD_1D_port_list_info;
-            break;
-        case DCMI_A_K_950_0_8_MAIN_BOARD_ID:
-            port_list_info_ptr = &DCMI_A_K_950_0_8_port_list_info;
-            break;
-        case DCMI_A_K_950_0_8_UBOE_MAIN_BOARD_ID:
-            port_list_info_ptr = &DCMI_A_K_950_0_8_UBOE_port_list_info;
-            break;
-        case DCMI_A_K_950_0_0_MAIN_BOARD_ID:
-            port_list_info_ptr = &DCMI_A_K_950_0_0_port_list_info;
-            break;
-        case DCMI_A_K_950_0_0_UBOE_MAIN_BOARD_ID:
-            port_list_info_ptr = &DCMI_A_K_950_0_0_UBOE_port_list_info;
-            break;
-        default:
-            gplog(LOG_OP, "This device does not support get device port list info.");
-            return DCMI_ERR_CODE_NOT_SUPPORT;
+    for (i = 0; i < sizeof(g_board_port_map) / sizeof(g_board_port_map[0]); i++) {
+        if (g_board_port_map[i].mainboard_id == *mainboard_id) {
+            *port_count = g_board_port_map[i].port_nums;
+            return DCMI_OK;
+        }
     }
 
-    memcpy_s(port_list_info, sizeof(struct dcmi_port_list_info), port_list_info_ptr,
-             sizeof(struct dcmi_port_list_info));
+    gplog(LOG_OP, "This device does not support get device port count.");
+    return DCMI_ERR_CODE_NOT_SUPPORT;
+}
+
+int dcmi_get_device_port_list_info_inner(int dev_id, unsigned int phyid, unsigned int *mainboard_id, int *port_count,
+                                         struct dcmi_port_info *port_list_info)
+{
+    unsigned int i;
+    const struct dcmi_port_info *port_list_info_ptr = NULL;
+    int copy_count = *port_count;
+    int err = DCMI_ERR_CODE_NOT_SUPPORT;
+
+    if (mainboard_id == NULL || port_list_info == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. main_board_id[%d] or port_list_info[%d] is NULL",
+              mainboard_id == NULL, port_list_info == NULL);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    for (i = 0; i < sizeof(g_board_port_info_map) / sizeof(g_board_port_info_map[0]); i++) {
+        if (g_board_port_info_map[i].mainboard_id == *mainboard_id) {
+            err = g_board_port_info_map[i].dcmi_get_port_list_info_func_ptr(dev_id, phyid, *mainboard_id,
+                                                                            &port_list_info_ptr);
+            break;
+        }
+    }
+    if (err != DCMI_OK) {
+        gplog(LOG_ERR, "Failed to get device port list info inner. (ret=%d)", err);
+        return err;
+    }
+
+    memcpy_s(port_list_info, sizeof(struct dcmi_port_info) * copy_count, port_list_info_ptr,
+             sizeof(struct dcmi_port_info) * copy_count);
+
+    return DCMI_OK;
+}
+
+int dcmi_get_port_mode(int dev_id, struct dcmi_ub_port_info *ub_port_info, int *port_mode)
+{
+    int ret;
+    int i;
+    int udie_id = ub_port_info->udie_id;
+    int port_id = ub_port_info->port_id;
+    int port_count = 0;
+    int port_index = -1;
+
+    ret = dcmiv2_get_device_port_count(dev_id, &port_count);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_device_port_count failed. err is %d.", ret);
+        return ret;
+    }
+
+    struct dcmi_port_info port_list_info[port_count];
+    for (i = 0; i < port_count; i++) {
+        port_list_info[i] = (struct dcmi_port_info){0};
+    }
+
+    ret = dcmiv2_get_device_port_list_info(dev_id, port_count, port_list_info);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_device_port_list failed. err is %d.", ret);
+        return ret;
+    }
+
+    for (i = 0; i < port_count; i++) {
+        if (port_list_info[i].udie_id == udie_id && port_list_info[i].port_id == port_id) {
+            port_index = i;
+            break;
+        }
+    }
+
+    if (port_index == -1) {
+        gplog(LOG_ERR, "Port not found.(udie_id=%d, port_id=%d)", udie_id, port_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    *port_mode = port_list_info[port_index].port_mode;
+    return DCMI_OK;
+}
+
+DCMIDLL_HIDDEN int copy_rx_stats(struct ds_port_pkt_stats_info *ds_pkt_info, struct dcmi_port_pkt_stats_info *pkt_info)
+{
+    if (ds_pkt_info == NULL || pkt_info == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. ds_pkt_info[%d] or pkt_info[%d] is NULL.", ds_pkt_info == NULL,
+              pkt_info == NULL);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    } else {
+        pkt_info->ub_glb_ipv4_pkt_cnt_rx = ds_pkt_info->ub_ipv4_pkt_cnt_rx;
+        pkt_info->ub_glb_ipv6_pkt_cnt_rx = ds_pkt_info->ub_ipv6_pkt_cnt_rx;
+        pkt_info->unic_ipv4_pkt_cnt_rx = ds_pkt_info->unic_ipv4_pkt_cnt_rx;
+        pkt_info->unic_ipv6_pkt_cnt_rx = ds_pkt_info->unic_ipv6_pkt_cnt_rx;
+        pkt_info->ub_clan_pkt_cnt_rx = ds_pkt_info->ub_compact_pkt_cnt_rx;
+        pkt_info->ub_umoc_ctph_cnt_rx = ds_pkt_info->ub_umoc_ctph_cnt_rx;
+        pkt_info->ub_umoc_ntph_cnt_rx = ds_pkt_info->ub_umoc_ntph_cnt_rx;
+        pkt_info->ub_mem_pkt_cnt_rx = ds_pkt_info->ub_mem_pkt_cnt_rx;
+        pkt_info->unknown_pkt_cnt_rx = ds_pkt_info->unknown_pkt_cnt_rx;
+        pkt_info->drop_ind_cnt_rx = ds_pkt_info->drop_ind_cnt_rx;
+        pkt_info->err_ind_cnt_rx = ds_pkt_info->err_ind_cnt_rx;
+        pkt_info->to_host_pkt_cnt_rx = ds_pkt_info->to_host_pkt_cnt_rx;
+        pkt_info->to_imp_pkt_cnt_rx = ds_pkt_info->to_imp_pkt_cnt_rx;
+        pkt_info->to_mar_pkt_cnt_rx = ds_pkt_info->to_mar_pkt_cnt_rx;
+        pkt_info->to_link_pkt_cnt_rx = ds_pkt_info->to_link_pkt_cnt_rx;
+        pkt_info->to_noc_pkt_cnt_rx = ds_pkt_info->to_noc_pkt_cnt_rx;
+        pkt_info->route_err_cnt_rx = ds_pkt_info->route_err_cnt_rx;
+        pkt_info->out_err_cnt_rx = ds_pkt_info->out_err_cnt_rx;
+        pkt_info->length_err_cnt_rx = ds_pkt_info->length_err_cnt_rx;
+        pkt_info->rx_busi_flit_num = ds_pkt_info->rx_busi_flit_num;
+        pkt_info->rx_send_ack_flit = ds_pkt_info->rx_send_ack_flit;
+    }
+    return DCMI_OK;
+}
+
+DCMIDLL_HIDDEN int copy_tx_stats(struct ds_port_pkt_stats_info *ds_pkt_info, struct dcmi_port_pkt_stats_info *pkt_info)
+{
+    if (ds_pkt_info == NULL || pkt_info == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. ds_pkt_info[%d] or pkt_info[%d] is NULL.", ds_pkt_info == NULL,
+              pkt_info == NULL);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    } else {
+        pkt_info->ub_glb_ipv4_pkt_cnt_tx = ds_pkt_info->ub_ipv4_pkt_cnt_tx;
+        pkt_info->ub_glb_ipv6_pkt_cnt_tx = ds_pkt_info->ub_ipv6_pkt_cnt_tx;
+        pkt_info->unic_ipv4_pkt_cnt_tx = ds_pkt_info->unic_ipv4_pkt_cnt_tx;
+        pkt_info->unic_ipv6_pkt_cnt_tx = ds_pkt_info->unic_ipv6_pkt_cnt_tx;
+        pkt_info->ub_clan_pkt_cnt_tx = ds_pkt_info->ub_compact_pkt_cnt_tx;
+        pkt_info->ub_umoc_ctph_cnt_tx = ds_pkt_info->ub_umoc_ctph_cnt_tx;
+        pkt_info->ub_umoc_ntph_cnt_tx = ds_pkt_info->ub_umoc_ntph_cnt_tx;
+        pkt_info->ub_mem_pkt_cnt_tx = ds_pkt_info->ub_mem_pkt_cnt_tx;
+        pkt_info->unknown_pkt_cnt_tx = ds_pkt_info->unknown_pkt_cnt_tx;
+        pkt_info->drop_ind_cnt_tx = ds_pkt_info->drop_ind_cnt_tx;
+        pkt_info->err_ind_cnt_tx = ds_pkt_info->err_ind_cnt_tx;
+        pkt_info->lpbk_ind_cnt_tx = ds_pkt_info->lpbk_ind_cnt_tx;
+        pkt_info->out_err_cnt_tx = ds_pkt_info->out_err_cnt_tx;
+        pkt_info->length_err_cnt_tx = ds_pkt_info->length_err_cnt_tx;
+        pkt_info->tx_busi_flit_num = ds_pkt_info->tx_busi_flit_num;
+        pkt_info->tx_recv_ack_flit = ds_pkt_info->tx_recv_ack_flit;
+        pkt_info->retry_req_sum = ds_pkt_info->retry_req_sum;
+        pkt_info->retry_ack_sum = ds_pkt_info->retry_ack_sum;
+        pkt_info->crc_error_sum = ds_pkt_info->crc_error_sum;
+        pkt_info->rxdma_icrc_err_cnt_queue_0 = ds_pkt_info->rxdma_icrc_err_cnt_queue_0;
+        pkt_info->rxdma_icrc_err_cnt_queue_1 = ds_pkt_info->rxdma_icrc_err_cnt_queue_1;
+        pkt_info->rxdma_icrc_err_cnt_queue_2 = ds_pkt_info->rxdma_icrc_err_cnt_queue_2;
+        pkt_info->rxdma_icrc_err_cnt_queue_3 = ds_pkt_info->rxdma_icrc_err_cnt_queue_3;
+    }
+    return DCMI_OK;
+}
+
+DCMIDLL_HIDDEN int copy_core_mib_stats(struct ds_port_pkt_stats_info *ds_pkt_info,
+                                       struct dcmi_port_pkt_stats_info *pkt_info)
+{
+    if (ds_pkt_info == NULL || pkt_info == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. ds_pkt_info[%d] or pkt_info[%d] is NULL.", ds_pkt_info == NULL,
+              pkt_info == NULL);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    } else {
+        pkt_info->core_mib_rxpausepkts = ds_pkt_info->uboe.core_mib_rxpausepkts;
+        pkt_info->core_mib_txpausepkts = ds_pkt_info->uboe.core_mib_txpausepkts;
+        pkt_info->core_mib_rxpfcpkts = ds_pkt_info->uboe.core_mib_rxpfcpkts;
+        pkt_info->core_mib_txpfcpkts = ds_pkt_info->uboe.core_mib_txpfcpkts;
+        pkt_info->core_mib_rxbadpkts = ds_pkt_info->uboe.core_mib_rxbadpkts;
+        pkt_info->core_mib_txbadpkts = ds_pkt_info->uboe.core_mib_txbadpkts;
+        pkt_info->core_mib_rxbadoctets = ds_pkt_info->uboe.core_mib_rxbadoctets;
+        pkt_info->core_mib_txbadoctets = ds_pkt_info->uboe.core_mib_txbadoctets;
+    }
+    return DCMI_OK;
+}
+
+int dcmi_copy_port_stats(struct ds_port_pkt_stats_info *ds_pkt_info, struct dcmi_port_pkt_stats_info *pkt_info)
+{
+    int ret;
+    if (ds_pkt_info == NULL || pkt_info == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. ds_pkt_info[%d] or pkt_info[%d] is NULL.", ds_pkt_info == NULL,
+              pkt_info == NULL);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    } else {
+        ret = copy_rx_stats(ds_pkt_info, pkt_info);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "copy_rx_stats fail.");
+            return DCMI_ERR_CODE_INVALID_PARAMETER;
+        }
+        ret = copy_tx_stats(ds_pkt_info, pkt_info);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "copy_tx_stats fail.");
+            return DCMI_ERR_CODE_INVALID_PARAMETER;
+        }
+        ret = copy_core_mib_stats(ds_pkt_info, pkt_info);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "copy_core_mib_stats fail.");
+            return DCMI_ERR_CODE_INVALID_PARAMETER;
+        }
+    }
+    return DCMI_OK;
+}
+
+int dcmi_copy_port_avail_credit_info(struct dsmi_credit_info *dsmi_port_avail_credit_info,
+                                     struct dcmi_credit_info *port_avail_credit_info)
+{
+    int i;
+    if (dsmi_port_avail_credit_info == NULL || port_avail_credit_info == NULL) {
+        gplog(LOG_ERR, "The parameter is invalid. dsmi_avail_credit_info[%d] or port_avail_credit_info[%d] is NULL.",
+              dsmi_port_avail_credit_info == NULL, port_avail_credit_info == NULL);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    port_avail_credit_info->link_alloc_port_share_credit = dsmi_port_avail_credit_info->link_alloc_port_share_credit;
+    port_avail_credit_info->link_cur_used_port_share_credit = dsmi_port_avail_credit_info
+                                                                  ->link_cur_used_port_share_credit;
+
+    for (i = 0; i < VL_NUM_PER_PORT; i++) {
+        port_avail_credit_info->link_alloc_vl_pri_credit[i] = dsmi_port_avail_credit_info->link_alloc_vl_pri_credit[i];
+        port_avail_credit_info->link_cur_used_pri_credit[i] = dsmi_port_avail_credit_info->link_cur_used_pri_credit[i];
+    }
 
     return DCMI_OK;
 }
@@ -1884,5 +2037,241 @@ int dcmi_get_ub_cpu_affinity_by_device_id(int dev_id, char *affinity_cpu, int *l
     }
 
     *length = strlen(affinity_cpu);
+    return DCMI_OK;
+}
+
+STATIC int dcmi_get_npu_saturation_mode(int card_id, int device_id, unsigned int *enable_flag, unsigned int msg_type)
+{
+    int ret;
+    struct ts_dcmi_ctrl_msg_body_t ts_msg = {0};
+    unsigned int ts_msg_size = sizeof(struct ts_dcmi_ctrl_msg_body_t);
+
+    if (msg_type >= DCMI_MSG_TYPE_MAX) {
+        gplog(LOG_ERR, "msg_type is invalid. msg_type=%d", msg_type);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+    ts_msg.msg_type = msg_type;
+
+    ret = dcmi_get_device_info(card_id, device_id, DCMI_MAIN_CMD_TS, DCMI_TS_SUB_CMD_COMMON_MSG, &ts_msg, &ts_msg_size);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_device_info failed. err is %d", ret);
+        return ret;
+    }
+
+    *enable_flag = (unsigned int)ts_msg.u.overflow_mode.mode;
+
+    return DCMI_OK;
+}
+
+int dcmi_get_saturation_mode(int card_id, int device_id, unsigned int *enable_flag, unsigned int msg_type)
+{
+    int ret;
+    enum dcmi_unit_type device_type;
+
+    ret = dcmi_get_device_type(card_id, device_id, &device_type);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
+        return ret;
+    }
+
+    if (device_type == NPU_TYPE) {
+        ret = dcmi_get_npu_saturation_mode(card_id, device_id, enable_flag, msg_type);
+        if (ret != DCMI_OK) {
+            gplog(LOG_ERR, "dcmi get npu saturation mode failed. (card_id=%d, device_id=%d, err=%d).", card_id,
+                  device_id, ret);
+            return ret;
+        }
+        gplog(LOG_OP, "dcmi get npu saturation mode success. (card_id=%d, device_id=%d)", card_id, device_id);
+    } else {
+        gplog(LOG_ERR, "device_type %d is not support.", device_type);
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    return DCMI_OK;
+}
+
+int dcmi_get_device_multi_utilization_rate_period(int card_id, int device_id,
+                                                  struct dcmi_multi_utilization_info *util_info, int period)
+{
+    int ret;
+    int device_logic_id = 0;
+    enum dcmi_unit_type device_type = NPU_TYPE;
+    struct dsmi_util_info_all dsmi_util_info = {0};
+
+    if ((card_id < 0) || (device_id < 0)) {
+        gplog(LOG_ERR, "input para is invalid.(card_id=%d, device_id=%d)", card_id, device_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (util_info == NULL) {
+        gplog(LOG_ERR, "input dcmi_multi_utilization_info is NULL.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (period < 1 || period > MAX_PERIOD) {
+        gplog(LOG_ERR, "Invalid period: %d, must be 1-4.(card_id=%d, device_id=%d)", period, card_id, device_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (dcmi_board_chip_type_is_ascend_910_93() != TRUE && dcmi_board_chip_type_is_ascend_910b() != TRUE) {
+        gplog(LOG_INFO, "This device does not support querying multi_util_rate.");
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    ret = dcmi_get_device_logic_id(&device_logic_id, card_id, device_id);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "call dcmi_get_device_logic_id failed.(ret=%d, card_id=%d, device_id=%d)", ret, card_id,
+              device_id);
+        return ret;
+    }
+
+    ret = dcmi_get_device_type(card_id, device_id, &device_type);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmi_get_device_type failed.(ret=%d, card_id=%d, device_id=%d)", ret, card_id, device_id);
+        return ret;
+    }
+
+    if (device_type != NPU_TYPE) {
+        gplog(LOG_ERR, "device_type is not support.(device_type=%d)", device_type);
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    ret = dsmi_get_device_util_average(device_logic_id, period, &dsmi_util_info);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dsmi_get_device_util_average fail.(ret = %d)", ret);
+        return DCMI_ERR_CODE_INNER_ERR;
+    }
+
+    util_info->aic_util = dsmi_util_info.aic_util;
+    util_info->aiv_util = dsmi_util_info.aiv_util;
+    util_info->aicore_util = dsmi_util_info.aicore_util;
+    util_info->npu_util = dsmi_util_info.npu_util;
+
+    return DCMI_OK;
+}
+
+int dcmiv2_get_device_multi_utilization_rate_period(int dev_id, struct dcmi_multi_utilization_info *util_info,
+                                                    int period)
+{
+    int ret;
+    enum dcmi_unit_type device_type;
+    struct dsmi_util_info_all dsmi_util_info = {0};
+
+    if (dev_id < 0 || dev_id >= MAX_CARD_NUM) {
+        gplog(LOG_ERR, "input para is invalid.(dev_id=%d)", dev_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (util_info == NULL) {
+        gplog(LOG_ERR, "input dcmi_multi_utilization_info is NULL.(dev_id=%d)", dev_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (period < 1 || period > MAX_PERIOD) {
+        gplog(LOG_ERR, "Invalid period: %d, must be 1-4.(dev_id=%d)", period, dev_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (dcmi_board_chip_type_is_ascend_950() != TRUE) {
+        gplog(LOG_INFO, "This device does not support querying multi_util_rate.(dev_id=%d)", dev_id);
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    ret = dcmiv2_get_device_type(dev_id, &device_type);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dcmiv2_get_device_type failed.(dev_id=%d, ret=%d)", dev_id, ret);
+        return ret;
+    }
+
+    if (device_type != NPU_TYPE) {
+        gplog(LOG_ERR, "device_type is not support.(dev_id=%d, device_type=%d)", dev_id, device_type);
+        return DCMI_ERR_CODE_NOT_SUPPORT;
+    }
+
+    ret = dsmi_get_device_util_average(dev_id, period, &dsmi_util_info);
+    if (ret != DCMI_OK) {
+        gplog(LOG_ERR, "dsmi_get_device_util_average fail.(dev_id=%d, ret=%d)", dev_id, ret);
+        return dcmi_convert_error_code(ret);
+    }
+
+    // 赋值
+    util_info->aic_util = dsmi_util_info.aic_util;
+    util_info->aiv_util = dsmi_util_info.aiv_util;
+    util_info->aicore_util = dsmi_util_info.aicore_util;
+    util_info->npu_util = dsmi_util_info.npu_util;
+    // npu_util = max(npu_util, aicore_util)
+    util_info->npu_util = (util_info->aicore_util > util_info->npu_util) ? util_info->aicore_util : util_info->npu_util;
+
+    return DCMI_OK;
+}
+
+int dcmiv2_get_dpucount_info(int dev_id, unsigned int *dpu_count)
+{
+    int ret;
+    unsigned int dpu_index;
+    static const unsigned int dpu_map_table[] = {0, 4, 16, 32};
+    unsigned int map_size = sizeof(dpu_map_table) / sizeof(dpu_map_table[0]);
+
+    if (dev_id < 0) {
+        gplog(LOG_ERR, "Invalid device_id: %d", dev_id);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (dpu_count == NULL) {
+        gplog(LOG_ERR, "Parm dpu_count is invalid.");
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    ret = dsmi_get_dpu_count_info(dev_id, &dpu_index);
+    if (ret != DSMI_OK) {
+        gplog(LOG_ERR, "dsmi_get_dpu_count_info fail.(dev_id=%d, ret=%d)", dev_id, ret);
+        return dcmi_convert_error_code(ret);
+    }
+
+    if (dpu_index < map_size) {
+        *dpu_count = dpu_map_table[dpu_index];
+    } else {
+        gplog(LOG_ERR, "Invalid DPU count index: %u", dpu_index);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    return DCMI_OK;
+}
+
+int dcmi_fill_npu_proc_names(const struct dcmi_proc_mem_info *proc_info, int proc_num, char (*proc_names)[16])
+{
+    int err;
+    int i;
+    struct npu_process_name_info name_info = {0};
+
+    if (proc_num < 0) {
+        gplog(LOG_ERR, "Invalid proc_num: %d.", proc_num);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    if (proc_num == 0) {
+        return DCMI_OK;
+    }
+
+    if (proc_num > MAX_PROC_NUM_IN_DEVICE) {
+        gplog(LOG_ERR, "proc_num %d exceeds max %d.", proc_num, MAX_PROC_NUM_IN_DEVICE);
+        return DCMI_ERR_CODE_INVALID_PARAMETER;
+    }
+
+    name_info.pid_count = proc_num;
+    for (i = 0; i < proc_num; i++) {
+        name_info.pids[i] = proc_info[i].proc_id;
+    }
+
+    err = dsmi_get_npu_process_names(&name_info);
+    if (err != DSMI_OK) {
+        gplog(LOG_ERR, "dsmi_get_npu_process_names failed. err is %d.", err);
+        return dcmi_convert_error_code(err);
+    }
+
+    for (i = 0; i < proc_num; i++) {
+        (void)memcpy_s(proc_names[i], NPU_PROCESS_NAME_MAX, name_info.names[i], NPU_PROCESS_NAME_MAX);
+    }
+
     return DCMI_OK;
 }

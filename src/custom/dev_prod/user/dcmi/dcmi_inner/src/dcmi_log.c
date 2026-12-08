@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -149,13 +149,18 @@ static int dcmi_get_user_name_linux(char *user_name, int name_len)
 }
 
 // 只检查ip的字符合法性
-bool check_ip_valid(const char *ip, int ip_len)
+STATIC bool check_ip_valid(const char *ip, int ip_len)
 {
     int i;
 
+    if (ip == NULL || ip_len < 0) {
+        return false;
+    }
+
     for (i = 0; i < ip_len; i++) {
-        // ipv4点分加10进制数表示，ipv6点分或冒分加16进制表示。
-        if (!isxdigit(ip[i]) && (ip[i] != '.') && (ip[i] != ':')) {
+        unsigned char ch = (unsigned char)ip[i];
+        // ipv4点分加10进制数表示，ipv6点分或冒分加16进制表示，仅校验ASCII可见字符。
+        if (((ch > 0x7f) || (!isxdigit(ch) && (ch != '.') && (ch != ':')))) {
             return false;
         }
     }
@@ -223,7 +228,7 @@ static int dcmi_get_user_name_and_ip_linux(char *user_name, int name_len, char *
     return ret;
 }
 
-int creat_dir(const char *filename)
+STATIC int creat_dir(const char *filename)
 {
     char path[PATH_MAX + 1] = {0};
     size_t i, len;
@@ -255,7 +260,7 @@ int creat_dir(const char *filename)
 }
 
 #else
-int creat_dir(const char *filename)
+STATIC int creat_dir(const char *filename)
 {
     int ret;
     char path[MAX_PATH + 1] = {0};
@@ -302,7 +307,6 @@ static int dcmi_get_user_name_and_ip_win(char *user_name, int name_len, char *us
     if (!WTSQuerySessionInformation(WTS_CURRENT_SERVER_HANDLE, WTS_CURRENT_SESSION, WTSUserName, &wuser, &user_size)) {
         last_err = GetLastError();
         printf("call WTSQuerySessionInformation query WTSUserName failed, Err=%d\n", last_err);
-        return -1;
     }
     ret = WideCharToMultiByte(CP_ACP, 0, wuser, -1, NULL, 0, NULL, FALSE);
     ret = ((ret < name_len) ? ret : name_len);
@@ -543,8 +547,10 @@ void dcmi_log_record(const char *log_file, const char *log_file_bak, const char 
 
     dcmi_get_curr_time_str(timestamp_str, sizeof(timestamp_str));
 
-#ifndef DT_FLAG
     tid = GETTID();
+#ifdef BUILD_DT
+    (void)fprintf(fp, "%s[%d] %s", timestamp_str, tid, log_buf);
+#else
     (void)dcmi_get_username_and_ip(user_name, USER_NAME_MAX_LEN, user_ip, USER_IP_MAX_LEN);
     (void)fprintf(fp, "%s[%04d][%s][%s]%s", timestamp_str, tid, user_name, user_ip, log_buf);
 #endif

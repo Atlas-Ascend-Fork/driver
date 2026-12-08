@@ -10,13 +10,12 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 #include "ds_data.h"
 #include "tool_cmd_parse.h"
 #include "tool_comm.h"
 #include "ascend_hal.h"
 #include "securec.h"
-#include "tool_errcode.h"
+
 #include "ds_net_interface.h"
 #include "comm_product.h"
 #include "tool_cmd_err.h"
@@ -55,7 +54,7 @@ int su_ber_assign(void *args, struct sub_option_entry *opt, value_union *type_va
         } else if (strcmp(type_val->str_val, "stop") == 0) {
             data->mode = SU_BER_MODE_STOP;
         } else {
-            return TOOL_ASSIGN_UNKNOWN;
+            return TOOL_INNER_ERR;
         }
     } else if (strcmp(name, "-mode_status") == 0) {
         data->mode = SU_BER_MODE_STATUS;
@@ -64,7 +63,7 @@ int su_ber_assign(void *args, struct sub_option_entry *opt, value_union *type_va
     } else if (strcmp(name, "-clear") == 0) {
         data->mode = SU_BER_MODE_CLEAR;
     } else {
-        return TOOL_ASSIGN_UNKNOWN;
+        return TOOL_INNER_ERR;
     }
 
     return 0;
@@ -74,8 +73,8 @@ static int tool_su_ber_print_basic_info(struct command_context *ctx, struct su_b
 {
     int ret = 0;
     struct table_header_t header[] = {
-        {"su_itlv_mode",    TYPE_STR},
-        {"status",          TYPE_STR},
+        {"su_itlv_mode", TYPE_STR},
+        {"status", TYPE_STR},
     };
     size_t header_size = ARRAY_SIZE_COMPUTE(header);
     if (malloc_table_prefix_t(DEV_PORT_TYPE, 1, header_size, header) != 0) {
@@ -144,8 +143,8 @@ static int get_su_ber_rate(int lane_id, struct su_ber_frm_cnt_err_info *info, ch
     return 0;
 }
 
-static int get_su_err_frame_rate(int lane_id, struct su_ber_frm_cnt_err_info *info,
-                                 char *su_err_frame_rate, int rate_len)
+static int get_su_err_frame_rate(int lane_id, struct su_ber_frm_cnt_err_info *info, char *su_err_frame_rate,
+                                 int rate_len)
 {
     int ret;
     double frame_err_rate = 0.0;
@@ -169,15 +168,8 @@ static int tool_su_ber_print_result(struct command_context *ctx, struct su_ber_f
     static char su_ber_rate[MAX_LANE_NUMBER_PER_PORT][SU_BER_RATE_LEN] = {0};
     static char su_err_frame_rate[MAX_LANE_NUMBER_PER_PORT][ERR_FRAME_RATE_LEN] = {0};
     struct table_header_t header[] = {
-        {"Lane", TYPE_HEX},
-        {"Done", TYPE_HEX},
-        {"Bit_err_cnt", TYPE_HEX},
-        {"Err_symb_t4", TYPE_HEX},
-        {"Frm_cnt", TYPE_HEX},
-        {"Frm_bit", TYPE_HEX},
-        {"Su_ber_rate", TYPE_STR},
-        {"Su_err_frame_rate", TYPE_STR}
-    };
+        {"Lane", TYPE_HEX},    {"Done", TYPE_HEX},    {"Bit_err_cnt", TYPE_HEX}, {"Err_symb_t4", TYPE_HEX},
+        {"Frm_cnt", TYPE_HEX}, {"Frm_bit", TYPE_HEX}, {"Su_ber_rate", TYPE_STR}, {"Su_err_frame_rate", TYPE_STR}};
     size_t header_size = ARRAY_SIZE_COMPUTE(header);
     if (malloc_table_prefix_t(DEV_PORT_TYPE, MAX_LANE_NUMBER_PER_PORT, header_size, header) != 0) {
         hccn_err("alloc table show speed failed.");
@@ -196,8 +188,8 @@ static int tool_su_ber_print_result(struct command_context *ctx, struct su_ber_f
         }
 
         ret = SET_ENTIRE_ROW(lane_id, ctx->npu_info.logic_id, ctx->udie_id, ctx->port_id, lane_id,
-            info->done_status[lane_id], info->bit_err_cnt[lane_id], info->err_symb_t4[lane_id], info->frm_cnt[lane_id],
-            info->frm_bit, su_ber_rate[lane_id], su_err_frame_rate[lane_id]);
+                             info->done_status[lane_id], info->bit_err_cnt[lane_id], info->err_symb_t4[lane_id],
+                             info->frm_cnt[lane_id], info->frm_bit, su_ber_rate[lane_id], su_err_frame_rate[lane_id]);
         if (ret != 0) {
             hccn_err("set table data failed. (lane=%d)", lane_id);
             goto TABLE_ERR;
@@ -309,11 +301,6 @@ int tool_su_ber_exec(struct command_context *ctx)
     int ret = 0;
     struct su_ber_data_t *data = NULL;
 
-    if (!tool_is_pcie_board(ctx)) {
-        hccn_err("su_ber only support on pcie card.");
-        return TOOL_UNSUPPORT_BOARD;
-    }
-
     if (ctx->cmd_args == NULL) {
         hccn_err("ctx->cmd_args is NULL");
         return TOOL_PRIVATE_ARGS_NUM_ERR;
@@ -338,7 +325,11 @@ int tool_su_ber_exec(struct command_context *ctx)
             break;
         default:
             hccn_err("su_ber unknown mode. (mode=%d)", ctx->mode);
-            return TOOL_INVALID_PARAM;
+            return TOOL_INNER_ERR;
+    }
+    if (ret == EOPNOTSUPP) {
+        hccn_err("su_ber port type err. (ret=%d)", ret);
+        return TOOL_UNSUPPORT_PORT_TYPE;
     }
     if (ret != 0) {
         hccn_err("su_ber process failed. (ret=%d)", ret);

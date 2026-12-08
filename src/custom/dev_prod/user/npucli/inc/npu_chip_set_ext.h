@@ -14,5 +14,10 @@
 
 int set_tls_cert_period(struct npu_smi_operate_info *operate_info);
 int reset_operation_with_v2(struct npu_smi_operate_info *operate_info);
-
+int npu_set_saturation_mode(struct npu_smi_operate_info *operate_info, int card_id, int device_id,
+                            unsigned int msg_type);
+int set_chip_ssh_enable(struct npu_smi_operate_info *operate_info);
+int master_id_is_invalid(int data);
+int set_qos_mata(struct npu_smi_operate_info *operate_info);
+int set_swplugin_policy(struct npu_smi_operate_info *operate_info);
 #endif

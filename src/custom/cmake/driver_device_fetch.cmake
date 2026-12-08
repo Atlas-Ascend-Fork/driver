@@ -13,7 +13,6 @@ if (PRODUCT STREQUAL "ascend910B")
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/lib64/driver
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/lib64/stub
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib/cert/ca
-        COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/tools/npu-smi ${CMAKE_BINARY_DIR}/lib/tools/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/tools/kmsagent ${CMAKE_BINARY_DIR}/lib/tools/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/cert/ca/Computing_RSA-PSS_Equipment_CA_2099.pem ${CMAKE_BINARY_DIR}/lib/cert/ca/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/cert/ca/Equipment_Root_CA_2041.pem ${CMAKE_BINARY_DIR}/lib/cert/ca/
@@ -39,6 +38,9 @@ if (PRODUCT STREQUAL "ascend910B")
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/script/kmsagent_restore_conf.sh ${CMAKE_BINARY_DIR}/lib/script/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/script/kmsagent_uninstall.sh ${CMAKE_BINARY_DIR}/lib/script/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/script/kmsagent.service ${CMAKE_BINARY_DIR}/lib/script/
+        COMMAND ${CMAKE_COMMAND} -E create_symlink libmbedcrypto.so.16 ${CMAKE_BINARY_DIR}/lib/lib64/driver/libmbedcrypto.so
+        COMMAND ${CMAKE_COMMAND} -E create_symlink libmbedtls.so.21 ${CMAKE_BINARY_DIR}/lib/lib64/driver/libmbedtls.so
+        COMMAND ${CMAKE_COMMAND} -E create_symlink libmbedx509.so.7 ${CMAKE_BINARY_DIR}/lib/lib64/driver/libmbedx509.so
         DEPENDS extract_driver_device
         WORKING_DIRECTORY ${DRIVER_DEVICE_INSTALL_DIR}
     )

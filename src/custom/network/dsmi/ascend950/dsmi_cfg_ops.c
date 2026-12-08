@@ -11,12 +11,13 @@
 #include <pwd.h>
 #include "file_opt.h"
 #include "hccn_log.h"
+#include "hccn_err.h"
 #include "tool_cfg_ops.h"
 #include "dsmi_common_interface.h"
 #include "shell_cmd_data.h"
 
-STATIC int tool_inner_write_conf_byfd(FILE *fp, const char *conf_name,
-    const char *conf_value, char *sum_buf, int sum_buf_len)
+STATIC int tool_inner_write_conf_byfd(FILE *fp, const char *conf_name, const char *conf_value, char *sum_buf,
+                                      int sum_buf_len)
 {
     char line_buf[CONFLINE_LENGTH] = {0};
     char new_conf[CONFLINE_LENGTH] = {0};
@@ -35,8 +36,9 @@ STATIC int tool_inner_write_conf_byfd(FILE *fp, const char *conf_name,
     }
 
     ret = sprintf_s(new_conf, CONFLINE_LENGTH, "%s=%s\n", conf_name, conf_value);
-    CHK_PRT_RETURN(ret <= 0, hccn_err("sprintf str op failed, ret:%d conf_name:%s conf_value:%s",
-        ret, conf_name, conf_value), -EIO);
+    CHK_PRT_RETURN(ret <= 0,
+                   hccn_err("sprintf str op failed, ret:%d conf_name:%s conf_value:%s", ret, conf_name, conf_value),
+                   -EIO);
 
     ret = strcat_s(sum_buf, sum_buf_len, new_conf);
     CHK_PRT_RETURN(ret < 0, hccn_err("sum_buf str op failed, ret:%d new_conf:%s", ret, new_conf), -ENOENT);
@@ -63,7 +65,7 @@ STATIC int tool_inner_write_conf_byfd(FILE *fp, const char *conf_name,
 
 STATIC int tool_inner_write_conf(const char *conf_path, const char *conf_name, const char *conf_value)
 {
-    char real_conf_path[PATH_MAX + 1] = {0};//lint !e813
+    char real_conf_path[PATH_MAX + 1] = {0}; // lint !e813
     char *sum_buf = NULL;
     int ret, ret_val;
     FILE *fp = NULL;
@@ -134,7 +136,7 @@ int tool_write_conf(int phy_id, const char *conf_name, const char *conf_value)
     ret = tool_inner_write_conf(CFGFILE_NAME, conf, conf_value);
     if (ret) {
         hccn_err("tool_inner_write_conf failed! ret[%d] conf[%s] conf_value[%s]", ret, conf, conf_value);
-        return ret;
+        return TOOL_OPERATE_CONF_FILE_ERR;
     }
     hccn_info("write conf[%s] realconf[%s] conf_value[%s]", conf, conf_name, conf_value);
 

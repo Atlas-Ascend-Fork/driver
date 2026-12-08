@@ -16,10 +16,50 @@
 #include "tool_log.h"
 
 static struct check_element check_list[] = {
-    { "-ub_ping", "-src_eid"},
-    { "-ub_ping", "-dst_eid"},
+    {"-ub_ping", "-src_eid"},
+    {"-ub_ping", "-dst_eid"},
+    {"-gateway", "-address"},
+    {"-arp", "-ip"},
+    {"-arp", "-mac"},
+    {"-ip", "-address"},
+    {"-ip", "-netmask"},
+    {"-ping", "-src_address"},
+    {"-ping", "-dst_address"},
+    {"-netdetect", "-address"},
+    {"-traceroute", "-sip"},
+    {"-traceroute", "-dip"},
+    {"-mac", "-mac"},
+    {"-ip_rule", "-dir"},
+    {"-ip_rule", "-ip"},
+    {"-ip_rule", "-table"},
+    {"-ip_route", "-ip"},
+    {"-ip_route", "-ip_mask"},
+    {"-ip_route", "-via"},
+    {"-ip_route", "-table"},
+    {"-urma_perftest", "-S"},
+    {"-urma_perftest", "--bind_ip"},
+    {"-urma_perftest", "--sip"},
+    {"-urma_perftest", "--dip"},
+    {"-tls", "-path"},
+    {"-tls", "-pri"},
+    {"-tls", "-pub"},
+    {"-tls", "-ca1"},
+    {"-tls", "-ca2"},
+    {"-tls", "-ca3"},
+    {"-tls", "-ca4"},
+    {"-tls", "-ca5"},
+    {"-tls", "-ca6"},
+    {"-tls", "-ca7"},
+    {"-tls", "-ca8"},
+    {"-tls", "-ca9"},
+    {"-tls", "-ca10"},
+    {"-tls", "-ca11"},
+    {"-tls", "-ca12"},
+    {"-tls", "-ca13"},
+    {"-tls", "-ca14"},
+    {"-tls", "-crl"},
 };
- 
+
 static bool check_cmd_is_in_black_list(int idx, char **argv)
 {
     int i;

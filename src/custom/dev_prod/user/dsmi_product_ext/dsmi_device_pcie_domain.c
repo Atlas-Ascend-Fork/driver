@@ -22,7 +22,7 @@
 #include "dms_user_common.h"
 #include "dsmi_device_pcie_domain.h"
 
-static int dmanageCommonIoctl(int ioctlCmd, void *ioctlArg)
+static int dmanageCommonIoctl(unsigned long ioctlCmd, void *ioctlArg)
 {
     int ret;
     int fd;
@@ -33,7 +33,7 @@ static int dmanageCommonIoctl(int ioctlCmd, void *ioctlArg)
         return DRV_ERROR_INVALID_HANDLE;
     }
 
-    ret = ioctl(fd, (unsigned long)ioctlCmd, ioctlArg);
+    ret = ioctl(fd, ioctlCmd, ioctlArg);
     return (ret == -1) ? errno_to_user_errno(-errno) : errno_to_user_errno(ret);
 }
 

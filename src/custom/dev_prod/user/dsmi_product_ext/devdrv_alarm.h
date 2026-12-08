@@ -11,10 +11,9 @@
 #ifndef _DEVDRV_ALARM_H_
 #define _DEVDRV_ALARM_H_
 
-#include "dsmi_common_interface.h"
 #include "dsmi_common_interface_custom.h"
 
-#define ALARM_INFO_MAX_NUM	128
+#define ALARM_INFO_MAX_NUM 128
 
 enum alarm_level {
     CRITICAL = 0,
@@ -35,10 +34,9 @@ enum alarm_clr_type {
     UNDEF_TYPE
 };
 
-
 /* 0xA6040001 */
-#define HDC_NONEXIST_CODE  0xA6040001
-#define HDC_NONEXIST_STR   "hdc exit"
+#define HDC_NONEXIST_CODE 0xA6040001
+#define HDC_NONEXIST_STR "hdc exit"
 #define HDC_NONEXIST_EXINFO ""
 #define HDC_NONEXIST_REASON "hdcd exit/linkdown"
 #define HDC_NONEXIST_REPAIR "self-repair"
@@ -51,12 +49,11 @@ enum alarm_clr_type {
 #define KERNEL_PANIC_REPAIR "save bbox info and reboot"
 
 /* 0xA4040001 */
-#define KERNEL_OOM_CODE  0xA4040001
-#define KERNEL_OOM_STR  "kernel OOM"
+#define KERNEL_OOM_CODE 0xA4040001
+#define KERNEL_OOM_STR "kernel OOM"
 #define KERNEL_OOM_EXINFO ""
 #define KERNEL_OOM_REASON "no memory"
 #define KERNEL_OOM_REPAIR "release memory"
-
 
 int devdrv_format_error_code(unsigned int dev_id, unsigned int *p_error_code, int error_code_cnt,
                              struct dsmi_alarm_info_stru *p_alarm_info);

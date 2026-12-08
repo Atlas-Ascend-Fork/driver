@@ -8,6 +8,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
+#include <stdbool.h>
 #include "securec.h"
 #include "dcmi_log.h"
 #include "dcmi_inner_info_get.h"
@@ -15,10 +16,20 @@
 #include "npu_common.h"
 #include "npu_set_print.h"
 
+STATIC bool is_reset_all_device(void)
+{
+    return (dcmi_board_type_is_310p_duo_chips() || dcmi_board_chip_type_is_ascend_910_93());
+}
+
 void print_reset_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip", "server", "vnpu"};
-    char* chan_list[] = {"outband", "inband"};
+    char *type_list[] = {"card", "chip", "server", "vnpu"};
+    char *chan_list[] = {"outband", "inband"};
+
+    // A5及以后代际仅支持单卡复位，A3之前属于全卡复位
+    if (is_reset_all_device() == FALSE) {
+        type_index = CARD_SET;
+    }
 
     if (ret == NPU_ERR_CODE_NOT_SUPPORT || ret == NPU_ERR_CODE_NOT_SUPPORT_FOR_WIN) {
         printf("This device does not support setting %s.\n", operate_info->stype);
@@ -50,7 +61,7 @@ void print_reset_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_i
 
 void print_ssh_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip"};
+    char *type_list[] = {"card", "chip"};
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return;
@@ -79,7 +90,7 @@ void print_ssh_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_inf
 
 void print_p2p_mem_cfg_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip"};
+    char *type_list[] = {"card", "chip"};
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return;
@@ -91,30 +102,45 @@ void print_p2p_mem_cfg_result(int ret, SET_TYPE_E type_index, struct npu_smi_ope
     }
 
     printf("\t%-30s : %s\n", "Status", "OK");
-    printf("\t%-30s : The p2p-mem-cfg of the %s is set successfully. %s\n",
-        "Message", type_list[type_index], "Restart the OS for the configuration to take effect.");
+    printf("\t%-30s : The p2p-mem-cfg of the %s is set successfully. %s\n", "Message", type_list[type_index],
+           "Restart the OS for the configuration to take effect.");
 }
-void print_result(int ret, struct npu_smi_operate_info *operate_info, SET_TYPE_E type_index, int need_reset)
+
+int print_error_code_result(int ret, struct npu_smi_operate_info *operate_info, SET_TYPE_E type_index)
 {
-    char* type_list[] = {"card", "chip", "server"};
+    char *type_list[] = {"card", "chip", "server"};
+    if (ret == DCMI_ERR_CODE_OPER_NOT_PERMITTED || ret == NPU_ERR_CODE_OPER_NOT_PERMITTED) {
+        printf("\t%-30s : %s\n", "Status", "Fail");
+        printf("\t%-30s : Operation not permitted.\n", "Message");
+        return ret;
+    }
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT || ret == NPU_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
-        return;
+        return ret;
     }
     if (ret == NPU_ERR_CODE_ABORT_OPERATE) {
         printf("\t%-30s : %s\n", "Status", "Fail");
         printf("\t%-30s : User aborts %s %s.\n", "Message", type_list[type_index], operate_info->stype);
-        return;
+        return ret;
     }
     if (ret == NPU_ERR_CODE_NOT_SUPPORT_IN_CONTAINER) {
         printf("\t%-30s : %s\n", "Status", "Fail");
         printf("\t%-30s : The %s %d is occupied by Docker. Please release the device first.\n", "Message",
-            type_list[type_index], operate_info->id);
-        return;
+               type_list[type_index], operate_info->id);
+        return ret;
     }
     if (ret != NPU_OK) {
         printf("\t%-30s : %s\n", "Status", "Fail");
         printf("\t%-30s : Failed to set %s %s\n", "Message", type_list[type_index], operate_info->stype);
+        return ret;
+    }
+    return NPU_OK;
+}
+
+void print_result(int ret, struct npu_smi_operate_info *operate_info, SET_TYPE_E type_index, int need_reset)
+{
+    char *type_list[] = {"card", "chip", "server"};
+    if (print_error_code_result(ret, operate_info, type_index) != NPU_OK) {
         return;
     }
 
@@ -124,15 +150,15 @@ void print_result(int ret, struct npu_smi_operate_info *operate_info, SET_TYPE_E
         if (need_reset) {
             if (npu_board_type_is_station() == TRUE || npu_board_type_is_soc() == TRUE) {
                 printf("\t%-30s : The %s of the %s is set successfully. Please reboot system.\n", "Message",
-                    operate_info->stype, type_list[type_index]);
+                       operate_info->stype, type_list[type_index]);
             } else {
                 printf("\t%-30s : The %s of the %s is set successfully. Reset card for the configuration to take "
-                    "effect.\n",
-                    "Message", operate_info->stype, type_list[type_index]);
+                       "effect.\n",
+                       "Message", operate_info->stype, type_list[type_index]);
             }
         } else {
             printf("\t%-30s : The %s of the %s is set successfully.\n", "Message", operate_info->stype,
-                type_list[type_index]);
+                   type_list[type_index]);
         }
     } else {
         printf("\t%-30s : Set %s %s successfully\n", "Message", type_list[type_index], operate_info->stype);
@@ -141,7 +167,7 @@ void print_result(int ret, struct npu_smi_operate_info *operate_info, SET_TYPE_E
 
 void print_work_tops_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip"};
+    char *type_list[] = {"card", "chip"};
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return;
@@ -153,8 +179,7 @@ void print_work_tops_result(int ret, SET_TYPE_E type_index, struct npu_smi_opera
     }
 
     printf("\t%-30s : %s\n", "Status", "OK");
-    printf("\t%-30s : The %s of the %s is set successfully.\n",
-        "Message", operate_info->stype, type_list[type_index]);
+    printf("\t%-30s : The %s of the %s is set successfully.\n", "Message", operate_info->stype, type_list[type_index]);
 }
 
 void print_mac_addr_result(int ret, struct npu_smi_operate_info *operate_info)
@@ -176,12 +201,12 @@ void print_mac_addr_result(int ret, struct npu_smi_operate_info *operate_info)
 
     printf("\t%-30s : %s\n", "Status", "OK");
     printf("\t%-30s : Set chip %s successfully. Reset system for the configuration to take effect.\n", "Message",
-        operate_info->stype);
+           operate_info->stype);
 }
 
 void print_cpu_num_cfg_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip"};
+    char *type_list[] = {"card", "chip"};
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return;
@@ -196,16 +221,16 @@ void print_cpu_num_cfg_result(int ret, SET_TYPE_E type_index, struct npu_smi_ope
 
     if (dcmi_get_product_type_inner() == DCMI_A200I_SOC_A1 || dcmi_get_product_type_inner() == DCMI_A800D_G1) {
         printf("\t%-30s : The %s of the %s is set successfully. Reset system for the configuration to take effect.\n",
-            "Message", "cpu-num-cfg", type_list[type_index]);
+               "Message", "cpu-num-cfg", type_list[type_index]);
         return;
     }
 
     if (npu_board_type_is_card() == TRUE) {
         printf("\t%-30s : The %s of the %s is set successfully. Reset %s for the configuration to take effect.\n",
-            "Message", "cpu-num-cfg", type_list[type_index], type_list[type_index]);
+               "Message", "cpu-num-cfg", type_list[type_index], type_list[type_index]);
     } else {
         printf("\t%-30s : The %s of the %s is set successfully. Reset system for the configuration to take effect.\n",
-            "Message", "cpu-num-cfg", type_list[type_index]);
+               "Message", "cpu-num-cfg", type_list[type_index]);
     }
 }
 
@@ -224,23 +249,22 @@ void print_vnpu_mode_check_result(int ret, struct npu_smi_operate_info *operate_
 int show_reset_risk(void)
 {
     int ret;
-    char inputCmdStr[MAX_LENTH] = { '\0' };
+    char inputCmdStr[MAX_LENTH] = {'\0'};
 
     printf("Resetting the standard PCIe card or NPU chip may cause a system hang or"
-        " abnormal reset during service running.\n");
+           " abnormal reset during service running.\n");
     printf("Are you sure you want to continue resetting?(Y/N)\n");
 
     ret = scanf_s("%s", inputCmdStr, (unsigned int)sizeof(inputCmdStr));
     if ((ret != 1) || ((strcmp(inputCmdStr, "Y") != 0) && (strcmp(inputCmdStr, "y") != 0))) {
         return NPU_ERR_CODE_ABORT_OPERATE;
     }
-
-    if (dcmi_board_type_is_310p_duo_chips() || dcmi_board_chip_type_is_ascend_910_93()) {
+    if (is_reset_all_device()) {
         if (dcmi_board_chip_type_is_ascend_910_93()) {
             printf("It will reboot all devices, do you want to continue reboot? [y/n]\n");
         } else {
             printf("It's SMP mode, it will reboot all devices in this SMP system, "
-                "do you want to continue reboot? [y/n]\n");
+                   "do you want to continue reboot? [y/n]\n");
         }
         ret = check_confirm_info();
         if (ret != NPU_OK) {
@@ -259,10 +283,10 @@ int show_reset_risk(void)
 int show_reset_vnpu_risk(void)
 {
     int ret;
-    char inputCmdStr[MAX_LENTH] = { '\0' };
+    char inputCmdStr[MAX_LENTH] = {'\0'};
 
     printf("Resetting the vnpu may cause a system hang or"
-        " abnormal reset during service running.\n");
+           " abnormal reset during service running.\n");
     printf("Are you sure you want to continue resetting?(Y/N)\n");
 
     ret = scanf_s("%s", inputCmdStr, (unsigned int)sizeof(inputCmdStr));
@@ -279,7 +303,7 @@ int show_device_share_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "There are security risks when opening device sharing",
-        "Please ensure that only a single user uses the chip");
+           "Please ensure that only a single user uses the chip");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -293,13 +317,13 @@ int show_device_share_risk_for_chip(void)
 {
     int ret;
     char input_cmd_str[MAX_LENTH] = {0};
- 
+
     printf("%s, %s!\n", "Setting device sharing for single chip is not allowed for this product",
-        "all chips belong to the npu card will keep same device-share status");
+           "all chips belong to the npu card will keep same device-share status");
     printf("%s, %s.\n", "There are security risks when enabling or disabling the device sharing",
-        "Please ensure that only a single user operating the card at the same time");
+           "Please ensure that only a single user operating the card at the same time");
     printf("Are you sure you want to continue setting?(Y/N)\n");
- 
+
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
     if ((ret != 1) || ((strcmp(input_cmd_str, "Y") != 0) && (strcmp(input_cmd_str, "y") != 0))) {
         return NPU_ERR_CODE_ABORT_OPERATE;
@@ -323,7 +347,7 @@ void show_power_state_status(struct npu_smi_operate_info *operate_info)
     if (ret != DCMI_OK) {
         if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
             gplog(LOG_OP, "This device does not support setting %s. value=%d", operate_info->stype,
-                operate_info->enable_value);
+                  operate_info->enable_value);
             printf("This device does not support setting %s.\n", operate_info->stype);
         } else {
             gplog(LOG_OP, "dcmi_set_power_state failed. ret=%d", ret);
@@ -337,7 +361,7 @@ void show_power_state_status(struct npu_smi_operate_info *operate_info)
 
 void print_bootsel_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip"};
+    char *type_list[] = {"card", "chip"};
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return;
@@ -355,7 +379,7 @@ void print_bootsel_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate
 
 void print_cpu_freq_up_result(int ret, SET_TYPE_E type_index, struct npu_smi_operate_info *operate_info)
 {
-    char* type_list[] = {"card", "chip"};
+    char *type_list[] = {"card", "chip"};
     if (ret == DCMI_ERR_CODE_NOT_SUPPORT) {
         printf("This device does not support setting %s.\n", operate_info->stype);
         return;
@@ -379,7 +403,7 @@ void print_cpu_freq_up_result(int ret, SET_TYPE_E type_index, struct npu_smi_ope
 int show_msn_permanent_risk(void)
 {
     int ret;
-    char inputCmdStr[MAX_LENTH] = { '\0' };
+    char inputCmdStr[MAX_LENTH] = {'\0'};
 
     printf("This command will introduce a permanent process in host to collect system logs continuously, ");
     printf("Make sure that this path space capacity can save the system logs collected by the current gear setting.\n");
@@ -401,7 +425,7 @@ int show_custom_op_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "Customizable operator will be allowed when opening custom-op",
-        "Please ensure that the custom code is secure and trustworthy");
+           "Please ensure that the custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -417,7 +441,7 @@ int show_custom_op_secverify_enable_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "Customizable operator secverifying will be allowed when opening custom-op-secverify-enable",
-        "Please ensure that the custom code is secure and trustworthy");
+           "Please ensure that the custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -433,7 +457,7 @@ int show_op_timeout_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "Configuring the timeout value will enable customizable operations",
-        "Please ensure that any custom code is secure and trustworthy");
+           "Please ensure that any custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -450,7 +474,7 @@ int show_device_share_config_recover_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "Device share config recover will be allowed when opening device share enable",
-        "Please ensure that the custom code is secure and trustworthy");
+           "Please ensure that the custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -466,7 +490,7 @@ int show_multi_die_policy_config_recover_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "Multi die policy config recover will be configured",
-        "Please ensure that the custom code is secure and trustworthy");
+           "Please ensure that the custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -482,7 +506,23 @@ int show_qos_master_config_risk(void)
     char input_cmd_str[MAX_LENTH] = {0};
 
     printf("%s, %s.\n", "QoS master info will be configured",
-        "Please ensure that the custom code is secure and trustworthy");
+           "Please ensure that the custom code is secure and trustworthy");
+    printf("Are you sure you want to continue setting?(Y/N)\n");
+
+    ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
+    if ((ret != 1) || ((strcmp(input_cmd_str, "Y") != 0) && (strcmp(input_cmd_str, "y") != 0))) {
+        return NPU_ERR_CODE_ABORT_OPERATE;
+    }
+    return NPU_OK;
+}
+
+int show_qos_mata_config_risk(void)
+{
+    int ret;
+    char input_cmd_str[MAX_LENTH] = {0};
+
+    printf("%s, %s.\n", "QoS mata info will be configured",
+           "Please ensure that the custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
 
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
@@ -496,11 +536,11 @@ int show_multi_die_policy_risk(void)
 {
     int ret;
     char input_cmd_str[MAX_LENTH] = {0};
- 
+
     printf("%s, %s.\n", "Support for single-die pass-through containers may lead to potential security risks",
-        "Please ensure that the custom code is secure and trustworthy");
+           "Please ensure that the custom code is secure and trustworthy");
     printf("Are you sure you want to continue setting?(Y/N)\n");
- 
+
     ret = scanf_s("%s", input_cmd_str, (unsigned int)sizeof(input_cmd_str));
     if ((ret != 1) || ((strcmp(input_cmd_str, "Y") != 0) && (strcmp(input_cmd_str, "y") != 0))) {
         return NPU_ERR_CODE_ABORT_OPERATE;

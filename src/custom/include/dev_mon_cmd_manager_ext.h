@@ -14,8 +14,9 @@
 #if (defined(CFG_SOC_PLATFORM_CLOUD_V2) || defined(CFG_SOC_PLATFORM_CLOUD_V4))
 
 typedef struct struct_head {
-    char cmd_version;          // BYTE[0], 首次默认版本为0，后续涉及修改递增
-    char support_info[7];      // BYTE[1:7], 每个bit代表接下来的结构体中对应顺序的属性是否支持,7表示预留7个字节共56个bit表示结构体元素属性
+    char cmd_version; // BYTE[0], 首次默认版本为0，后续涉及修改递增
+    char support_info
+        [7]; // BYTE[1:7], 每个bit代表接下来的结构体中对应顺序的属性是否支持,7表示预留7个字节共56个bit表示结构体元素属性
 } STRUCT_HEAD;
 
 #define DMS_HCCS_INFO_RESERVED_BYTES 8
@@ -24,7 +25,7 @@ typedef struct hccs_info_struct {
     unsigned char reserved[DMS_HCCS_INFO_RESERVED_BYTES];
 } hccs_status_info_t;
 
-#define DMS_HCCS_MAX_PCS_NUM        (16)
+#define DMS_HCCS_MAX_PCS_NUM (16)
 typedef struct {
     unsigned int tx_cnt[DMS_HCCS_MAX_PCS_NUM];
     unsigned int rx_cnt[DMS_HCCS_MAX_PCS_NUM];
@@ -39,38 +40,38 @@ typedef struct hccs_port_lane_details {
     unsigned int reserve[DMS_HCCS_MAX_PCS_NUM];
 } hccs_lane_info_t;
 
-#define LANE_MODE_OFFSET        9
-#define LANE_MODE_MASK          (0x3)
-#define LINK_LANE_OFFSET        1
-#define HCCS_LANE_SPEED         56
-#define SINGLE_PACKETS_BYTES    20
-#define FIRST_ERROR_LANE        8
-#define MAX_MACRO_NUM           8
-#define LANE_NUM               4          // 每个macro口4条lane
-#define HCCS_STATUS_OK         0
-#define HCCS_STATUS_NOK        1
+#define LANE_MODE_OFFSET 9
+#define LANE_MODE_MASK (0x3)
+#define LINK_LANE_OFFSET 1
+#define HCCS_LANE_SPEED 56
+#define SINGLE_PACKETS_BYTES 20
+#define FIRST_ERROR_LANE 8
+#define MAX_MACRO_NUM 8
+#define LANE_NUM 4 // 每个macro口4条lane
+#define HCCS_STATUS_OK 0
+#define HCCS_STATUS_NOK 1
 
 // 以macro口维度来查询信息
 typedef struct outband_hccs_info {
     STRUCT_HEAD struct_head;
-    unsigned int pcs_status;    // BYTE[8:11], 4字节，HCCS健康状态，0:ok，1:NOK
-    unsigned int lane_mode;     // BYTE[12:15], 4字节, HCCS当前建链lane模式
-    unsigned int link_lane_list; // BYTE[16:19], 4字节, HCCS当前建链lane id，一个bit位代表一条lane
-    unsigned int link_speed;     // BYTE[20:23], 4字节, 表示链路的标准速率，范围：0~224，单位Gb/s
-    unsigned long long tx_packets;     // BYTE[24:31], 8字节, 表示累积发包数量
-    unsigned long long tx_bytes;       // BYTE[32:39], 8字节, 表示累积发出字节数量，20*tx packets=tx bytes
-    unsigned long long rx_packets;     // BYTE[40:47], 8字节, 表示累积收包数量
-    unsigned long long rx_bytes;       // BYTE[48:55], 8字节, 表示累积收到字节数量，20*rx packets=rx bytes
-    unsigned long long retry_cnt;      // BYTE[56:63], 8字节，表示数据包的重传次数
-    unsigned long long error_cnt;      // BYTE[64:71], 8字节，表示误码数量
-    unsigned int first_error_lane;     // BYTE[72:75], 4字节，HCCS当前最小异常的lane id。0XFF代表无异常lane
-    unsigned int snr[LANE_NUM];       // BYTE[76:91], 16字节，每条lane的SNR信息
-    unsigned int heh[LANE_NUM];       // BYTE[92:107], 16字节，每条lane的半眼高信息
+    unsigned int pcs_status;       // BYTE[8:11], 4字节，HCCS健康状态，0:ok，1:NOK
+    unsigned int lane_mode;        // BYTE[12:15], 4字节, HCCS当前建链lane模式
+    unsigned int link_lane_list;   // BYTE[16:19], 4字节, HCCS当前建链lane id，一个bit位代表一条lane
+    unsigned int link_speed;       // BYTE[20:23], 4字节, 表示链路的标准速率，范围：0~224，单位Gb/s
+    unsigned long long tx_packets; // BYTE[24:31], 8字节, 表示累积发包数量
+    unsigned long long tx_bytes;   // BYTE[32:39], 8字节, 表示累积发出字节数量，20*tx packets=tx bytes
+    unsigned long long rx_packets; // BYTE[40:47], 8字节, 表示累积收包数量
+    unsigned long long rx_bytes;   // BYTE[48:55], 8字节, 表示累积收到字节数量，20*rx packets=rx bytes
+    unsigned long long retry_cnt;  // BYTE[56:63], 8字节，表示数据包的重传次数
+    unsigned long long error_cnt;  // BYTE[64:71], 8字节，表示误码数量
+    unsigned int first_error_lane; // BYTE[72:75], 4字节，HCCS当前最小异常的lane id。0XFF代表无异常lane
+    unsigned int snr[LANE_NUM];    // BYTE[76:91], 16字节，每条lane的SNR信息
+    unsigned int heh[LANE_NUM];    // BYTE[92:107], 16字节，每条lane的半眼高信息
 } OUTBAND_HCCS_INFO;
 
-#define XSFP_SNR_LEN        8
+#define XSFP_SNR_LEN 8
 
-#pragma pack(push, 1)  // 设置结构体的字节对齐为1字节，以防止填充字节
+#pragma pack(push, 1) // 设置结构体的字节对齐为1字节，以防止填充字节
 // 补充0x068E中因兼容性问题屏蔽A2的字段，其中temperature，tx_fault和access_failed为预留字段
 typedef struct outband_xsfp_power_info_extra {
     STRUCT_HEAD struct_head;
@@ -79,10 +80,14 @@ typedef struct outband_xsfp_power_info_extra {
     float host_snr[XSFP_SNR_LEN];
     float media_snr[XSFP_SNR_LEN];
     unsigned char access_failed;
+#if defined(CFG_SOC_PLATFORM_CLOUD_V4)
+    unsigned char module_state_info;
+    unsigned char snr_vpp_flag;
+#endif
 } OUTBAND_XSFP_POWER_INFO_EXTRA;
 #pragma pack(pop) // 恢复默认的字节对齐
 
-#define RESERVE_NUMBER_EXT  6
+#define RESERVE_NUMBER_EXT 6
 struct rdfx_extra_statistics_info {
     unsigned long long cw_total_cnt;
     unsigned long long cw_before_correct_cnt;
@@ -100,17 +105,17 @@ struct rdfx_extra_statistics_info {
 
 #define HUYANG_FMEA_LEVEL_MAJOR 2
 #define HUYANG_FMEA_LEVEL_MINOR 1
-#define HUYANG_FMEA_LEVEL_NONE  0
+#define HUYANG_FMEA_LEVEL_NONE 0
 #define OUTBAND_HUYANG_FMEA_LOG_MAX 10
 
 struct outband_huyang_fmea_log {
-    unsigned int id;       // 告警ID
-    unsigned char level;    // 告警等级
-    unsigned char type;     // 告警类型
-    unsigned char source;   // 告警来源
-    unsigned char port;     // 告警位置
-    unsigned int time;      // 告警时间
-    unsigned int value;     // 告警详情
+    unsigned int id;      // 告警ID
+    unsigned char level;  // 告警等级
+    unsigned char type;   // 告警类型
+    unsigned char source; // 告警来源
+    unsigned char port;   // 告警位置
+    unsigned int time;    // 告警时间
+    unsigned int value;   // 告警详情
 };
 
 typedef struct outband_huyang_fmea_info {
@@ -118,18 +123,18 @@ typedef struct outband_huyang_fmea_info {
     unsigned char cdr_type; // 有必要传cdr_type吗，你给5901查FMEA我直接报错不就完了
     unsigned char count;    // 故障数量
     unsigned char health;   // 当前健康状态
-    unsigned char current;  // 就是说当前已经传递了多少告警，对BMC来说，current!=count表示你还得查
+    unsigned char current; // 就是说当前已经传递了多少告警，对BMC来说，current!=count表示你还得查
     struct outband_huyang_fmea_log log[OUTBAND_HUYANG_FMEA_LOG_MAX]; // 最大传递10个告警/次
 } OUTBAND_HUYANG_FMEA_INFO;
 
 #endif /* CFG_SOC_PLATFORM_CLOUD_V2 */
 
 #ifdef CFG_SOC_PLATFORM_CLOUD_V3
-#define GET_FLAG    0
-#define SET_FLAG    1
+#define GET_FLAG 0
+#define SET_FLAG 1
 
-#define LIGHT_STATUS_NOTHING    0
-#define LIGHT_STATUS_OFF        1
+#define LIGHT_STATUS_NOTHING 0
+#define LIGHT_STATUS_OFF 1
 
 typedef struct outband_light_control_status {
     STRUCT_HEAD struct_head;
@@ -145,19 +150,19 @@ void dev_mon_api_out_band_get_huyang_fmea(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_R
 #endif /* CFG_SOC_PLATFORM_CLOUD_V2 */
 
 #ifdef CFG_SOC_PLATFORM_CLOUD_V4
-#define DEV_950_1P_MAINBOARD_ID    0x68
-#define DEV_950_2P_MAINBOARD_ID    0x6A
-#define DEV_950_4P_MAINBOARD_ID    0x6C
-#define DEV_UBOE_CARD_950_MAIN_BOARD_ID    0xD2
+#define DEV_950_1P_MAINBOARD_ID 0x68
+#define DEV_950_2P_MAINBOARD_ID 0x6A
+#define DEV_950_4P_MAINBOARD_ID 0x6C
+#define DEV_UBOE_CARD_950_MAIN_BOARD_ID 0xD2
 
-#define DEV_UBOE_CARD_950_PORT    8
+#define DEV_UBOE_CARD_950_PORT 8
 
-#define UB_INFO_TYPE_BASIC       1
-#define UB_INFO_TYPE_PEAK_BW     2
+#define UB_INFO_TYPE_BASIC 1
+#define UB_INFO_TYPE_PEAK_BW 2
 
-#define UB_INFO_TYPE_STAT_ONE    1
-#define UB_INFO_TYPE_STAT_TWO    2
-#define UBOE_PKT_UNION_STRU_NUM  8
+#define UB_INFO_TYPE_STAT_ONE 1
+#define UB_INFO_TYPE_STAT_TWO 2
+#define UBOE_PKT_UNION_STRU_NUM 8
 
 typedef enum {
     CARD_2P_UB_PORT_4 = 4,

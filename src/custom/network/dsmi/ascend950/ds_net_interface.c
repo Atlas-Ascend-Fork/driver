@@ -19,6 +19,9 @@
 #include "ascend_inpackage_hal.h"
 #include "ds_data.h"
 #include "ds_net_interface.h"
+#ifndef EXPORT_FUNCTION
+#define EXPORT_FUNCTION __attribute__((visibility("default")))
+#endif
 
 static int dsmi_network_transmission_channel_para_check(struct ds_trans_data *trans_data)
 {
@@ -56,7 +59,7 @@ static int dsmi_network_transmission_channel_para_check(struct ds_trans_data *tr
 }
 
 static void dsmi_network_transmission_channel_cmd_init(int logic_id, struct ds_common_req_param *ds_common_cmd,
-    struct ds_trans_data *trans_data)
+                                                       struct ds_trans_data *trans_data)
 {
     ds_common_cmd->req_head.logic_id = logic_id;
     ds_common_cmd->req_head.cmd = trans_data->cmd;
@@ -66,8 +69,7 @@ static void dsmi_network_transmission_channel_cmd_init(int logic_id, struct ds_c
     ds_common_cmd->req_head.pid = trans_data->pid;
 }
 
-static void dsmi_cmd_cleanup_info(struct ds_common_req_param *ds_common_cmd,
-    struct ds_common_rsp_param *ds_common_rsp)
+static void dsmi_cmd_cleanup_info(struct ds_common_req_param *ds_common_cmd, struct ds_common_rsp_param *ds_common_rsp)
 {
     int ret1, ret2;
 
@@ -83,7 +85,8 @@ static void dsmi_cmd_cleanup_info(struct ds_common_req_param *ds_common_cmd,
 }
 
 static int dsmi_cmd_get_outbuf_from_every_pkt(struct ds_trans_data *trans_data,
-    struct ds_common_rsp_param *ds_common_rsp, unsigned int *offset, unsigned int *recv_len, unsigned int orig_len)
+                                              struct ds_common_rsp_param *ds_common_rsp, unsigned int *offset,
+                                              unsigned int *recv_len, unsigned int orig_len)
 {
     int ret;
 
@@ -98,10 +101,10 @@ static int dsmi_cmd_get_outbuf_from_every_pkt(struct ds_trans_data *trans_data,
         ds_common_rsp->rsp_head.one_piece_len <= MAX_CMD_PAYLOAD_LEN && ds_common_rsp->rsp_head.one_piece_len != 0) {
         /* get recv data from every pkt */
         ret = memcpy_s(trans_data->outbuf + *offset, *recv_len, ds_common_rsp->info,
-            ds_common_rsp->rsp_head.one_piece_len);
+                       ds_common_rsp->rsp_head.one_piece_len);
         if (ret != 0) {
-            hccn_err("dsmi memcpy outbuf failed ret[%d], dst_len[%u], src_len[%u]",
-                ret, *recv_len, ds_common_rsp->rsp_head.one_piece_len);
+            hccn_err("dsmi memcpy outbuf failed ret[%d], dst_len[%u], src_len[%u]", ret, *recv_len,
+                     ds_common_rsp->rsp_head.one_piece_len);
             return ret;
         }
 
@@ -119,7 +122,7 @@ static int dsmi_cmd_get_outbuf_from_every_pkt(struct ds_trans_data *trans_data,
 }
 
 static int dsmi_set_send_cfg(struct ds_common_req_param *ds_cmd, unsigned int len, unsigned int *copy_size,
-    const char *buf_tmp, unsigned int off_set)
+                             const char *buf_tmp, unsigned int off_set)
 {
     int ret;
 
@@ -144,8 +147,8 @@ static int dsmi_set_send_cfg(struct ds_common_req_param *ds_cmd, unsigned int le
     if (*copy_size != 0 && buf_tmp != NULL) {
         ret = memcpy_s(ds_cmd->info, MAX_CMD_PAYLOAD_LEN, buf_tmp + off_set, *copy_size);
         if (ret != 0) {
-            hccn_err("dsmi memcpy data to info failed ret[%d] dst_len[%d], off_set[%u], src_len[%u]",
-                ret, MAX_CMD_PAYLOAD_LEN, off_set, *copy_size);
+            hccn_err("dsmi memcpy data to info failed ret[%d] dst_len[%d], off_set[%u], src_len[%u]", ret,
+                     MAX_CMD_PAYLOAD_LEN, off_set, *copy_size);
             return ret;
         }
     }
@@ -154,7 +157,7 @@ static int dsmi_set_send_cfg(struct ds_common_req_param *ds_cmd, unsigned int le
 }
 
 static int dsmi_send(int logic_id, struct ds_trans_data *trans_data, struct ds_common_req_param *ds_common_cmd,
-    struct ds_common_rsp_param *ds_common_rsp)
+                     struct ds_common_rsp_param *ds_common_rsp)
 {
     unsigned int size = sizeof(struct ds_common_rsp_param);
     const char *buf_tmp = trans_data->inbuf;
@@ -173,10 +176,10 @@ static int dsmi_send(int logic_id, struct ds_trans_data *trans_data, struct ds_c
         }
 
         ret = dsmi_cmd_get_network_device_info(logic_id, (char *)ds_common_cmd, sizeof(struct ds_common_req_param),
-            (char *)ds_common_rsp, &size);
+                                               (char *)ds_common_rsp, &size);
         if (ret != 0 || size != sizeof(struct ds_common_rsp_param)) {
-            hccn_err("logic_id %d dsmi get network info failed ret %d, ret_size %u != rsp_size %zu",
-                logic_id, ret, size, sizeof(struct ds_common_rsp_param));
+            hccn_err("logic_id %d dsmi get network info failed ret %d, ret_size %u != rsp_size %zu", logic_id, ret,
+                     size, sizeof(struct ds_common_rsp_param));
             ret = -EINVAL;
             goto out;
         }
@@ -204,7 +207,7 @@ out:
 }
 
 static int dsmi_recv(int logic_id, struct ds_trans_data *trans_data, struct ds_common_req_param *ds_common_cmd,
-    struct ds_common_rsp_param *ds_common_rsp)
+                     struct ds_common_rsp_param *ds_common_rsp)
 {
     unsigned int size = sizeof(struct ds_common_rsp_param);
     unsigned int recv_len = *trans_data->size_out;
@@ -237,11 +240,11 @@ static int dsmi_recv(int logic_id, struct ds_trans_data *trans_data, struct ds_c
 
         ds_common_cmd->req_head.data_frag = ds_common_rsp->rsp_head.data_frag; /* reuse rsp flag */
         ret = dsmi_cmd_get_network_device_info(logic_id, (char *)ds_common_cmd, sizeof(struct ds_common_req_param),
-            (char *)ds_common_rsp, &size);
+                                               (char *)ds_common_rsp, &size);
         if (ret != 0 || size != sizeof(struct ds_common_rsp_param) || ds_common_rsp->rsp_head.one_piece_len == 0 ||
             ds_common_rsp->rsp_head.one_piece_len > MAX_CMD_PAYLOAD_LEN) {
-            hccn_err("logic_id %d dsmi get network info failed ret %d, ret_size is %u, rsp_head_len %u",
-                logic_id, ret, size, ds_common_rsp->rsp_head.one_piece_len);
+            hccn_err("logic_id %d dsmi get network info failed ret %d, ret_size is %u, rsp_head_len %u", logic_id, ret,
+                     size, ds_common_rsp->rsp_head.one_piece_len);
             ret = -EINVAL;
             goto out;
         }
@@ -262,8 +265,8 @@ out:
 
 int dsmi_network_transmission_channel(int logic_id, struct ds_trans_data *trans_data)
 {
-    struct ds_common_req_param ds_common_cmd = { {0}, {0} };
-    struct ds_common_rsp_param ds_common_rsp = { {0}, {0} };
+    struct ds_common_req_param ds_common_cmd = {{0}, {0}};
+    struct ds_common_rsp_param ds_common_rsp = {{0}, {0}};
     int ret;
 
     ret = dsmi_network_transmission_channel_para_check(trans_data);
@@ -294,7 +297,7 @@ out:
     return ret;
 }
 
-int dsmi_exe_get_info(int logic_id, enum ds_cmd_opcode cmd, struct dsmi_info *info)
+EXPORT_FUNCTION int dsmi_exe_get_info(int logic_id, enum ds_cmd_opcode cmd, struct dsmi_info *info)
 {
     unsigned int total_size_in = info->size_in + info->size_extra_in;
     struct ds_trans_data trans_data = {0};

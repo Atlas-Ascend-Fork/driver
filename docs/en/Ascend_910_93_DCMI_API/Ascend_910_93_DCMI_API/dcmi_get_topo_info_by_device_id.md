@@ -59,7 +59,7 @@ Queries the topology between two specified devices.
 <p id="p131171620141416"><a name="p131171620141416"></a><a name="p131171620141416"></a>DCMI_TOPO_TYPE_SIO,// Indicates connection through the SIO bus.</p>
 <p id="p2702144191411"><a name="p2702144191411"></a><a name="p2702144191411"></a>DCMI_TOPO_TYPE_HCCS_SW,// Indicates the HCCS connection through a switch.</p>
 <p id="p05111442153615"><a name="p05111442153615"></a><a name="p05111442153615"></a>DCMI_TOPO_TYPE_BUTT,// The topology is unknown.</p>
-<p id="p976131345320"><a name="p976131345320"></a><a name="p976131345320"></a>DCMI_TOPO_TYOE_MAX,</p>
+<p id="p976131345320"><a name="p976131345320"></a><a name="p976131345320"></a>DCMI_TOPO_TYPE_MAX,</p>
 <p id="p1959153111466"><a name="p1959153111466"></a><a name="p1959153111466"></a>};</p>
 </td>
 </tr>

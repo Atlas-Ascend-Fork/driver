@@ -19,6 +19,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -31,32 +32,23 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_environment_judge.h"
 #include "dcmi_elabel_operate.h"
-#include "dcmi_mcu_intf.h"
 #include "dcmi_basic_info_intf.h"
+#include "dcmi_attribute_set.h"
+#include "dcmi_mcu_intf.h"
 
-
-int dcmiv2_get_vrd_version(int dev_id, char *version,  int len)
+int dcmiv2_get_vrd_version(int dev_id, char *version, int len)
 {
-    int err;
-    int card_id, device_id;
-    
     if ((version == NULL) || (len <= 0)) {
         gplog(LOG_ERR, "input param version[%d] or len(%d) is invalid.", version == NULL, len);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
     // 1.针对暴露给用户的接口dcmiv2_get_vrd_version，需要再次进行产品检查
-    if (!dcmi_board_chip_type_is_ascend_950()) {
+    if (dcmi_get_attribute_set()->dcmi_version != DCMI_V2) {
         gplog(LOG_OP, "This device does not support.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }
 
-    err = dcmiv2_inner_get_card_id_device_id_from_logicid(&card_id, &device_id, dev_id);
-    if (err != DCMI_OK) {
-        gplog(LOG_ERR, "dcmiv2_inner_get_card_id_device_id_from_logicid failed. err is %d.", err);
-        return err;
-    }
-
-    // 2.针对card_id的判断已在dcmi_get_vrd_info中实现，不再重复实现
-    return dcmi_get_vrd_info(card_id, version, len);
+    // 2.入参dev_id为logicid， 作为card_id传入dcmi_get_vrd_info中转换为实际的物理id
+    return dcmi_get_vrd_info(dev_id, version, len);
 }

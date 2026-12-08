@@ -41,6 +41,8 @@
 #include "npu_parameter_parse.h"
 #include "npu_run_env.h"
 #include "npu_card_info.h"
+#include "npu_feature_map.h"
+#include "npu_chip_attrs.h"
 #include "npu_common.h"
 
 #define HCCS_900_ARR_LANEID_MIN 1
@@ -558,6 +560,22 @@ STATIC int check_op_timeout_value(int enable_value)
     return NPU_ERR_CODE_INVALID_PARAMETER;
 }
 
+STATIC int check_bf16_saturation_mode_value(int enable_value)
+{
+    if (enable_value == TRUNCATION || enable_value == SATURATION) {
+        return NPU_OK;
+    }
+    return NPU_ERR_CODE_INVALID_PARAMETER;
+}
+
+STATIC int check_swplugin_policy_value(int enable_value)
+{
+    if (enable_value >= (int)MIN_SWPLUGIN_POLICY_EXPONENT && enable_value <= (int)MAX_SWPLUGIN_POLICY_EXPONENT) {
+        return NPU_OK;
+    }
+    return NPU_ERR_CODE_INVALID_PARAMETER;
+}
+
 int check_enable_value(int oper_type, int enable_value)
 {
     switch (oper_type) {
@@ -577,6 +595,12 @@ int check_enable_value(int oper_type, int enable_value)
             return check_secverify_mode_value(enable_value);
         case OP_TIMEOUT:
             return check_op_timeout_value(enable_value);
+        case BF16_SATURATION_MODE:
+            return check_bf16_saturation_mode_value(enable_value);
+        case INT_SATURATION_MODE:
+            return check_bf16_saturation_mode_value(enable_value);
+        case SWPLUGIN_POLICY:
+            return check_swplugin_policy_value(enable_value);
         default:
             if (enable_value == 0 || enable_value == 1) {
                 return NPU_OK;
@@ -835,11 +859,7 @@ int npu_check_card_id(int card_id)
     int card_id_list[MAX_CARD_NUM] = {0};
     int card_num = 0;
 
-#ifndef NPU_SMI_V2
-    ret = dcmi_get_card_list(&card_num, card_id_list, MAX_CARD_NUM);
-#else
-    ret = dcmiv2_get_device_list(card_id_list, &card_num, MAX_CARD_NUM);
-#endif
+    ret = npu_get_card_list(card_id_list, &card_num, MAX_CARD_NUM);
     if (ret != DCMI_OK) {
         printf("Failed to get card number.\n");
         return ret;
@@ -858,13 +878,9 @@ int npu_check_chip_id(int card_id, int device_id)
 {
     enum dcmi_unit_type chip_type = INVALID_TYPE;
 
-#ifndef NPU_SMI_V2
-    int ret = dcmi_get_device_type(card_id, device_id, &chip_type);
-#else
-    int ret = dcmiv2_get_device_type(card_id, &chip_type);
-#endif
+    int ret = npu_get_device_type(card_id, device_id, &chip_type);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
+        gplog(LOG_ERR, "npu_get_device_type failed. err is %d.", ret);
         return dcmi_to_npu_error_code(ret);
     }
 
@@ -880,13 +896,9 @@ int npu_check_npu_chip_id(int card_id, int device_id)
 {
     enum dcmi_unit_type chip_type = INVALID_TYPE;
 
-#ifndef NPU_SMI_V2
-    int ret = dcmi_get_device_type(card_id, device_id, &chip_type);
-#else
-    int ret = dcmiv2_get_device_type(card_id, &chip_type);
-#endif
+    int ret = npu_get_device_type(card_id, device_id, &chip_type);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
+        gplog(LOG_ERR, "npu_get_device_type failed. err is %d.", ret);
         return dcmi_to_npu_error_code(ret);
     }
 
@@ -1209,8 +1221,10 @@ STATIC void npu_init_board_type_for_910_93(int board_id)
         case NPU_A900_A3_SuperPoD_BIN2_BOARD_ID:
         case NPU_A900_A3_SuperPoD_BIN3_BOARD_ID:
         case NPU_A3_560T_BIN1_BOARD_ID:
+        case NPU_A3_560T_BIN2_BOARD_ID:
         case NPU_A3_ZQ_752T_BOARD_ID:
         case NPU_A3_ZQ_560T_BOARD_ID:
+        case NPU_A3_ZQ_560T_BIN2_BOARD_ID:
             g_board_type = NPU_BOARD_TYPE_SERVER;
             break;
         default:
@@ -1362,7 +1376,8 @@ int npu_get_board_type_by_board_id()
         return NPU_ERR_CODE_INNER_ERR;
     }
 
-    if (npu_get_chip_type() == NPU_CHIP_950) {
+    const struct npu_feature_map_t *feature_map = npu_get_feature_map();
+    if (feature_map != NULL && feature_map->support_mainboard_id) {
         npu_init_board_type_by_mainboard_id();
     } else {
         npu_init_board_type_by_board_id(board_info.board_id);
@@ -1845,7 +1860,7 @@ int npu_get_elabel_pn_sn_items_info(int card_index, struct npu_all_info *npu_all
     return NPU_OK;
 }
 
-int npu_safe_exec_syscmd_without_output(char *cmdstring[])
+int npu_safe_exec_syscmd_without_output(char *const cmdstring[])
 {
 #ifndef _WIN32
     pid_t pid;
@@ -1969,6 +1984,11 @@ int npu_get_key_manage_path(char *real_path, int len)
         return NPU_ERR_CODE_FILE_OPERATE_FAIL;
     }
     return NPU_OK;
+}
+
+bool is_key_manage_feature_list_supported(void)
+{
+    return npu_get_chip_type() == NPU_CHIP_910B || npu_get_chip_type() == NPU_CHIP_910_93;
 }
 
 int check_confirm_info(void)
@@ -2112,10 +2132,11 @@ int get_chip_boot_status(int card_id, int device_id)
 {
     int ret;
     int retry_time = BOOT_STATUS_RETRY_TIME;
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
     enum dcmi_boot_status boot_status = DCMI_BOOT_STATUS_UNINIT;
 
     while (retry_time--) {
-        if (dcmi_board_chip_type_is_ascend_950() == TRUE) {
+        if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version == NPU_SMI_VERSION_2)) {
             ret = dcmiv2_get_device_boot_status(card_id, &boot_status);
         } else {
             ret = dcmi_get_device_boot_status(card_id, device_id, &boot_status);
@@ -2220,14 +2241,51 @@ bool is_a_x_910_93(int card_id)
     int ret;
     unsigned int main_board_id;
 
-    if (npu_get_chip_type() == NPU_CHIP_950) {
-        ret = dcmiv2_get_mainboard_id(card_id, &main_board_id);
-    } else {
-        ret = dcmi_get_mainboard_id(card_id, 0, &main_board_id);
+    if (npu_get_chip_type() != NPU_CHIP_910_93) {
+        return FALSE;
     }
+
+    ret = dcmi_get_mainboard_id(card_id, 0, &main_board_id);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "Failed to query main board id of card. err is %d", ret);
         return FALSE;
     }
-    return (main_board_id == DCMI_A_X_910_93_MAIN_BOARD_ID && npu_get_chip_type() == NPU_CHIP_910_93);
+    return (main_board_id == DCMI_A_X_910_93_MAIN_BOARD_ID);
+}
+
+int npu_get_device_type(int dev_id, int device_id, enum dcmi_unit_type *device_type)
+{
+    int ret;
+
+#ifndef NPU_SMI_V2
+    ret = dcmi_get_device_type(dev_id, device_id, device_type);
+#else
+    ret = dcmiv2_get_device_type(dev_id, device_type);
+#endif
+    return ret;
+}
+
+int npu_get_card_list(int *device_list, int *device_cnt, int list_len)
+{
+    int ret;
+
+#ifndef NPU_SMI_V2
+    ret = dcmi_get_card_list(device_cnt, device_list, list_len);
+#else
+    ret = dcmiv2_get_device_list(device_list, device_cnt, list_len);
+#endif
+    return ret;
+}
+
+int npu_set_device_info(int dev_id, int device_id, enum dcmi_main_cmd main_cmd, unsigned int sub_cmd, const void *buf,
+                        unsigned int buf_size)
+{
+    int ret;
+
+#ifdef NPU_SMI_V2
+    ret = dcmiv2_set_device_info(dev_id, main_cmd, sub_cmd, buf, buf_size);
+#else
+    ret = dcmi_set_device_info(dev_id, device_id, main_cmd, sub_cmd, buf, buf_size);
+#endif
+    return ret;
 }

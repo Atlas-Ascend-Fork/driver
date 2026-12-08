@@ -12,11 +12,19 @@
 #define DSMI_OPTICAL_H
 
 #include "ds_data.h"
-#include "comm_channel.h"
+#include "comm_channel_ext.h"
 
 // 函数声明
-// struct optical_upgrade_result 定义在 comm_channel.h 中
-int dsmi_optical_upgrade_firmware(struct command_context *ctx,
-    char *firmware_path, int path_size, struct optical_upgrade_result *result);
+// struct optical_upgrade_result 定义在 comm_channel_ext.h 中
+int dsmi_optical_upgrade_firmware(struct command_context *ctx, char *firmware_path, int path_size,
+                                  struct optical_upgrade_result *result);
+
+int dsmi_xsfp_log_dump(struct command_context *ctx, unsigned int optical_id, unsigned char file_type,
+                       xsfp_log_dump_state_e *state);
+int dsmi_stop_xsfp_log_dump(struct command_context *ctx, unsigned int optical_id);
+int dsmi_get_rdfx_log_dump_progress(struct command_context *ctx, unsigned int optical_id, unsigned char *state,
+                                    unsigned int *total_size);
+int dsmi_get_xsfp_log_dump_data(struct command_context *ctx, unsigned int optical_id, char *buf, unsigned int buf_size,
+                                unsigned int *data_size);
 
 #endif /* DSMI_OPTICAL_H */

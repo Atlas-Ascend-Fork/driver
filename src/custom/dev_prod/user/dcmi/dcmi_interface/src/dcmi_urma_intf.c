@@ -12,13 +12,14 @@
 #include <errno.h>
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_inner_info_get.h"
 #include "dcmi_log.h"
 
 int dcmi_get_eid_list_by_urma_dev_index(int card_id, int device_id, unsigned int dev_index,
-    dcmi_urma_eid_info_t *eid_list, unsigned int *eid_cnt)
+                                        dcmi_urma_eid_info_t *eid_list, unsigned int *eid_cnt)
 {
     gplog(LOG_OP, "This device does not support get urma eid list.");
     return DCMI_ERR_CODE_NOT_SUPPORT;

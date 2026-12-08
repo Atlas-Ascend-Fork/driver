@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Copyright (c) 2026 Huawei Technologies Co., Ltd.
  * This program is free software, you can redistribute it and/or modify it under the terms and conditions of
  * CANN Open Software License Agreement Version 2.0 (the "License").
@@ -13,7 +13,7 @@
 
 #ifdef __cplusplus
 #if __cplusplus
-extern "C"{
+extern "C" {
 #endif
 #endif /* __cplusplus */
 // root权限检查
@@ -26,6 +26,5 @@ int npu_is_in_docker_by_file();
 }
 #endif
 #endif /* __cplusplus */
-
 
 #endif /* __NPU_RUN_ENV_H__ */

@@ -19,6 +19,7 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
+#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -67,9 +68,9 @@ int dcmiv2_upgrade_vrd(int dev_id, const char *file)
         gplog(LOG_ERR, "Call dcmi_vrd_set_lock failed. ret is %d.", ret);
         return DCMI_ERR_CODE_INNER_ERR;
     }
- 
+
     ret = dcmi_parse_single_vrd_hpm(card_id, file);
     dcmi_vrd_set_unlock_up(fd);
- 
+
     return ret;
 }

@@ -16,6 +16,112 @@
 
 #define PERFTEST_FLAG_LEN 200
 
+enum ds_net_opcode_type_ext {
+    DS_MIN_CMD_EXT = 0x0080,
+    DS_START_PERFTEST = 0x0081,
+    DS_GET_PERFTEST_STATUS = 0x0082,
+    DS_GET_PERFTEST_REPORT = 0x0083,
+    DS_STOP_PERFTEST = 0x0084,
+    DS_GET_ETH_SPEED = 0x0085,
+    DS_GET_ETH_DUPLEX = 0x0086,
+    DS_GET_ETH_SSU_REG = 0x0087,
+    DS_GET_SERDES_CTLE_INFO = 0x0088,
+    DS_GET_SERDES_DFE_INFO = 0x0089,
+    DS_GET_SERDES_FFE_INFO = 0x0090,
+    DS_GET_FEC_INFO = 0x0091,
+    DS_GET_PCS_INFO = 0x0092,
+    DS_IP_RULE_CFG = 0x0093,
+    DS_IP_ROUTE_CFG = 0x0094,
+    DS_TRIG_GET_CDR_INFO = 0x0095,
+    DS_GET_MAC_LANE_INFO = 0x0096,
+    DS_GET_CDR_REG_INFO = 0x0097,
+    DS_GET_CDR_LOG = 0x0098,
+    DS_GET_ADAPT_STATUS_INFO = 0x0099,
+    DS_GET_PFC_CFG = 0x009A,
+    DS_SET_PFC_CFG = 0x009B,
+    DS_GET_TC_CFG = 0x009C,
+    DS_SET_TC_CFG = 0x009D,
+    DS_GET_CURR_TC_USED = 0x009E,
+    DS_PING = 0x009F,
+    DS_HCCS_PING = 0x00A0,
+    DS_RESET_PERFTEST = 0x0100,
+    DS_GET_PRIO_TC_INFO = 0x0101,
+    DS_SET_PRIO_TC_INFO = 0x0102,
+    DS_SET_FEC_INFO = 0x0103,
+    DS_GET_GRATUIT_ARP_INFO = 0x0104,
+    DS_SET_GRATUIT_ARP_INFO = 0x0105,
+    DS_GET_ROUTE_TABLE_INET6 = 0x0106,
+    DS_NEIGH_TABLE_CFG = 0x0107,
+    DS_ADD_ROUTE_TABLE_INET6 = 0x0108,
+    DS_DELETE_ROUTE_TABLE_INET6 = 0x0109,
+    DS_SET_NEIGH_TABLE_CFG = 0x010A,
+    DS_SET_CDR_MODE_CMD = 0x010B,
+    DS_GET_LINK_DOWN_INFO_CMD = 0x010C,
+    DS_GET_TRACEROUTE_INFO = 0x010D,
+    DS_START_TRACEROUTE = 0x010E,
+    DS_GET_TRACEROUTE_STATUS = 0x010F,
+    DS_RESET_TRACEROUTE = 0x0110,
+    DS_GET_XSFP_RESET_INFO = 0x0111,
+    DS_SET_XSFP_RESET_INFO = 0x0112,
+    DS_SET_HOST_INFO = 0x0113,
+    DS_UPDATE_ROCE_PORT_IPPAIR = 0x0114,
+    DS_CLEAR_ROCE_PORT_IPPAIR = 0x0115,
+    DS_GET_ROCE_PORT_IPPAIR = 0x0116,
+    DS_GET_EXTRA_STAT_INFO = 0x0117,
+    DS_GET_CDR_SNR_CMD = 0x0118,
+    DS_SET_NPU_PRBS_FLAG = 0x0119,
+    DS_GET_CDR_VERSION_INFO_CMD = 0x011A,
+    DS_CLEAR_EXTRA_STAT_INFO = 0x011B,
+    DS_GET_DOWNGRADE_LANE_INFO = 0x011C,
+    DS_SET_DOWNGRADE_LANE_INFO = 0x011D,
+    DS_GET_FEC_ERROR_INFO = 0x011E,
+    DS_GET_PFC_D_INFO = 0x011F,
+    DS_CLEAR_PFC_DURATION = 0x0120,
+    DS_GET_TC_STAT = 0x0121,
+    DS_CLEAR_TC_PACKET_STATISTICS = 0x0122,
+    DS_GET_SERDES_INFO_STEADY = 0x0123,
+    DS_GET_SERDES_INFO_FLASH = 0x0124,
+    DS_GET_QPN_LIST = 0x0125,
+    DS_GET_QP_CONTEXT = 0x0126,
+    DS_SET_ROCE_CW_BAD_CNT_THD = 0x0127,
+    DS_GET_ROCE_CW_BAD_CNT_THD = 0x0128,
+    DS_SET_PFC_STORM_WATCHDOG = 0x0129,
+    DS_GET_PFC_STORM_WATCHDOG = 0x012A,
+    DS_GET_PFC_STORM_INFO = 0x012B,
+    DS_CLEAR_PFC_STORM = 0x012C,
+    DS_DUMP_OPTICAL_INFO_CMD = 0x012D,
+    DS_GET_PING_MESH_INFO = 0x012E,
+    DS_GET_PING_MESH_STATE = 0x012F,
+    DS_STOP_HCCS_PING_MESH = 0x0130,
+    DS_START_PING_MESH_TASK = 0x0131,
+    DS_HANDLE_CDR_REG = 0x0132,
+    DS_SET_OPTICAL_MODE = 0x0133,
+    DS_SET_DOWNDELAY = 0x0134,
+    DS_GET_DOWNDELAY = 0x0135,
+    DS_SET_PRBS_ADAPT_IN_ORDER = 0x0136,
+    DS_GET_CDR_RESET_INFO = 0x0137,
+    DS_SET_CDR_RESET_INFO = 0x0138,
+    DS_SET_MULTI_ROCE_PORTS = 0x0139,
+    DS_GET_MULTI_ROCE_PORTS = 0x013A,
+    DS_GET_HUYANG_FMEA = 0x013B,
+    DS_GET_SCDR_ESD_STATUS = 0x013C,
+    DS_SET_DIAGNOSTIC_MODE = 0x013D,
+    DS_GET_DIAGNOSTIC_MODE = 0x013E,
+    DS_SET_DIAGNOSTIC_I2C_ACCESS = 0x013F,
+    DS_GET_DEFAULT_GATEWAY_IPV6 = 0x0140,
+    DS_SET_DEFAULT_GATEWAY_IPV6 = 0x0141,
+    DS_GET_TC_QOS_INFO = 0x0142,
+    DS_SET_TC_QOS_INFO = 0x0143,
+    DS_GET_XSFP_SNR_QUERY_INFO = 0x0144,
+    DS_SET_XSFP_SNR_QUERY_INFO = 0x0145,
+    DS_SET_DEVICE_OFFLINE_NET_DOWN = 0x0146,
+    DS_SET_MEM_RESERVE = 0x0148,
+    DS_GET_MEM_RESERVE = 0x0149,
+    DS_DUMP_INFO = 0x014A,
+    DS_GET_NETWORK_HEALTH_ALL = 0x014B,
+    DS_MAX_CMD_EXT,
+};
+
 #define MAX_CDR_LOG_SIZE (128 * 1024)
 #define RDFX_EXT_CMD_MAX_LEN 1024
 #define RDFX_EXT_REPLY_MAX_LEN 386000
@@ -101,6 +207,7 @@ enum ds_perftest_status {
 #define THOUSAND 1000
 #define MOD_NUM_TWO 2
 
+#define DEVDRV_IPV6_ARRAY_INT_LEN 4
 #define DEVDRV_IPV6_ARRAY_LEN 16
 
 #define TRACEROUTE_STATUS_ERROR 2
@@ -112,6 +219,8 @@ enum ds_perftest_status {
 #define STR_TO_INT_TEN 10
 #define VNIC_IP_SERVER_ID 16
 #define SDID_SERVER_ID 22
+#define RESERVE_NUMBER_EXT 6
+
 struct perftest_cmd_info {
     char type[MAX_TYPE_LEN];
     unsigned long cfg_data;
@@ -173,6 +282,20 @@ struct ping_operate_info {
     char str_ip6[IP6_ADDR_LEN];
 };
 
+#define PING_MTU_NUM_MAX 3000
+#define PING_PACKET_SIZE_MIN 1792
+#define PING_PACKET_SIZE_MAX 3000
+#define PING_PACKET_NUM_MIN 1
+#define PING_PACKET_NUM_DEFAULT 3
+#define PING_PACKET_INTERVAL_MIN 0
+#define PING_PACKET_INTERVAL_MAX 10
+#define PING_PACKET_TIMEOUT_MIN 1
+#define PING_PACKET_TIMEOUT_DEFAULT 10
+#define PING_PACKET_TIMEOUT_MAX 20000
+#define PING_SDID_INVALID_VALUE 0xFFFFFFFF
+#define PING_IP_INVALID_VALUE 0
+#define PING_DEVICE_ID_MAX 199
+#define PING_CONSTRAINT_VALUE 20000
 #define VNIC_IP_HEADER 192
 #define FEC_ERROR_COUNT_MAX 15
 #define TC_MAX_NUM 8
@@ -227,6 +350,16 @@ struct ds_link_down_data {
     unsigned int total_nums;
 };
 
+struct dsmi_traceroute_info {
+    int max_ttl;
+    int tos;
+    int waittime;
+    int source_port;
+    int dest_port;
+    unsigned int dip[DEVDRV_IPV6_ARRAY_INT_LEN];
+    bool ipv6_flag;
+};
+
 union troute_value {
     int *int_value;
     unsigned int *unint_value;
@@ -238,6 +371,21 @@ struct traceroute_parse_param {
     int min_num;
     int max_num;
     bool is_used;
+};
+
+struct ds_extra_statistics_info {
+    unsigned long long cw_total_cnt;
+    unsigned long long cw_before_correct_cnt;
+    unsigned long long cw_correct_cnt;
+    unsigned long long cw_uncorrect_cnt;
+    unsigned long long cw_bad_cnt;
+    unsigned long long trans_total_bit;
+    unsigned long long cw_total_correct_bit;
+    unsigned long long drop_num;
+    unsigned long long pcs_err_count;
+    unsigned long long rx_send_app_good_pkts;
+    unsigned long long rx_send_app_bad_pkts;
+    unsigned int reserved[RESERVE_NUMBER_EXT];
 };
 
 struct ds_fec_error_info {
@@ -282,12 +430,16 @@ struct ds_ippair_list {
     struct ds_roce_port_ippair ippair[];
 };
 
-/* 降lane的工作模式 */
+struct ds_tc_stat_data {
+    unsigned long long tc_tx[TC_MAX_NUM];
+    unsigned long long tc_rx[TC_MAX_NUM];
+    unsigned long long reserved[TC_MAX_NUM];
+};
 
+/* 降lane的工作模式 */
 #define DOWNGRADE_LANE_NOT_WOKR 0x0
 #define DOWNGRADE_LANE_WORK 0x1
 /* 实际降Lane的几种状态 */
-
 #define DOWNGRADE_LANE_IDLE 0x0
 #define DOWNGRADE_LANE_SUCC 0x1
 #define DOWNGRADE_LANE_FAIL 0x2
@@ -336,9 +488,15 @@ int dsmi_add_route_table_ipv6(int logic_id, int port_id, struct ds_ipv6_route_ta
                               unsigned int len);
 int dsmi_del_route_table_ipv6(int logic_id, int port_id, struct ds_ipv6_route_table_value *route_param, char *outbuf,
                               unsigned int len);
+int dsmi_set_cdr_mode_cmd(int logic_id, int port, struct ds_cdr_mode_info *info);
 int dsmi_get_eth_down_data(int logic_id, struct ds_link_down_data *down_data);
+int dsmi_get_extra_statistics_info(int logic_id, int port_id, struct ds_extra_statistics_info *info);
 int dsmi_clear_extra_statistics_info(int logic_id, int port);
 int dsmi_get_fec_error_info(int logic_id, struct ds_fec_error_info *info, int mac_id);
+int dsmi_get_traceroute_info(int logic_id, char *troute_info_show, unsigned int info_size, int cmd_type);
+int dsmi_get_traceroute_status(int logic_id, int *troute_status);
+int dsmi_reset_traceroute(int logic_id, int *troute_reset);
+int dsmi_start_traceroute(int logic_id, struct dsmi_traceroute_info *traceroute_info_send, int *troute_start_result);
 int dsmi_get_xsfp_reset_info(int logic_id, struct xsfp_reset_info *reset_info);
 int dsmi_set_xsfp_reset_info(int logic_id, struct xsfp_reset_info *reset_info);
 int dsmi_set_host_info(int logic_id, struct ds_host_info *host_info);
@@ -348,9 +506,15 @@ int dsmi_clear_roce_port_ippair(int logic_id, int port_id);
 int dsmi_get_roce_port_ippair(int logic_id, int port_id, struct ds_ippair_list *list);
 int dsmi_get_downgrade_lane_info(int logic_id, struct downgrade_lane_info *info);
 int dsmi_set_downgrade_lane_info(int logic_id, struct downgrade_lane_info *info);
+int dsmi_get_pfc_duration_info(int logic_id, struct pfc_duration_info *info);
+int dsmi_clear_pfc_duration(int logic_id, int mode);
+int dsmi_get_tc_stat(int logic_id, struct ds_tc_stat_data *stat);
+int dsmi_clear_tc_stat(int logic_id);
 int dsmi_get_serdes_info_steady(int logic_id, struct ds_serdes_info *serdes_info);
 int dsmi_get_serdes_info_flash(int logic_id, struct ds_serdes_info *serdes_info);
+int dsmi_get_qpn_list(int logic_id, int port_id, struct ds_qpn_list *list);
 int dsmi_get_qp_context(int logic_id, int port_id, unsigned int qpn, char *context);
+int dsmi_get_qp_info(int logic_id, int port_id, unsigned int qpn, struct ds_qp_info *qp_info);
 int dsmi_set_roce_cw_bad_cnt_thd(int logic_id, unsigned int cw_bad_cnt_thd);
 int dsmi_get_roce_cw_bad_cnt_thd(int logic_id, struct ds_cw_bad_cnt_thd *info);
 int dsmi_get_cdr_fmea(int logic_id);

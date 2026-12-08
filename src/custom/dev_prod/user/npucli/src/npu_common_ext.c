@@ -41,6 +41,7 @@
 #include "npu_run_env.h"
 #include "npu_card_info.h"
 #include "npu_common.h"
+#include "npu_chip_attrs.h"
 
 int npu_get_hbm_info(int card_id, int chip_id, struct npu_chip_usages_info *usages_info)
 {
@@ -80,19 +81,12 @@ int npu_get_device_power_info(int card_id, int chip_index, int *power)
     int ret;
     enum dcmi_unit_type device_type = INVALID_TYPE;
 
-#ifdef NPU_SMI_V2
-    ret = dcmiv2_get_device_type(card_id, &device_type);
+    ret = npu_get_device_type(card_id, chip_index, &device_type);
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmiv2_get_device_type failed. err is %d.", ret);
+        gplog(LOG_ERR, "npu_get_device_type failed. err is %d.", ret);
         return NPU_ERR_CODE_INNER_ERR;
     }
-#else
-    ret = dcmi_get_device_type(card_id, chip_index, &device_type);
-    if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dcmi_get_device_type failed. err is %d.", ret);
-        return NPU_ERR_CODE_INNER_ERR;
-    }
-#endif
+
     if (npu_get_chip_type() == NPU_CHIP_310P && device_type == NPU_TYPE) {
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -233,8 +227,9 @@ int npu_get_vector_core_usage(int card_id, int chip_index, unsigned int *usage)
 int npu_get_ddr_usage(int card_id, int chip_index, unsigned int *usage)
 {
     int ret;
-    enum npu_chip_type chip_type = npu_get_chip_type();
-    if (chip_type == NPU_CHIP_910B || chip_type == NPU_CHIP_910_93 || chip_type == NPU_CHIP_950) {
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
+
+    if ((chip_attrs != NULL) && (chip_attrs->memory_type == NPU_MEMORY_HBM)) {
         // 910B、910_93、950没有DDR,不支持查询DDR信息
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
@@ -283,18 +278,17 @@ int npu_get_ddr_bandwidth_usage(int card_id, int chip_index, unsigned int *usage
     int ret;
 
     *usage = NPU_DEFAULT_VALUE;
- 
+
 #ifndef NPU_SMI_V2
     ret = dcmi_get_device_utilization_rate(card_id, chip_index, DCMI_UTILIZATION_RATE_DDR_BANDWIDTH,
-        (unsigned int *)usage);
+                                           (unsigned int *)usage);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_utilization_rate failed. err is %d", ret);
         ret = (ret == DCMI_ERR_CODE_NOT_SUPPORT) ? NPU_ERR_CODE_NOT_SUPPORT : NPU_ERR_CODE_DCMI_FUN_FAIL;
         return ret;
     }
 #else
-    ret = dcmiv2_get_device_utilization_rate(card_id, DCMI_UTILIZATION_RATE_DDR_BANDWIDTH,
-        (unsigned int *)usage);
+    ret = dcmiv2_get_device_utilization_rate(card_id, DCMI_UTILIZATION_RATE_DDR_BANDWIDTH, (unsigned int *)usage);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_utilization_rate failed. err is %d", ret);
         ret = (ret == DCMI_ERR_CODE_NOT_SUPPORT) ? NPU_ERR_CODE_NOT_SUPPORT : NPU_ERR_CODE_DCMI_FUN_FAIL;
@@ -311,15 +305,14 @@ int npu_get_hbm_bandwidth_usage(int card_id, int chip_index, unsigned int *usage
     *usage = NPU_DEFAULT_VALUE;
 #ifndef NPU_SMI_V2
     ret = dcmi_get_device_utilization_rate(card_id, chip_index, DCMI_UTILIZATION_RATE_HBM_BANDWIDTH,
-        (unsigned int *)usage);
+                                           (unsigned int *)usage);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmi_get_device_utilization_rate failed. err is %d", ret);
         ret = (ret == DCMI_ERR_CODE_NOT_SUPPORT) ? NPU_ERR_CODE_NOT_SUPPORT : NPU_ERR_CODE_DCMI_FUN_FAIL;
         return ret;
     }
 #else
-    ret = dcmiv2_get_device_utilization_rate(card_id, DCMI_UTILIZATION_RATE_HBM_BANDWIDTH,
-        (unsigned int *)usage);
+    ret = dcmiv2_get_device_utilization_rate(card_id, DCMI_UTILIZATION_RATE_HBM_BANDWIDTH, (unsigned int *)usage);
     if (ret != DCMI_OK) {
         gplog(LOG_ERR, "dcmiv2_get_device_utilization_rate failed. err is %d", ret);
         ret = (ret == DCMI_ERR_CODE_NOT_SUPPORT) ? NPU_ERR_CODE_NOT_SUPPORT : NPU_ERR_CODE_DCMI_FUN_FAIL;
@@ -356,8 +349,9 @@ int npu_get_npu_utilization_usage_v2(int card_id, unsigned int *usage)
 {
     int ret;
     struct dcmi_multi_utilization_info util_info = {0};
+    const npu_chip_attrs *chip_attrs = npu_get_chip_attrs();
 
-    if (npu_get_chip_type() != NPU_CHIP_950) {
+    if ((chip_attrs != NULL) && (chip_attrs->npu_smi_version != NPU_SMI_VERSION_2)) {
         return NPU_ERR_CODE_NOT_SUPPORT;
     }
 

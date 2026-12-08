@@ -29,379 +29,310 @@
 #define MAX_ARG_LEN 128
 
 struct cmd_info g_cmd_list[MAX_CMD_LIST] = {
-    {
-        "-i", "devid", "-ip", tool_ip_cmd_execute, "ip cfg cmd",
+    {"-i", "devid", "-ip", tool_ip_cmd_execute, "ip cfg cmd",
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "   [-inet6]             : use IPv6, when not specified default is IPv4\n"
+     "   [-inet6]             : use IPv6, when not specified default is IPv4\n"
 #endif
-        "   [-s]                 : set ip cfg \n"
-        "       address %s       : set IPv4 ip address, such as x.x.x.x\n"
-        "       netmask %s       : set IPv4 ip netmask, such as x.x.x.x\n"
+     "   [-s]                 : set ip cfg \n"
+     "       address %s       : set IPv4 ip address, such as x.x.x.x\n"
+     "       netmask %s       : set IPv4 ip netmask, such as x.x.x.x\n"
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "       ipv6_address  %s : set IPv6 ip address, such as x:x:x:x:x:x:x:x\n"
-        "       prefix_length %d : set prefix length of IPv6 address, [0 ~ 128]\n"
+     "       ipv6_address  %s : set IPv6 ip address, such as x:x:x:x:x:x:x:x\n"
+     "       prefix_length %d : set prefix length of IPv6 address, [0 ~ 128]\n"
 #endif
-        "   [-g]                 : get ip address and netmask/prefix_length \n"
-    },
-    {
-        "-i", "devid", "-gateway", tool_gateway_cmd_execute, "gateway cfg cmd",
+     "   [-g]                 : get ip address and netmask/prefix_length \n"},
+    {"-i", "devid", "-gateway", tool_gateway_cmd_execute, "gateway cfg cmd",
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "   [-inet6]            : use IPv6, when not specified default is IPv4\n"
+     "   [-inet6]            : use IPv6, when not specified default is IPv4\n"
 #endif
-        "   [-s]                : set gateway cfg \n"
-        "       gateway %s      : set IPv4 gateway, such as x.x.x.x\n"
+     "   [-s]                : set gateway cfg \n"
+     "       gateway %s      : set IPv4 gateway, such as x.x.x.x\n"
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "       ipv6_gateway %s : set IPv6 gateway, such as x:x:x:x:x:x:x:x\n"
+     "       ipv6_gateway %s : set IPv6 gateway, such as x:x:x:x:x:x:x:x\n"
 #endif
-        "   [-g]                : get gateway address \n"
-    },
-    {
-        "-i", "devid", "-netdetect", tool_netdetect_cmd_execute, "net detect cfg cmd",
+     "   [-g]                : get gateway address \n"},
+    {"-i", "devid", "-netdetect", tool_netdetect_cmd_execute, "net detect cfg cmd",
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "   [-inet6]            : use IPv6, when not specified default is IPv4\n"
+     "   [-inet6]            : use IPv6, when not specified default is IPv4\n"
 #endif
-        "   [-s]                : set net detect cfg \n"
-        "       address %s      : set net detect IPv4 ip address, such as x.x.x.x\n"
+     "   [-s]                : set net detect cfg \n"
+     "       address %s      : set net detect IPv4 ip address, such as x.x.x.x\n"
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "       ipv6_address %s : set net detect IPv6 ip address, such as x:x:x:x:x:x:x:x\n"
+     "       ipv6_address %s : set net detect IPv6 ip address, such as x:x:x:x:x:x:x:x\n"
 #endif
-        "   [-g]                : get net detect cfg \n"
-    },
-    {
-        "-i", "devid", "-lldp", tool_lldp_cmd_execute, "lldp cfg cmd",
-        "   [-g]        : get lldp cfg \n"
-    },
+     "   [-g]                : get net detect cfg \n"},
+    {"-i", "devid", "-lldp", tool_lldp_cmd_execute, "lldp cfg cmd", "   [-g]        : get lldp cfg \n"},
 #ifdef HCCN_TOOL_SHOW_EXT
-    {
-        "-i", "devid", "-local_lldp", tool_local_lldp_cmd_execute, "local lldp cfg cmd",
-        "   [-g]        : get local lldp cfg \n"
-        "   [-s]            : set local lldp port id tlv info\n"
-        "       subtype %s  : subtype for specifying cmd type\n"
-        "                     set mac for display mac address, set ifname for ifname number\n"
-    },
+    {"-i", "devid", "-local_lldp", tool_local_lldp_cmd_execute, "local lldp cfg cmd",
+     "   [-g]        : get local lldp cfg \n"
+     "   [-s]            : set local lldp port id tlv info\n"
+     "       subtype %s  : subtype for specifying cmd type\n"
+     "                     set mac for display mac address, set ifname for ifname number\n"},
 #endif
-    {
-        "-i", "devid", "-mac", tool_mac_cmd_execute, "mac cfg cmd",
-        "   [-s]        : set mac cfg\n"
-        "       mac %s  : set mac address, such as xx:xx:xx:xx:xx:xx\n"
-        "   [-g]        : get mac cfg\n"
-    },
-    {
-        "-i", "devid", "-cfg", tool_cfg_cmd_execute, "cfg cmd",
-        "   recovery    : recovery cfg \n"
-        "   status      : config status \n"
-    },
-    {
-        "-i", "devid", "-link", tool_link_cmd_execute, "link related cmd",
-        "   [-s]                   : set the eth ports link status\n"
-        "       down               : shut down eth port \n"
-        "       up                 : start up eth port \n"
+    {"-i", "devid", "-mac", tool_mac_cmd_execute, "mac cfg cmd",
+     "   [-s]        : set mac cfg\n"
+     "       mac %s  : set mac address, such as xx:xx:xx:xx:xx:xx\n"
+     "   [-g]        : get mac cfg\n"},
+    {"-i", "devid", "-cfg", tool_cfg_cmd_execute, "cfg cmd",
+     "   recovery    : recovery cfg \n"
+     "   status      : config status \n"},
+    {"-i", "devid", "-link", tool_link_cmd_execute, "link related cmd",
+     "   [-s]                   : set the eth ports link status\n"
+     "       down               : shut down eth port \n"
+     "       up                 : start up eth port \n"
 #ifdef HCCN_TOOL_SHOW_EXT
-        "       down_fault_time %d : set linkdown warning filter time (0~3s)\n"
+     "       down_fault_time %d : set linkdown warning filter time (0~3s)\n"
 #endif
-        "   [-g]                   : get the eth ports link status, UP or DOWN \n"
+     "   [-g]                   : get the eth ports link status, UP or DOWN \n"
 #ifdef HCCN_TOOL_SHOW_EXT
-        "       [down_fault_time]    : get linkdown warning filter time \n"
+     "       [down_fault_time]    : get linkdown warning filter time \n"
 #endif
     },
-    {
-        "-i", "devid", "-dscp_to_tc", tool_dscp_cmd_execute, "dscp to tc cmd",
-        "   [-s]        : set dscp to tc map \n"
-        "       dscp %u : set dscp value, [0 ~ 63] \n"
-        "       tc   %u : set tc value, [0 ~ 3] \n"
-        "   [-g]        : get the all dscp to tc map info \n"
-        "       [dscp %u] : get the specify dscp of tc map info, [0 ~ 63] \n"
-    },
-    {
-        "-i", "devid", "-shaping", tool_shaping_cmd_execute, "cfg shaper port bw limit cmd",
-        "   [-s]        : set shaper port bw limit \n"
+    {"-i", "devid", "-dscp_to_tc", tool_dscp_cmd_execute, "dscp to tc cmd",
+     "   [-s]        : set dscp to tc map \n"
+     "       dscp %u : set dscp value, [0 ~ 63] \n"
+     "       tc   %u : set tc value, [0 ~ 3] \n"
+     "   [-g]        : get the all dscp to tc map info \n"
+     "       [dscp %u] : get the specify dscp of tc map info, [0 ~ 63] \n"},
+    {"-i", "devid", "-shaping", tool_shaping_cmd_execute, "cfg shaper port bw limit cmd",
+     "   [-s]        : set shaper port bw limit \n"
 #ifdef CFG_SOC_PLATFORM_CLOUD_V2
-        "       bw_limit %d : set port bw limit rate, from 10000Mbps to 200000Mbps \n"
+     "       bw_limit %d : set port bw limit rate, from 10000Mbps to 200000Mbps \n"
 #else
-        "       bw_limit %d : set port bw limit rate, from 10000Mbps to bw_max(use -g cmd to get bw_max) \n"
+     "       bw_limit %d : set port bw limit rate, from 10000Mbps to bw_max(use -g cmd to get bw_max) \n"
 #endif
-        "   [-g]        : get shaper port bw limit & max bw capability \n"
-    },
-    {
-        "-i", "devid", "-mtu", tool_mtu_cmd_execute, "mtu cfg cmd",
-        "   [-s]        : set mtu cfg \n"
-        #ifdef HCCN_TOOL_SHOW_EXT_V2
-        "       size %d : set mtu size, ETH from 68 to 9702, RoH from 68 to 4192\n"
-        #else
-        "       size %d : set mtu size, ETH from 68 to 9702\n"
-        #endif
-        "   [-g]        : get mtu cfg\n"
-    },
-    {
-        "-i", "devid", "-net_health", tool_net_health_cmd_execute, "net health cmd",
-        "   [-g]        : get net health status\n"
-    },
-    {
-        "-i", "devid", "-arp", tool_arp_table_cmd_execute, "arp table cmd",
-        "   [-g]        : get arp table\n"
-        "   [-a]        : add arp table\n"
-        "        dev %s : eth device, such as eth0\n"
-        "         ip %s : ip address, such as x.x.x.x\n"
-        "        mac %s : mac address, such as xx:xx:xx:xx:xx:xx\n"
-        "   [-d]        : del arp table\n"
-        "        dev %s : eth device, such as eth0\n"
-        "         ip %s : ip address, such as x.x.x.x\n"
-    },
-    {
-        "-i", "devid", "-route", tool_route_table_cmd_execute, "route table cmd",
+     "   [-g]        : get shaper port bw limit & max bw capability \n"},
+    {"-i", "devid", "-mtu", tool_mtu_cmd_execute, "mtu cfg cmd",
+     "   [-s]        : set mtu cfg \n"
+#ifdef HCCN_TOOL_SHOW_EXT_V2
+     "       size %d : set mtu size, ETH from 68 to 9702, RoH from 68 to 4192\n"
+#else
+     "       size %d : set mtu size, ETH from 68 to 9702\n"
+#endif
+     "   [-g]        : get mtu cfg\n"},
+    {"-i", "devid", "-net_health", tool_net_health_cmd_execute, "net health cmd",
+     "   [-g]        : get net health status\n"
+     "        all    : get ipv4 and ipv6 net health status\n"},
+    {"-i", "devid", "-arp", tool_arp_table_cmd_execute, "arp table cmd",
+     "   [-g]        : get arp table\n"
+     "   [-a]        : add arp table\n"
+     "        dev %s : eth device, such as eth0\n"
+     "         ip %s : ip address, such as x.x.x.x\n"
+     "        mac %s : mac address, such as xx:xx:xx:xx:xx:xx\n"
+     "   [-d]        : del arp table\n"
+     "        dev %s : eth device, such as eth0\n"
+     "         ip %s : ip address, such as x.x.x.x\n"},
+    {"-i", "devid", "-route", tool_route_table_cmd_execute, "route table cmd",
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "   [-inet6]             : use IPv6, when not specified default is IPv4\n"
+     "   [-inet6]             : use IPv6, when not specified default is IPv4\n"
 #endif
-        "   [-g]                 : get route table\n"
-        "   [-a]                 : add route\n"
-        "       address %s       : destination IPv4 address, such as x.x.x.x\n"
-        "       netmask %s       : destination IPv4 netmask, such as x.x.x.x\n"
-        "       gateway %s       : IPv4 gateway address, such as x.x.x.x\n"
+     "   [-g]                 : get route table\n"
+     "   [-a]                 : add route\n"
+     "       address %s       : destination IPv4 address, such as x.x.x.x\n"
+     "       netmask %s       : destination IPv4 netmask, such as x.x.x.x\n"
+     "       gateway %s       : IPv4 gateway address, such as x.x.x.x\n"
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "       ipv6_address  %s : destination IPv6 address, such as x:x:x:x:x:x:x:x\n"
-        "       prefix_length %d : prefix length of ipv6_address, [0 ~ 128]\n"
-        "       next_address  %s : IPv6 next address, such as x:x:x:x:x:x:x:x\n"
+     "       ipv6_address  %s : destination IPv6 address, such as x:x:x:x:x:x:x:x\n"
+     "       prefix_length %d : prefix length of ipv6_address, [0 ~ 128]\n"
+     "       next_address  %s : IPv6 next address, such as x:x:x:x:x:x:x:x\n"
 #endif
-        "   [-d]                 : del route\n"
-        "       address %s       : destination IPv4 address, such as x.x.x.x\n"
-        "       netmask %s       : destination IPv4 netmask, such as x.x.x.x\n"
+     "   [-d]                 : del route\n"
+     "       address %s       : destination IPv4 address, such as x.x.x.x\n"
+     "       netmask %s       : destination IPv4 netmask, such as x.x.x.x\n"
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "       ipv6_address  %s : destination IPv6 address, such as x:x:x:x:x:x:x:x\n"
-        "       prefix_length %d : prefix length of IPv6 address, [0 ~ 128]\n"
+     "       ipv6_address  %s : destination IPv6 address, such as x:x:x:x:x:x:x:x\n"
+     "       prefix_length %d : prefix length of IPv6 address, [0 ~ 128]\n"
 #endif
-        "   [-c]                 : clear route\n"
-    },
-    {
-        "-i", "devid", "-pci", tool_pci_cmd_execute, "pci table cmd",
-        "   [-g]        : get device pci table\n"
-    },
-    {
-        "-i", "devid", "-context", tool_roce_context_cmd_execute, "roce context cmd",
-        "   [-g]        : get the roce context info\n"
-        "       qpc %d  : get the specify qpc context info, [0 ~ 1048576]\n"
-        "       aeqc %d : get the specify aeqc context info, [0 ~ 1048576]\n"
-        "       ceqc %d : get the specify ceqc context info, [0 ~ 1048576]\n"
-        "       cqc %d  : get the specify cqc context info, [0 ~ 1048576]\n"
-        "       mpt %d  : get the specify mpt context info, [0 ~ 1048576]\n"
-    },
-    {
-        "-i", "devid", "-reg", tool_reg_cmd_execute, "get reg cmd",
-        "   [-g]        : get reg info \n"
-        "   [-a]        : input the reg offset that you want to read\n"
-        "       reg %x  : reg offset, range [0 ~ 0x0007ffff] and [0x10000000 ~ 0x11ffffff], "
-        "the reg addr must be 4-byte aligned\n"
-    },
-    {
-        "-i", "devid", "-optical", tool_optical_cmd_execute, "get optical info cmd",
-        "   [-g]               : get optical info \n"
+     "   [-c]                 : clear route\n"},
+    {"-i", "devid", "-pci", tool_pci_cmd_execute, "pci table cmd", "   [-g]        : get device pci table\n"},
+    {"-i", "devid", "-context", tool_roce_context_cmd_execute, "roce context cmd",
+     "   [-g]        : get the roce context info\n"
+     "       qpc %d  : get the specify qpc context info, [0 ~ 1048576]\n"
+     "       aeqc %d : get the specify aeqc context info, [0 ~ 1048576]\n"
+     "       ceqc %d : get the specify ceqc context info, [0 ~ 1048576]\n"
+     "       cqc %d  : get the specify cqc context info, [0 ~ 1048576]\n"
+     "       mpt %d  : get the specify mpt context info, [0 ~ 1048576]\n"},
+    {"-i", "devid", "-reg", tool_reg_cmd_execute, "get reg cmd",
+     "   [-g]        : get reg info \n"
+     "   [-a]        : input the reg offset that you want to read\n"
+     "       reg %x  : reg offset, range [0 ~ 0x0007ffff] and [0x10000000 ~ 0x11ffffff], "
+     "the reg addr must be 4-byte aligned\n"},
+    {"-i", "devid", "-optical", tool_optical_cmd_execute, "get optical info cmd",
+     "   [-g]               : get optical info \n"
 #ifdef HCCN_TOOL_SHOW_EXT
-        "        [v2]            : get optical new version info \n"
-        "        [dfx_cfg]       : get optical dfx info \n"
-        "   [-t]               : set optical loopback \n"
-        "        0             : cancel optical module loopback \n"
-        "        1             : set host side input loopback \n"
-        "        2             : set media side output loopback \n"
-        "        3             : set host side output loopback \n"
-        "        4             : set media side input loopback \n"
-        "   [-dump]            : dump optical EEPROM reg info \n"
-        "        all           : get all EEPROM information of the optical modules and print the information to logs \n"
-        "        page %x       : get the specified page [0 ~ FF] information of the optical modules \n"
-        "   [-s]               : set optical info \n"
-        "        hard_reset    : hard reset optical \n"
-        "        soft_reset    : soft reset optical \n"
-        "        low_power     : switch optical to low power \n"
-        "        high_power    : switch optical to high power \n"
-        "        tx_disable    : disable the tx \n"
-        "                  all : disable all the lane tx \n"
-        "        tx_enable     : enable the tx \n"
-        "                  all : enable all the lane tx \n"
+     "        [v2]            : get optical new version info \n"
+     "        [dfx_cfg]       : get optical dfx info \n"
+     "   [-t]               : set optical loopback \n"
+     "        0             : cancel optical module loopback \n"
+     "        1             : set host side input loopback \n"
+     "        2             : set media side output loopback \n"
+     "        3             : set host side output loopback \n"
+     "        4             : set media side input loopback \n"
+     "   [-dump]            : dump optical EEPROM reg info \n"
+     "        all           : get all EEPROM information of the optical modules and print the information to logs \n"
+     "        page %x       : get the specified page [0 ~ FF] information of the optical modules \n"
+     "   [-s]               : set optical info \n"
+     "        hard_reset    : hard reset optical \n"
+     "        soft_reset    : soft reset optical \n"
+     "        low_power     : switch optical to low power \n"
+     "        high_power    : switch optical to high power \n"
+     "        tx_disable    : disable the tx \n"
+     "                  all : disable all the lane tx \n"
+     "        tx_enable     : enable the tx \n"
+     "                  all : enable all the lane tx \n"
 #endif
     },
-    {
-        "-i", "devid", "-stat", tool_stat_cmd_execute, "packet statistics cmd",
-        "   [-g]        : get packet statistics\n"
-        "   [-c]        : clear packet statistics\n"
-    },
-    {
-        "-a", "", "-cfg", tool_cfg_cmd_execute, "cfg cmd",
-        "    recovery   : recovery cfg \n"
-    },
-    {
-        "-i", "devid", "-tls", tool_tls_cmd_execute, "tls cfg cmd",
-        "   [-s]        : set tls cfg\n"
-        "       enable %d : set tls enable, 0: disable, 1: enable\n"
-        "       host      : if you want to set tls enable on host, you need to add host flag on the tail\n"
-        "       or\n"
-        "       alarm %d  : set tls alarm(days), [0, 7 ~ 180], 0: disable tls alarm, only support on npu\n"
-        "       host      : if you want to set tls alarm on host, you need to add host flag on the tail\n"
-        "       or\n"
-        "       path %s   : set tls cfg file path, such as xxx\n"
-        "       pri %s    : set tls private key, only support pem file format\n"
-        "       pub %s    : set tls public cert, only support pem file format\n"
-        "       ca1 %s    : set tls first level CA, only support pem file format\n"
-        "       ca2 %s    : set tls second level CA, only support pem format\n"
-        "       ......            \n"
-        "       ca14 %s   : set tls fourteen level CA(the deepest CA level), only support pem format\n"
-        "       crl %s    : set tls certificate revocation list, only support crl format\n"
-        "       host      : if you want to set tls certificate suite on host, you need to add host flag on the tail\n"
-        "       or\n"
-        "       path %s   : set tls cfg file path, such as xxx\n"
-        "       crl %s    : set tls certificate revocation list separately, only support device-side\n"
-        "   [-g]        : get tls cfg\n"
-        "       host      : if you want to get tls certificate suite on host, you need to add host flag on the tail\n"
-        "   [-c]        : clear tls cfg\n"
-        "       host      : if you want to clear tls certificate suite on host, you need to add host flag on the tail\n"
-        "       or\n"
-        "       crl       :  clear certificate revocation list separately, only support device-side\n"
-    },
+    {"-i", "devid", "-stat", tool_stat_cmd_execute, "packet statistics cmd",
+     "   [-g]        : get packet statistics\n"
+     "   [-c]        : clear packet statistics\n"},
+    {"-a", "", "-cfg", tool_cfg_cmd_execute, "cfg cmd", "    recovery   : recovery cfg \n"},
+    {"-i", "devid", "-tls", tool_tls_cmd_execute, "tls cfg cmd",
+     "   [-s]        : set tls cfg\n"
+     "       enable %d : set tls enable, 0: disable, 1: enable\n"
+     "       host      : if you want to set tls enable on host, you need to add host flag on the tail\n"
+     "       or\n"
+     "       alarm %d  : set tls alarm(days), [0, 7 ~ 180], 0: disable tls alarm, only support on npu\n"
+     "       host      : if you want to set tls alarm on host, you need to add host flag on the tail\n"
+     "       or\n"
+     "       path %s   : set tls cfg file path, such as xxx\n"
+     "       pri %s    : set tls private key, only support pem file format\n"
+     "       pub %s    : set tls public cert, only support pem file format\n"
+     "       ca1 %s    : set tls first level CA, only support pem file format\n"
+     "       ca2 %s    : set tls second level CA, only support pem format\n"
+     "       ......            \n"
+     "       ca14 %s   : set tls fourteen level CA(the deepest CA level), only support pem format\n"
+     "       crl %s    : set tls certificate revocation list, only support crl format\n"
+     "       host      : if you want to set tls certificate suite on host, you need to add host flag on the tail\n"
+     "       or\n"
+     "       path %s   : set tls cfg file path, such as xxx\n"
+     "       crl %s    : set tls certificate revocation list separately, only support device-side\n"
+     "   [-g]        : get tls cfg\n"
+     "       host      : if you want to get tls certificate suite on host, you need to add host flag on the tail\n"
+     "   [-c]        : clear tls cfg\n"
+     "       host      : if you want to clear tls certificate suite on host, you need to add host flag on the tail\n"
+     "       or\n"
+     "       crl       :  clear certificate revocation list separately, only support device-side\n"},
 #ifdef HCCN_TOOL_ADAPT_IPV6
-    {
-        "-i", "devid", "-tlsca", tool_tls_ca_cmd_execute, "tls ca cert cfg cmd",
-        "   [-importcert] : import CA cert to device\n"
-        "       alias %s  : tls CA cert alias, such as xxx, must match this format: [a-zA-Z0-9-_]{1,63}\n"
-        "       path %s   : tls CA cert pem file path, such as /home/tmp.pem\n"
-        "   [-deletecert] : delete CA cert of device\n"
-        "       alias %s  : tls CA cert alias, such as xxx, must match this format: [a-zA-Z0-9-_]{1,63}\n"
-        "       or\n"
-        "       all       : all CA cert\n"
-        "   [-showcert]   : list CA cert of device\n"
-        "       alias %s  : tls CA cert alias, such as xxx, must match this format: [a-zA-Z0-9-_]{1,63}\n"
-        "       or\n"
-        "       all       : all CA cert\n"
-    },
+    {"-i", "devid", "-tlsca", tool_tls_ca_cmd_execute, "tls ca cert cfg cmd",
+     "   [-importcert] : import CA cert to device\n"
+     "       alias %s  : tls CA cert alias, such as xxx, must match this format: [a-zA-Z0-9-_]{1,63}\n"
+     "       path %s   : tls CA cert pem file path, such as /home/tmp.pem\n"
+     "   [-deletecert] : delete CA cert of device\n"
+     "       alias %s  : tls CA cert alias, such as xxx, must match this format: [a-zA-Z0-9-_]{1,63}\n"
+     "       or\n"
+     "       all       : all CA cert\n"
+     "   [-showcert]   : list CA cert of device\n"
+     "       alias %s  : tls CA cert alias, such as xxx, must match this format: [a-zA-Z0-9-_]{1,63}\n"
+     "       or\n"
+     "       all       : all CA cert\n"},
 #endif
-    {
-        "-i", "devid", "-version", tool_version_cmd_execute, "version cmd",
-        "   [-g]        : get version info\n"
-    },
-    {
-        "-i", "devid", "-vnic", tool_vnic_cmd_execute, "vnic cmd",
-        "   [-g]        : get vnic link status, ip address and netmask \n"
-    },
-    {
-        "-i", "devid", "-process", tool_process_cmd_execute, "process cmd",
-        "   [-g]        : get device process info\n"
-    },
-    {
-        "-i", "devid", "-udp", tool_roce_port_cmd_execute, "roce port set cmd",
-        "   [-s]                    : set roce port\n"
-        "       port %d             : roce UDP port, range [4097 ~ 65535]\n"
+    {"-i", "devid", "-version", tool_version_cmd_execute, "version cmd", "   [-g]        : get version info\n"},
+    {"-i", "devid", "-vnic", tool_vnic_cmd_execute, "vnic cmd",
+     "   [-g]        : get vnic link status, ip address and netmask \n"},
+    {"-i", "devid", "-process", tool_process_cmd_execute, "process cmd", "   [-g]        : get device process info\n"},
+    {"-i", "devid", "-udp", tool_roce_port_cmd_execute, "roce port set cmd",
+     "   [-s]                    : set roce port\n"
+     "       port %d             : roce UDP port, range [4097 ~ 65535]\n"
 #ifdef CFG_SOC_PLATFORM_CLOUD_V2
-        "           [sip %s]        : if you want to add udp port based on ip pair, you need to add source ip address\n"
-        "           [dip %s]        : if you want to add udp port based on ip pair, "
-                                     "you need to add destination ip address\n"
+     "           [sip %s]        : if you want to add udp port based on ip pair, you need to add source ip address\n"
+     "           [dip %s]        : if you want to add udp port based on ip pair, "
+     "you need to add destination ip address\n"
 #endif
-        "       auto                : use random roce UDP port\n"
+     "       auto                : use random roce UDP port\n"
 #ifdef CFG_SOC_PLATFORM_CLOUD_V2
-        "       multi_qp            : use multi qp mode set UDP source port\n"
-        "           count %d        : set the count of port, range [2 ~ 32]\n"
-        "           port %s         : set the range of ports number, format port-port, or port,...,port,"
-                                                                                " range [4097 ~ 65535]\n"
-        "       code                : use code mode set UDP source port\n"
-        "   [-t]                    : select algorithm mode\n"
-        "       nslb-dp             : select nslb mode set UDP source port\n"
-        "           [listen_port %d]: set hccp socket listen port, range[10000 ~ 57999], default 16668\n"
+     "       multi_qp            : use multi qp mode set UDP source port\n"
+     "           count %d        : set the count of port, range [2 ~ 32]\n"
+     "           port %s         : set the range of ports number, format port-port, or port,...,port,"
+     " range [4097 ~ 65535]\n"
+     "       code                : use code mode set UDP source port\n"
+     "   [-t]                    : select algorithm mode\n"
+     "       nslb-dp             : select nslb mode set UDP source port\n"
+     "           [listen_port %d]: set hccp socket listen port, range[10000 ~ 57999], default 16668\n"
 #endif
 #ifndef CFG_SOC_PLATFORM_CLOUD_V2
-        "   [-g]                    : get roce udp port\n"
+     "   [-g]                    : get roce udp port\n"
 #else
-        "   [-g]                    : get roce udp port and ip pair list\n"
-        "       [sip %s]            : if you want to query one ip pair, you need to add source ip address\n"
-        "       [dip %s]            : if you want to query one ip pair, you need to add destination ip address\n"
-        "   [-d]                    : delete one configured roce UDP port based on ip pair\n"
-        "       port %d             : roce UDP port, range [4097 ~ 65535]\n"
-        "       sip %s              : source ip address\n"
-        "       dip %s              : destination ip address\n"
-        "   [-c]                    : clear device's all roce port based on ip pair\n"
+     "   [-g]                    : get roce udp port and ip pair list\n"
+     "       [sip %s]            : if you want to query one ip pair, you need to add source ip address\n"
+     "       [dip %s]            : if you want to query one ip pair, you need to add destination ip address\n"
+     "   [-d]                    : delete one configured roce UDP port based on ip pair\n"
+     "       port %d             : roce UDP port, range [4097 ~ 65535]\n"
+     "       sip %s              : source ip address\n"
+     "       dip %s              : destination ip address\n"
+     "   [-c]                    : clear device's all roce port based on ip pair\n"
 #endif
     },
-    {
-        "-i", "devid", "-bandwidth", tool_bandwidth_cmd_execute, "bandwidth cmd",
-        "   [-g]        : get tx/rx bandwidth \n"
+    {"-i", "devid", "-bandwidth", tool_bandwidth_cmd_execute, "bandwidth cmd",
+     "   [-g]        : get tx/rx bandwidth \n"
 #ifdef HCCN_TOOL_SHOW_EXT
-        "       [time %d] : specify time period to measure bandwidth, range [100 ~ 10000] ms\n"
+     "       [time %d] : specify time period to measure bandwidth, range [100 ~ 10000] ms\n"
 #endif
     },
-    {
-        "-i", "devid", "-status", tool_netdev_status_cmd_execute, "netdev status cmd",
-        "   [-g]        : get netdev status\n"
+    {"-i", "devid", "-status", tool_netdev_status_cmd_execute, "netdev status cmd",
+     "   [-g]        : get netdev status\n"
 #ifdef HCCN_TOOL_SHOW_EXT
     },
-    {
-        "-i", "devid", "-generic", tool_generic_cmd_execute, "generic info cmd",
-        "   [-s]        : set generic info\n"
-        "       static_speed %d : set port speed, the function supports 200000/100000 switching rate.\n"
-        "                  note : shaper cfg will become invalid if bw_limit is bigger than speed\n"
-        "       auto_adapt : auto adapt speed base on port speed and optical speed capabilities.\n"
-        "             note : mutually exclusive with the static_speed\n"
+    {"-i", "devid", "-generic", tool_generic_cmd_execute, "generic info cmd",
+     "   [-s]        : set generic info\n"
+     "       static_speed %d : set port speed, the function supports 200000/100000 switching rate.\n"
+     "                  note : shaper cfg will become invalid if bw_limit is bigger than speed\n"
+     "       auto_adapt : auto adapt speed base on port speed and optical speed capabilities.\n"
+     "             note : mutually exclusive with the static_speed\n"
 #endif
     },
-    {
-        "-i", "devid", "-link_stat", tool_link_stat_cmd_execute, "link history statistics cmd",
-        "   [-g]        : get link history statistics\n"
-        "   [-c]        : clear link history statistics\n"
-    },
-    {
-        "-i", "devid", "-eth_test", tool_eth_test_cmd_execute, "eth self-check info cmd",
-        "   [-g]        : get the self-check result of eth ports\n"
-        "       offline : mode, now only offline is supported.\n"
-    },
-    {
-        "-i", "devid", "-hw_stats", tool_hw_stats_cmd_execute, "rdma hw resource statistics cmd",
-        "   [-g]        : get hw resource statistics\n"
-    },
-    {
-        "-i", "devid", "-udhcpc", tool_udhcpc_cmd_execute, "udhcpc cmd",
+    {"-i", "devid", "-link_stat", tool_link_stat_cmd_execute, "link history statistics cmd",
+     "   [-g]        : get link history statistics\n"
+     "   [-c]        : clear link history statistics\n"},
+    {"-i", "devid", "-eth_test", tool_eth_test_cmd_execute, "eth self-check info cmd",
+     "   [-g]        : get the self-check result of eth ports\n"
+     "       offline : mode, now only offline is supported.\n"},
+    {"-i", "devid", "-hw_stats", tool_hw_stats_cmd_execute, "rdma hw resource statistics cmd",
+     "   [-g]        : get hw resource statistics\n"},
+    {"-i", "devid", "-udhcpc", tool_udhcpc_cmd_execute, "udhcpc cmd",
 #ifdef HCCN_TOOL_ADAPT_IPV6
-        "   [-inet6]             : use IPv6, when not specified default is IPv4\n"
+     "   [-inet6]             : use IPv6, when not specified default is IPv4\n"
 #endif
-        "   [-a]                 : acquire dhcp ip\n"
-        "       [timeout %d]       : timeout, optional, default is 3 seconds, range [1 ~ 300] seconds\n"
-        "       [quit]             : exit after obtaining lease, optional, default not exit\n"
-        "   [-r]                 : release dhcp ip\n"
-    },
+     "   [-a]                 : acquire dhcp ip\n"
+     "       [timeout %d]       : timeout, optional, default is 3 seconds, range [1 ~ 300] seconds\n"
+     "       [quit]             : exit after obtaining lease, optional, default not exit\n"
+     "   [-r]                 : release dhcp ip\n"},
 #ifdef HCCN_TOOL_SHOW_EXT
-    {
-        "-i", "devid", "-dcqcn", tool_dcqcn_cmd_execute, "dcqcn cmd",
-        "   [-s]        : set the setting of dcqcn\n"
-        "       enable %d        : set the ability of dcqcn, 0: disable, 1: enable.\n"
-        "       alg_mode %d      : set the value of alg_mode(0 or 1)\n"
-        "       or\n"
-        "       cnp_dscp %d      : set the value of cnp_dscp [0 ~ 63]\n"
-        "       or\n"
-        "       alg_mode %d      : set the value of alg_mode(0 or 1)\n"
-        "       f %d             : set the value of iterations [0 ~ 255]\n"
-        "       g_shift %d       : set the value of g_shift [0 ~ 15]\n"
-        "       al %d            : set the value of alpha_min [0 ~ 255]\n"
-        "       tkp %d           : set the value of tkp_shift [0 ~ 15]\n"
-        "       max_speed %d     : set the value of max_speed ( 100000 or 200000)\n"
-        "       ai %d            : set the value of ai [0 ~ 65535]\n"
-        "       tmp %d           : set the value of tmp_shift [0 ~ 15]\n"
-        "       alp %d           : set the value of alp [0 ~ 65535]\n"
-        "       cnp_time %d      : set the value of cnp_time [0 ~ 255]\n"
-        "       alp_shift %d     : set the value of alpha_shift[0 ~ 15]\n"
-        "       max_des_shift %d : set the value of max_des_shift [0 ~ 9]\n"
-        "   [-g]        : get the setting of dcqcn\n"
-        "       status         : get the value of enable, alg_mode\n"
-        "       or\n"
-        "       cnp_dscp       : get the value of cnp_dscp\n"
-        "       or\n"
-        "       param          : get the value of param\n"
-        "       alg_mode %d    : the value of alg_mode(0 or 1)\n"
-    },
+    {"-i", "devid", "-dcqcn", tool_dcqcn_cmd_execute, "dcqcn cmd",
+     "   [-s]        : set the setting of dcqcn\n"
+     "       enable %d        : set the ability of dcqcn, 0: disable, 1: enable.\n"
+     "       alg_mode %d      : set the value of alg_mode(0 or 1)\n"
+     "       or\n"
+     "       cnp_dscp %d      : set the value of cnp_dscp [0 ~ 63]\n"
+     "       or\n"
+     "       alg_mode %d      : set the value of alg_mode(0 or 1)\n"
+     "       f %d             : set the value of iterations [0 ~ 255]\n"
+     "       g_shift %d       : set the value of g_shift [0 ~ 15]\n"
+     "       al %d            : set the value of alpha_min [0 ~ 255]\n"
+     "       tkp %d           : set the value of tkp_shift [0 ~ 15]\n"
+     "       max_speed %d     : set the value of max_speed ( 100000 or 200000)\n"
+     "       ai %d            : set the value of ai [0 ~ 65535]\n"
+     "       tmp %d           : set the value of tmp_shift [0 ~ 15]\n"
+     "       alp %d           : set the value of alp [0 ~ 65535]\n"
+     "       cnp_time %d      : set the value of cnp_time [0 ~ 255]\n"
+     "       alp_shift %d     : set the value of alpha_shift[0 ~ 15]\n"
+     "       max_des_shift %d : set the value of max_des_shift [0 ~ 9]\n"
+     "   [-g]        : get the setting of dcqcn\n"
+     "       status         : get the value of enable, alg_mode\n"
+     "       or\n"
+     "       cnp_dscp       : get the value of cnp_dscp\n"
+     "       or\n"
+     "       param          : get the value of param\n"
+     "       alg_mode %d    : the value of alg_mode(0 or 1)\n"},
 #endif
 };
 
-struct option_mode_info g_option_mode_list[MAX_CMD_LIST] = {
-    {"-bond", UDA_OPT_BOND_CMD, ONE_VALUE},
-    {"-port", UDA_OPT_PORT_CMD, TWO_VALUE}, // 预埋
-    {NULL}
-};
+struct option_mode_info g_option_mode_list[MAX_CMD_LIST] = {{"-bond", UDA_OPT_BOND_CMD, ONE_VALUE},
+                                                            {"-port", UDA_OPT_PORT_CMD, TWO_VALUE}, // 预埋
+                                                            {NULL}};
 
 #ifdef CONFIG_FUZZ
 bool insert_ext_cmd_done = false;
 #endif
-
 
 int insert_cmd_list(struct cmd_info *cmd, int cmd_num)
 {
@@ -424,8 +355,8 @@ int insert_cmd_list(struct cmd_info *cmd, int cmd_num)
         }
     }
     if (current_cmd_num + cmd_num >= MAX_CMD_LIST || cmd_end == NULL) {
-        roce_err("Cmd num out of max cmd num or cmd end ptr is null. (current_cmd_num=%d; cmd_num=%d)",
-            current_cmd_num, cmd_num);
+        roce_err("Cmd num out of max cmd num or cmd end ptr is null. (current_cmd_num=%d; cmd_num=%d)", current_cmd_num,
+                 cmd_num);
         return UDA_TOOL_INNER_PARAM_ERR;
     }
 
@@ -448,17 +379,17 @@ STATIC int dsmi_err_to_hccn_err(int dsmi_err)
 void uda_help_cmd_print(void)
 {
     int index = 0;
-    int major_cmd_cnt  = sizeof(g_cmd_list) / sizeof(g_cmd_list[0]);
+    int major_cmd_cnt = sizeof(g_cmd_list) / sizeof(g_cmd_list[0]);
     while (index < major_cmd_cnt) {
         if (g_cmd_list[index].option_help == NULL) {
             break;
         }
         if (g_cmd_list[index].option_mode != NULL) {
-            TOOL_PRINT_INFO("hccn_tool %s %s %s %s", g_cmd_list[index].attr,
-                g_cmd_list[index].attr_value, g_cmd_list[index].option_mode, g_cmd_list[index].option);
+            TOOL_PRINT_INFO("hccn_tool %s %s %s %s", g_cmd_list[index].attr, g_cmd_list[index].attr_value,
+                            g_cmd_list[index].option_mode, g_cmd_list[index].option);
         } else {
-            TOOL_PRINT_INFO("hccn_tool %s %s %s", g_cmd_list[index].attr,
-                g_cmd_list[index].attr_value, g_cmd_list[index].option);
+            TOOL_PRINT_INFO("hccn_tool %s %s %s", g_cmd_list[index].attr, g_cmd_list[index].attr_value,
+                            g_cmd_list[index].option);
         }
         TOOL_PRINT_INFO("%s", g_cmd_list[index].option_help);
         index++;
@@ -471,10 +402,10 @@ STATIC void uda_cmd_pram_list_print(int cmd_index)
 
     if (main_cmd_info->option_mode != NULL) {
         TOOL_PRINT_INFO("[ hccn_tool %s devid %s %s ] needs the following parameters:", main_cmd_info->attr,
-            main_cmd_info->option_mode, main_cmd_info->option);
+                        main_cmd_info->option_mode, main_cmd_info->option);
     } else {
         TOOL_PRINT_INFO("[ hccn_tool %s devid %s ] needs the following parameters:", main_cmd_info->attr,
-            main_cmd_info->option);
+                        main_cmd_info->option);
     }
 
     TOOL_PRINT_INFO("%s", main_cmd_info->option_help);
@@ -502,7 +433,6 @@ STATIC void uda_major_cmd_dev_id_err_print(void)
 {
     TOOL_PRINT_ERR("Get invalid device id.");
 }
-
 
 STATIC void uda_major_cmd_num_err_print(void)
 {
@@ -569,38 +499,49 @@ STATIC void uda_handle_tls_param_err(int exe_ret, struct tool_param *param)
 {
     switch (exe_ret) {
         case UDA_PARAM_TLS_NO_CERT_ERR:
-            TOOL_PRINT_ERR("No certificate found, please set certs firstly!"); break;
+            TOOL_PRINT_ERR("No certificate found, please set certs firstly!");
+            break;
         case UDA_PARAM_TLS_INVALID_ALARM_ERR:
             TOOL_PRINT_ERR("Get invalid alarm time!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_TLS_INVALID_ENABLE_ERR:
             TOOL_PRINT_ERR("Get invalid enable value!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_PATH_INVALID_ERR:
-            TOOL_PRINT_ERR("The file path input is invalid!"); break;
+            TOOL_PRINT_ERR("The file path input is invalid!");
+            break;
         case UDA_PARAM_TLS_CA_WTHOT_PRI_ERR:
             TOOL_PRINT_ERR("No pri key, cannot assign ca without pri key!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_TLS_PRI_WITHOUT_PUB_ERR:
             TOOL_PRINT_ERR("Pri key doesn't match to pub cert!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_TLS_CERT_DISCONSEQ_ERR:
             TOOL_PRINT_ERR("The certificate chain is not continuous!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_TLS_CRL_NOT_LAST_ITEM_ERR:
             TOOL_PRINT_ERR("The crl certificate should be the last config item!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_TLS_HOST_NOT_LAST_ITEM_ERR:
             TOOL_PRINT_ERR("The host flag should be the last config item!");
-            uda_cmd_pram_list_print(param->cmd_index); break;
+            uda_cmd_pram_list_print(param->cmd_index);
+            break;
         case UDA_PARAM_TLS_PWD_LEN_INVALID_ERR:
-            TOOL_PRINT_ERR("Your input password length is illegal, length must between [%d] and [%d]",
-                PWD_MIN_LEN, PWD_MAX_LEN); break;
+            TOOL_PRINT_ERR("Your input password length is illegal, length must between [%d] and [%d]", PWD_MIN_LEN,
+                           PWD_MAX_LEN);
+            break;
         case UDA_PARAM_TLS_PWD_COMPLEXITY_ERR:
             TOOL_PRINT_ERR("The complexity of password you input is too low, please choose another one!");
             break;
         case UDA_PARAM_TLS_CERT_LEN_INVALID_ERR:
-            TOOL_PRINT_ERR("The certificate length is invalid!"); break;
+            TOOL_PRINT_ERR("The certificate length is invalid!");
+            break;
         case UDA_PARAM_TLS_WEAK_PWD_DICT_CHECK_FAIL:
             /* This type of error has been displayed in weak_pwd_check_ret_print */
             break;
@@ -664,89 +605,42 @@ void uda_handle_param_err(int exe_ret, struct tool_param *param)
 }
 
 struct hccn_tool_err_info g_uda_dsmi_err_list[] = {
-    { UDA_DSMI_EXE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Command execute failed!"
-    },
-    { UDA_DSMI_GATEWAY_NOT_PRESET_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Get gateway failed, because no gateway was preset there!"
-    },
-    { UDA_DSMI_IPCONF_NOT_PRESET_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Get ipconf failed, because no ip was preset there!"
-    },
-    { UDA_DSMI_DEV_GET_HEALTH_TMOUT_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Get device health status failed!"
-    },
-    { UDA_DSMI_DEV_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The device is not exist!"
-    },
-    { UDA_DSMI_TLS_CER_ILLEGAL_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The certificates are illegal!"
-    },
-    { UDA_DSMI_TLS_CER_VERIFY_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Failed to verify the certificate chain, make sure the certificate chain is correct!"
-    },
-    { UDA_DSMI_ROUTE_ROW_REACH_MAX_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Route rows reaches max! Can not add anymore!"
-    },
-    { UDA_DSMI_CMD_UPSUPPORT_ON_OPTICAL_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "Command unsupported on this optical module."
-    },
-    { UDA_DSMI_CONFIG_NUM_EXCEED_LIMIT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "The number of configuration exceed the limit!"
-    },
-    { UDA_DSMI_UPDATE_QP_UDP_SPORT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "Update qp udp source port didn't take effect immediately, you can try again."
-    },
-    { UDA_DSMI_SET_UDP_PORT_IPPAI_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "Set roce udp source port based on ip failed."
-    },
-    { UDA_DSMI_GET_I2C_CTRL_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "I2c is busy. Please try again."
-    },
-    { UDA_DSMI_LOOPBACK_FAIL_FOR_DOWNGRADE_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "Loopback can not be operated, because the xsfp has already been auto-downgraded. "
-        "Please retry after disable the auto-downgrade switch."
-    },
-    { UDA_DSMI_CONTROL_LINK_UNREACHABLE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Control link unreachable."
-    },
-    { UDA_DSMI_CDR_NOT_SUPPORT_ERROR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Current cdr do not support this command!"
-    },
-    { UDA_DSMI_PAGE_INDEX_NOTSUPP, UDA_PRINT_LEVEL_ERR, NULL,
-        "This optical module does not support dumping on this page!"
-    },
-    { UDA_DSMI_OPTICAL_NOT_INIT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "The system is in optical module initializing, please try again later."
-    },
-    { UDA_DSMI_XSFP_FAIL_FOR_DOWNGRADE_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "Can not operate, because the xsfp has already been auto-downgraded. "
-        "Please retry after disable the auto-downgrade switch."
-    },
-    { UDA_DSMI_XSFP_ABSENT, UDA_PRINT_LEVEL_INFO, NULL,
-        "Optical module is not present."
-    },
-    { UDA_DSMI_NOT_SUPPORT_VM_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The VM does not support this command."
-    },
-    { UDA_DSMI_LINK_IS_DOWN_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Execute failed: Link status is down."
-    },
-    { UDA_DSMI_TLS_CERT_EXPIRED_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The Certificate has expired!"
-    },
-    { UDA_DSMI_DIAG_UNENABLED, UDA_PRINT_LEVEL_ERR, NULL,
-        "Diagnostic mode is not enabled, please enable it first."
-    },
-    { UDA_DSMI_GET_LOCK_FAILED, UDA_PRINT_LEVEL_ERR, NULL,
-        "Get lock failed. Please try again."
-    },
-    { UDA_TOOL_CHECK_TC_QOS_CONFIG, UDA_PRINT_LEVEL_ERR, NULL,
-        "Get invalid parameters, please check tc_qos config."
-    },
-    { UDA_TOOL_CHECK_PRIO_TC_CONFIG, UDA_PRINT_LEVEL_ERR, NULL,
-        "Get invalid parameters, please check prio_tc config."
-    },
+    {UDA_DSMI_EXE_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Command execute failed!"},
+    {UDA_DSMI_GATEWAY_NOT_PRESET_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Get gateway failed, because no gateway was preset there!"},
+    {UDA_DSMI_IPCONF_NOT_PRESET_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Get ipconf failed, because no ip was preset there!"},
+    {UDA_DSMI_DEV_GET_HEALTH_TMOUT_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Get device health status failed!"},
+    {UDA_DSMI_DEV_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The device is not exist!"},
+    {UDA_DSMI_TLS_CER_ILLEGAL_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The certificates are illegal!"},
+    {UDA_DSMI_TLS_CER_VERIFY_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Failed to verify the certificate chain, make sure the certificate chain is correct!"},
+    {UDA_DSMI_ROUTE_ROW_REACH_MAX_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Route rows reaches max! Can not add anymore!"},
+    {UDA_DSMI_CMD_UPSUPPORT_ON_OPTICAL_ERR, UDA_PRINT_LEVEL_INFO, NULL, "Command unsupported on this optical module."},
+    {UDA_DSMI_CONFIG_NUM_EXCEED_LIMIT_ERR, UDA_PRINT_LEVEL_INFO, NULL, "The number of configuration exceed the limit!"},
+    {UDA_DSMI_UPDATE_QP_UDP_SPORT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
+     "Update qp udp source port didn't take effect immediately, you can try again."},
+    {UDA_DSMI_SET_UDP_PORT_IPPAI_ERR, UDA_PRINT_LEVEL_INFO, NULL, "Set roce udp source port based on ip failed."},
+    {UDA_DSMI_GET_I2C_CTRL_ERR, UDA_PRINT_LEVEL_INFO, NULL, "I2c is busy. Please try again."},
+    {UDA_DSMI_LOOPBACK_FAIL_FOR_DOWNGRADE_ERR, UDA_PRINT_LEVEL_INFO, NULL,
+     "Loopback can not be operated, because the xsfp has already been auto-downgraded. "
+     "Please retry after disable the auto-downgrade switch."},
+    {UDA_DSMI_CONTROL_LINK_UNREACHABLE_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Control link unreachable."},
+    {UDA_DSMI_CDR_NOT_SUPPORT_ERROR, UDA_PRINT_LEVEL_ERR, NULL, "Current cdr do not support this command!"},
+    {UDA_DSMI_PAGE_INDEX_NOTSUPP, UDA_PRINT_LEVEL_ERR, NULL,
+     "This optical module does not support dumping on this page!"},
+    {UDA_DSMI_OPTICAL_NOT_INIT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
+     "The system is in optical module initializing, please try again later."},
+    {UDA_DSMI_XSFP_FAIL_FOR_DOWNGRADE_ERR, UDA_PRINT_LEVEL_INFO, NULL,
+     "Can not operate, because the xsfp has already been auto-downgraded. "
+     "Please retry after disable the auto-downgrade switch."},
+    {UDA_DSMI_XSFP_ABSENT, UDA_PRINT_LEVEL_INFO, NULL, "Optical module is not present."},
+    {UDA_DSMI_NOT_SUPPORT_VM_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The VM does not support this command."},
+    {UDA_DSMI_LINK_IS_DOWN_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Execute failed: Link status is down."},
+    {UDA_DSMI_TLS_CERT_EXPIRED_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The Certificate has expired!"},
+    {UDA_DSMI_DIAG_UNENABLED, UDA_PRINT_LEVEL_ERR, NULL, "Diagnostic mode is not enabled, please enable it first."},
+    {UDA_DSMI_GET_LOCK_FAILED, UDA_PRINT_LEVEL_ERR, NULL, "Get lock failed. Please try again."},
+    {UDA_TOOL_CHECK_TC_QOS_CONFIG, UDA_PRINT_LEVEL_ERR, NULL, "Get invalid parameters, please check tc_qos config."},
+    {UDA_TOOL_CHECK_PRIO_TC_CONFIG, UDA_PRINT_LEVEL_ERR, NULL, "Get invalid parameters, please check prio_tc config."},
 };
 
 void uda_handle_exe_err(int exe_ret)
@@ -761,108 +655,62 @@ void uda_handle_exe_err(int exe_ret)
 }
 
 struct hccn_tool_err_info g_uda_tool_err_list[] = {
-    { UDA_TOOL_SYS_WRITE_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Write configurations to config file failed. User configurations cannot be persisted!"
-        " pls check cmd run permission."
-    },
-    { UDA_TOOL_SYS_READ_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Read file failed, cmd execute failed! pls check cmd run permission."
-    },
-    { UDA_TOOL_SYS_RD_FILE_NOT_FOUND, UDA_PRINT_LEVEL_ERR, NULL,
-        "Read file failed, cmd execute failed! pls check cmd run permission."
-    },
-    { UDA_TOOL_SYS_DELETE_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Delete configurations from config file failed. User configurations cannot be persisted!"
-        " pls check cmd run permission."
-    },
-    { UDA_TOOL_SYS_FOPEN_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Open file failed, cmd execute failed! pls check the conf path or cmd run permission."
-    },
-    { UDA_TOOL_ACCESS_CONF_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The hccn.conf can't access, cmd execute failed! pls check the conf file or cmd run permission."
-    },
-    { UDA_TOOL_CONF_FILE_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The conf file can't access, cmd execute failed!"
-    },
-    { UDA_TOOL_INSUFFICIENT_FILE_SIZE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The hccn.conf has no enough space to save user configurations."
-    },
-    { UDA_TOOL_PARSE_CONF_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Parsing configurations from config file failed, pls check the config file."
-    },
-    { UDA_TOOL_SYS_BUSY_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "hccn_tool is busy, please try again."
-    },
-    { UDA_TOOL_SYS_NOT_ACCESS, UDA_PRINT_LEVEL_ERR, NULL,
-        "permission denied: pls check this cmd run permission."
-    },
-    { UDA_TOOL_CMD_UNSUPPORT_ON_PRODUCT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "The command is not supported on this product."
-    },
-    { UDA_TOOL_CMD_UNSUPPORT_ON_MEDIA_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "The command is not supported on this optical media."
-    },
-    { UDA_TOOL_CDR_IS_UPDATING_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "CDR reg data is updating, please wait a moment(30s) to get."
-    },
-    { UDA_TOOL_CDR_UPDATE_FAIL_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "CDR reg data update data fail, please retrig or exception cdr."
-    },
-    { UDA_TOOL_CDR_NOT_TRIGGERED_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "CDR reg data is not trigged, must trig at least once."
-    },
-    { UDA_TOOL_ROUTE_ALREADY_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Route already exist in routing table!"
-    },
-    { UDA_TOOL_ROUTE_NOT_EXIST_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "Route not exist in routing table, can not delete!"
-    },
-    { UDA_TOOL_USER_ABORT_CMD_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "User aborts command."
-    },
-    { UDA_TOOL_OP_NOT_SUPPORT_IPV6_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "This device does not support IPV6!"
-    },
-    { UDA_TOOL_OP_NOT_SUPPORT_BOND_ERR, UDA_PRINT_LEVEL_INFO, NULL,
-        "This device does not support bonding!"
-    },
-    { UDA_TOOL_OP_PFC_NUMS_OUT_OF_VALUE, UDA_PRINT_LEVEL_INFO, NULL,
+    {UDA_TOOL_SYS_WRITE_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Write configurations to config file failed. User configurations cannot be persisted!"
+     " pls check cmd run permission."},
+    {UDA_TOOL_SYS_READ_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Read file failed, cmd execute failed! pls check cmd run permission."},
+    {UDA_TOOL_SYS_RD_FILE_NOT_FOUND, UDA_PRINT_LEVEL_ERR, NULL,
+     "Read file failed, cmd execute failed! pls check cmd run permission."},
+    {UDA_TOOL_SYS_DELETE_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Delete configurations from config file failed. User configurations cannot be persisted!"
+     " pls check cmd run permission."},
+    {UDA_TOOL_SYS_FOPEN_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Open file failed, cmd execute failed! pls check the conf path or cmd run permission."},
+    {UDA_TOOL_ACCESS_CONF_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "The hccn.conf can't access, cmd execute failed! pls check the conf file or cmd run permission."},
+    {UDA_TOOL_CONF_FILE_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The conf file can't access, cmd execute failed!"},
+    {UDA_TOOL_INSUFFICIENT_FILE_SIZE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "The hccn.conf has no enough space to save user configurations."},
+    {UDA_TOOL_PARSE_CONF_FILE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Parsing configurations from config file failed, pls check the config file."},
+    {UDA_TOOL_SYS_BUSY_ERR, UDA_PRINT_LEVEL_INFO, NULL, "hccn_tool is busy, please try again."},
+    {UDA_TOOL_SYS_NOT_ACCESS, UDA_PRINT_LEVEL_ERR, NULL, "permission denied: pls check this cmd run permission."},
+    {UDA_TOOL_CMD_UNSUPPORT_ON_PRODUCT_ERR, UDA_PRINT_LEVEL_INFO, NULL,
+     "The command is not supported on this product."},
+    {UDA_TOOL_CMD_UNSUPPORT_ON_MEDIA_ERR, UDA_PRINT_LEVEL_INFO, NULL,
+     "The command is not supported on this optical media."},
+    {UDA_TOOL_CDR_IS_UPDATING_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "CDR reg data is updating, please wait a moment(30s) to get."},
+    {UDA_TOOL_CDR_UPDATE_FAIL_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "CDR reg data update data fail, please retrig or exception cdr."},
+    {UDA_TOOL_CDR_NOT_TRIGGERED_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "CDR reg data is not trigged, must trig at least once."},
+    {UDA_TOOL_ROUTE_ALREADY_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Route already exist in routing table!"},
+    {UDA_TOOL_ROUTE_NOT_EXIST_ERR, UDA_PRINT_LEVEL_INFO, NULL, "Route not exist in routing table, can not delete!"},
+    {UDA_TOOL_USER_ABORT_CMD_ERR, UDA_PRINT_LEVEL_INFO, NULL, "User aborts command."},
+    {UDA_TOOL_OP_NOT_SUPPORT_IPV6_ERR, UDA_PRINT_LEVEL_INFO, NULL, "This device does not support IPV6!"},
+    {UDA_TOOL_OP_NOT_SUPPORT_BOND_ERR, UDA_PRINT_LEVEL_INFO, NULL, "This device does not support bonding!"},
+    {UDA_TOOL_OP_PFC_NUMS_OUT_OF_VALUE, UDA_PRINT_LEVEL_INFO, NULL,
 #ifdef CFG_SOC_PLATFORM_CLOUD_V2
-        "The number of pfc priority queues exceeds the maximum value(4)."
+     "The number of pfc priority queues exceeds the maximum value(4)."
 #else
-        "The number of pfc priority queues exceeds the maximum value(8)."
+     "The number of pfc priority queues exceeds the maximum value(8)."
 #endif
     },
-    { UDA_TOOL_GATEWAY_NO_IP_CONF_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Unable to configure gateway, because ip is not configured!"
-    },
-    { UDA_TOOL_MTU_TOO_SMALL_FOR_IPV6_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Unable to configure IPV6 address, because mtu is less than 1280!"
-    },
-    { UDA_TOOL_IP_ROUTE_TABLE_ALREADY_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "IP route table already exists."
-    },
-    { UDA_TOOL_HCCS_PING_RESOURCE_BUSY, UDA_PRINT_LEVEL_ERR, NULL,
-        "The device is occupied. Please try again later."
-    },
-    { UDA_TOOL_CONF_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The confuguraion does not exist! Please preset firstly!"
-    },
-    { UDA_TOOL_CONF_ALREADY_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "The configuraion already exist!"
-    },
-    { UDA_TOOL_IP_MISMATCH_MASK_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Inconsistent address and mask!"
-    },
-    { UDA_TOOL_COFNIG_DEFAULT_ROUTE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Can not add or delete default route! Please use hccn_tool gateway cfg cmd!"
-    },
-    { UDA_TOOL_ROUTE_TABLE_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "FIB table does not exist!"
-    },
-    { UDA_TOOL_COFNIG_BROAD_ADDRESS_ERR, UDA_PRINT_LEVEL_ERR, NULL,
-        "Can not config broadcast address!"
-    },
+    {UDA_TOOL_GATEWAY_NO_IP_CONF_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Unable to configure gateway, because ip is not configured!"},
+    {UDA_TOOL_MTU_TOO_SMALL_FOR_IPV6_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Unable to configure IPV6 address, because mtu is less than 1280!"},
+    {UDA_TOOL_IP_ROUTE_TABLE_ALREADY_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "IP route table already exists."},
+    {UDA_TOOL_HCCS_PING_RESOURCE_BUSY, UDA_PRINT_LEVEL_ERR, NULL, "The device is occupied. Please try again later."},
+    {UDA_TOOL_CONF_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The confuguraion does not exist! Please preset firstly!"},
+    {UDA_TOOL_CONF_ALREADY_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "The configuraion already exist!"},
+    {UDA_TOOL_IP_MISMATCH_MASK_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Inconsistent address and mask!"},
+    {UDA_TOOL_COFNIG_DEFAULT_ROUTE_ERR, UDA_PRINT_LEVEL_ERR, NULL,
+     "Can not add or delete default route! Please use hccn_tool gateway cfg cmd!"},
+    {UDA_TOOL_ROUTE_TABLE_NOT_EXIST_ERR, UDA_PRINT_LEVEL_ERR, NULL, "FIB table does not exist!"},
+    {UDA_TOOL_COFNIG_BROAD_ADDRESS_ERR, UDA_PRINT_LEVEL_ERR, NULL, "Can not config broadcast address!"},
 };
 
 void uda_handle_err_comm(int exe_ret, struct tool_param *param, struct hccn_tool_err_info *err_list, unsigned int size)
@@ -994,22 +842,22 @@ STATIC int tool_parse_dev_para_for_host(char **argv, struct tool_param *param)
         roce_err("HCCN get invalid phy_id. (tmp_phy_id=%d)", tmp_phy_id);
         return UDA_MAJOR_CMD_DEV_ID_ERR;
     }
-    param->phy_id = 0;      // not use phy_id in host, set default value 0
-    param->logic_id = 0;    // not use logic_id in host, set default value 0
+    param->phy_id = 0;   // not use phy_id in host, set default value 0
+    param->logic_id = 0; // not use logic_id in host, set default value 0
     return 0;
 }
 
 STATIC int cmd_attr_check(hccn_cmd_attr attr, struct cmd_info *cmd_info)
 {
     switch (attr) {
-        case UDA_DEV_CMD:  // device cmd -i
+        case UDA_DEV_CMD: // device cmd -i
             if (strncmp(cmd_info->attr, "-i", strlen("-i") + 1)) {
-                return  UDA_MAJOR_CMD_TYPE_ERR;
+                return UDA_MAJOR_CMD_TYPE_ERR;
             }
             break;
-        case UDA_GLOBAL_CMD:  // global cmd -a
+        case UDA_GLOBAL_CMD: // global cmd -a
             if (strncmp(cmd_info->attr, "-a", strlen("-a") + 1)) {
-                return  UDA_MAJOR_CMD_TYPE_ERR;
+                return UDA_MAJOR_CMD_TYPE_ERR;
             }
             break;
         default:
@@ -1080,13 +928,13 @@ STATIC int major_cmd_parse(int argc, char **argv, struct tool_param *param, hccn
                 continue;
             }
 
-            if ((strncmp(option, option_input, len) == 0) && ((option_input)[len] == 0) &&
-                (j == attr_index) && (cmd_attr_check(attr, main_cmd_info))) {
+            if ((strncmp(option, option_input, len) == 0) && ((option_input)[len] == 0) && (j == attr_index) &&
+                (cmd_attr_check(attr, main_cmd_info))) {
                 continue;
             }
 
-            if ((strncmp(option, option_input, len) == 0) && ((option_input)[len] == 0) &&
-                (j == attr_index) && (!cmd_attr_check(attr, main_cmd_info))) {
+            if ((strncmp(option, option_input, len) == 0) && ((option_input)[len] == 0) && (j == attr_index) &&
+                (!cmd_attr_check(attr, main_cmd_info))) {
                 param->cmd_index = i;
                 param->cmd_major_offset = j + 1;
                 param->argc = argc;
@@ -1108,9 +956,9 @@ STATIC int len_valid(int argc, char *argv[])
     if ((argc <= NO_PARAM) || (argc >= MAX_PARAM)) {
         roce_err("Param num error. (argc=%d)", argc);
         /*
-        * cmd length check failed while parse major cmd, didn't get cmd index so far,
-        * so return invalid major cmd error here insted of cmd count err.
-        */
+         * cmd length check failed while parse major cmd, didn't get cmd index so far,
+         * so return invalid major cmd error here insted of cmd count err.
+         */
         return UDA_MAJOR_CMD_NUM_ERR;
     }
     for (i = 0; i < argc; ++i) {
@@ -1227,60 +1075,232 @@ struct check_element {
 };
 
 static struct check_element check_list[] = {
-    { "-ip", "address", 5, },
-    { "-ip", "netmask", 7, },
-    { "-ip", "ipv6_address", 6},
-    { "-ip", "prefix_length", 8},
-    { "-gateway", "gateway", 5, },
-    { "-gateway", "ipv6_gateway", 6},
-    { "-netdetect", "address", 5, },
-    { "-netdetect", "ipv6_address", 6},
-    { "-mac", "mac", 5, },
-    { "-tls", "path", 5, },
-    { "-tls", "pri", 7, },
-    { "-tls", "pub", 9, },
-    { "-tls", "ca1", 11, },
-    { "-tls", "ca2", 13, },
-    { "-tls", "ca3", 15, },
-    { "-tls", "ca4", 17, },
-    { "-tls", "ca5", 19, },
-    { "-tls", "ca6", 21, },
-    { "-tls", "ca7", 23, },
-    { "-tls", "ca8", 25, },
-    { "-tls", "ca9", 27, },
-    { "-tls", "ca10", 29, },
-    { "-tls", "ca11", 31, },
-    { "-tls", "ca12", 33, },
-    { "-tls", "ca13", 35, },
-    { "-tls", "ca14", 37, },
-    { "-tls", "crl", -1, },
-    { "-envelope", "path", 5, },
-    { "-envelope", "pri", 7, },
-    { "-envelope", "pub", 9, },
-    { "-arp", "dev", -1, },
-    { "-arp", "ip", -1, },
-    { "-arp", "mac", -1, },
-    { "-route", "address", 5, },
-    { "-route", "netmask", 7, },
-    { "-route", "gateway", 9, },
-    { "-ip_rule", "dir", -1, },
-    { "-ip_rule", "ip", -1, },
-    { "-ip_rule", "table", -1, },
-    { "-ip_route", "ip", -1, },
-    { "-ip_route", "ip_mask", -1, },
-    { "-ip_route", "via", -1, },
-    { "-ip_route", "dev", -1, },
-    { "-ip_route", "table", -1, },
-    { "-route", "ipv6_address", 6, },
-    { "-route", "prefix_length", 8, },
-    { "-route", "next_address", 10, },
-    { "-neigh", "dev", 6},
-    { "-neigh", "ipv6_address", 8},
-    { "-neigh", "mac", 10},
-    { "-ping", "ipv6_address", 6},
-    { "-ping", "address", 5},
-    { "-traceroute", "-d", -1},
-    { "-roce_test", "address", -1},
+    {
+        "-ip",
+        "address",
+        5,
+    },
+    {
+        "-ip",
+        "netmask",
+        7,
+    },
+    {"-ip", "ipv6_address", 6},
+    {"-ip", "prefix_length", 8},
+    {
+        "-gateway",
+        "gateway",
+        5,
+    },
+    {"-gateway", "ipv6_gateway", 6},
+    {
+        "-netdetect",
+        "address",
+        5,
+    },
+    {"-netdetect", "ipv6_address", 6},
+    {
+        "-mac",
+        "mac",
+        5,
+    },
+    {
+        "-tls",
+        "path",
+        5,
+    },
+    {
+        "-tls",
+        "pri",
+        7,
+    },
+    {
+        "-tls",
+        "pub",
+        9,
+    },
+    {
+        "-tls",
+        "ca1",
+        11,
+    },
+    {
+        "-tls",
+        "ca2",
+        13,
+    },
+    {
+        "-tls",
+        "ca3",
+        15,
+    },
+    {
+        "-tls",
+        "ca4",
+        17,
+    },
+    {
+        "-tls",
+        "ca5",
+        19,
+    },
+    {
+        "-tls",
+        "ca6",
+        21,
+    },
+    {
+        "-tls",
+        "ca7",
+        23,
+    },
+    {
+        "-tls",
+        "ca8",
+        25,
+    },
+    {
+        "-tls",
+        "ca9",
+        27,
+    },
+    {
+        "-tls",
+        "ca10",
+        29,
+    },
+    {
+        "-tls",
+        "ca11",
+        31,
+    },
+    {
+        "-tls",
+        "ca12",
+        33,
+    },
+    {
+        "-tls",
+        "ca13",
+        35,
+    },
+    {
+        "-tls",
+        "ca14",
+        37,
+    },
+    {
+        "-tls",
+        "crl",
+        -1,
+    },
+    {
+        "-envelope",
+        "path",
+        5,
+    },
+    {
+        "-envelope",
+        "pri",
+        7,
+    },
+    {
+        "-envelope",
+        "pub",
+        9,
+    },
+    {
+        "-arp",
+        "dev",
+        -1,
+    },
+    {
+        "-arp",
+        "ip",
+        -1,
+    },
+    {
+        "-arp",
+        "mac",
+        -1,
+    },
+    {
+        "-route",
+        "address",
+        5,
+    },
+    {
+        "-route",
+        "netmask",
+        7,
+    },
+    {
+        "-route",
+        "gateway",
+        9,
+    },
+    {
+        "-ip_rule",
+        "dir",
+        -1,
+    },
+    {
+        "-ip_rule",
+        "ip",
+        -1,
+    },
+    {
+        "-ip_rule",
+        "table",
+        -1,
+    },
+    {
+        "-ip_route",
+        "ip",
+        -1,
+    },
+    {
+        "-ip_route",
+        "ip_mask",
+        -1,
+    },
+    {
+        "-ip_route",
+        "via",
+        -1,
+    },
+    {
+        "-ip_route",
+        "dev",
+        -1,
+    },
+    {
+        "-ip_route",
+        "table",
+        -1,
+    },
+    {
+        "-route",
+        "ipv6_address",
+        6,
+    },
+    {
+        "-route",
+        "prefix_length",
+        8,
+    },
+    {
+        "-route",
+        "next_address",
+        10,
+    },
+    {"-neigh", "dev", 6},
+    {"-neigh", "ipv6_address", 8},
+    {"-neigh", "mac", 10},
+    {"-ping", "ipv6_address", 6},
+    {"-ping", "address", 5},
+    {"-traceroute", "-d", -1},
+    {"-roce_test", "address", -1},
 };
 
 // 辅助函数：检查下一个参数是否是 "recovery" 或 "status"
@@ -1300,8 +1320,7 @@ STATIC bool hccn_is_cmd_recovery_type(int argc, char *argv[])
 {
     for (int i = 0; i < argc; i++) {
         // 检查当前参数是否等于 "-cfg"
-        if (strncmp(argv[i], CFG_OPTION, CFG_OPTION_LEN) == 0 &&
-            strnlen(argv[i], CFG_OPTION_LEN) == CFG_OPTION_LEN) {
+        if (strncmp(argv[i], CFG_OPTION, CFG_OPTION_LEN) == 0 && strnlen(argv[i], CFG_OPTION_LEN) == CFG_OPTION_LEN) {
             // 确保下一个参数存在，并检查其值
             if ((i + 1) < argc) {
                 return check_next_argument(argv[i + 1]);
@@ -1412,7 +1431,7 @@ bool check_cmd_is_set_type(int argc, char **argv)
     for (i = 0; i < argc; i++) {
         if (strcmp(argv[i], "-g") == 0) {
             if (check_config_list(argc, argv, set_cmd_config_list, config_size)) {
-                return true;  // 包含-g的特殊设置类命令
+                return true; // 包含-g的特殊设置类命令
             }
             return false;
         }
@@ -1574,7 +1593,6 @@ int parse_cmd(int argc, char **argv, struct tool_param *param)
     return ret;
 }
 
-
 void record_result_fail_to_log(int argc, char *argv[], int ret)
 {
     int res;
@@ -1613,4 +1631,3 @@ void record_result_success_to_log(bool get_cmd_flag, int argc, char *argv[])
         LOG_PROMPT("hccn tool execution succeed!");
     }
 }
-

@@ -8,23 +8,27 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 
-#include "file_opt.h"
+#include <sys/stat.h>
+#include <sys/file.h>
 #include <limits.h>
 #include <errno.h>
-#include <unistd.h>
+#include <sys/types.h>
 #include "securec.h"
 #include "user_log.h"
-
-#ifndef CRYPT_LLT
-#define STATIC static
-#else
-#define STATIC
+#include "file_opt.h"
+#ifndef EXPORT_FUNCTION
+#define EXPORT_FUNCTION __attribute__((visibility("default")))
 #endif
 
-STATIC int ReadFileToBufCheckParam(const char *path, const char *content, const unsigned int *contentLen)
+#ifndef STATIC
+#define STATIC static
+#endif
+
+static int read_file_to_buf_check_param(const char *path, const char *content, unsigned int *content_len)
 {
-    if (path == NULL || content == NULL || contentLen == NULL) {
-        roce_err("path or conf_path or content_len is NULL, invalid");
+    if (path == NULL || content == NULL || content_len == NULL) {
+        roce_err("path[%d] or conf_path[%d] or content_len[%d]is NULL, invalid", (path == NULL), (content == NULL),
+                 (content_len == NULL));
         return -EINVAL;
     }
 
@@ -36,21 +40,20 @@ STATIC int ReadFileToBufCheckParam(const char *path, const char *content, const 
     return 0;
 }
 
-int ReadFileToBuf(const char *path, char *content, unsigned int *contentLen)
+int ReadFileToBuf(const char *path, char *content, unsigned int *content_len)
 {
-    size_t len;
-    long tempLen;
-    int ret, retVal;
-    FILE *readFile = NULL;
-    char realConfPath[PATH_MAX + 1] = {0}; // lint !e813
+    int ret, ret_val;
+    int len;
+    FILE *read_file = NULL;
+    char real_conf_path[PATH_MAX + 1] = {0}; // lint !e813
 
-    ret = ReadFileToBufCheckParam(path, content, contentLen);
+    ret = read_file_to_buf_check_param(path, content, content_len);
     if (ret) {
         roce_err("read_file_to_buf_check_param failed, ret[%d]", ret);
         return ret;
     }
 
-    if (realpath(path, realConfPath) == NULL) {
+    if (realpath(path, real_conf_path) == NULL) {
         ret = -errno;
         if (ret != -ENOENT) {
             roce_err("conf_path[%s] is invalid, err[%d]", path, ret);
@@ -58,71 +61,53 @@ int ReadFileToBuf(const char *path, char *content, unsigned int *contentLen)
         return ret;
     }
 
-    readFile = fopen(realConfPath, "r");
-    if (readFile == NULL) {
+    read_file = fopen(real_conf_path, "r");
+    if (read_file == NULL) {
         roce_err("read_file is NULL, invalid");
         return -EINVAL;
     }
 
-    ret = fseek(readFile, 0, SEEK_END);
+    ret = fseek(read_file, 0, SEEK_END);
     if (ret < 0) {
         roce_err("fseek failed with error:%d", errno);
         goto out;
     }
 
-    tempLen = ftell(readFile);
-    if (tempLen <= 0 || tempLen > (int)*contentLen || tempLen > INT_MAX) {
+    len = ftell(read_file);
+    if (len <= 0 || len > (int)*content_len) {
         ret = -EINVAL;
-        roce_err("ftell failed with error:%d, tempLen=%ld, contentLen[%u]", errno, tempLen, *contentLen);
+        roce_err("ftell failed with error:%d, len=%d, content_len[%u]", errno, len, *content_len);
         goto out;
     }
 
-    len = (size_t)tempLen;
-
-    rewind(readFile);
-    ret = (int)fread((void *)content, len, 1, readFile); /* read a buf which size is len */
+    rewind(read_file);
+    ret = (int)fread((void *)content, len, 1, read_file); /* read a buf which size is len */
     if (ret != 1) {
-        roce_err("fread failed ret:%d, error:%d, ferror(fp):%d", ret, errno, ferror(readFile));
+        roce_err("fread failed ret:%d, error:%d, ferror(fp):%d", ret, errno, ferror(read_file));
         ret = -EINVAL;
         goto out;
     }
     ret = 0;
-    *contentLen = (unsigned int)len;
+    *content_len = len;
 out:
-    retVal = fclose(readFile);
-    if (retVal) {
-        roce_warn("fclose unsuccessful, retVal:%d, errno:%d", retVal, errno);
+    ret_val = fclose(read_file);
+    if (ret_val) {
+        roce_warn("fclose fail, ret_val:%d, errno:%d", ret_val, errno);
     }
 
     return ret;
 }
 
-STATIC void CheckFile(const char *file)
+int WriteBufToFile(const unsigned char *buf, unsigned int buf_len, const char *file, mode_t mode)
 {
-    int ret;
-
-    if (access(file, F_OK) == FILE_EXIST) {
-        ret = remove(file);
-        roce_run_info("file %s exists, should remove it, ret:%d, errno:%d", file, ret, errno);
-    } else {
-        ret = errno;
-        if (ret != ENOENT) {
-            roce_run_info("access file %s invalid, errno:%d", file, ret);
-        }
-    }
-}
-
-int WriteBufToFile(const unsigned char *buf, unsigned int bufLen, const char *file, mode_t mode)
-{
-    int ret, retVal;
+    int ret, ret_val;
     int fd = -1;
 
     if (buf == NULL || file == NULL) {
-        roce_err("buf or file is NULL, invalid!");
+        roce_err("buf[%d] or file[%d] is NULL, invalid", (buf == NULL), (file == NULL));
         return -EINVAL;
     }
 
-    CheckFile(file);
     fd = creat(file, mode);
     if (fd < 0) {
         ret = -errno;
@@ -130,13 +115,13 @@ int WriteBufToFile(const unsigned char *buf, unsigned int bufLen, const char *fi
         return ret;
     }
 
-    ret = (int)write(fd, buf, bufLen);
-    if (ret != (int)bufLen) {
-        roce_err("write file %s failed %d, bufLen:%u", file, ret, bufLen);
+    ret = write(fd, buf, buf_len);
+    if (ret != (int)buf_len) {
+        roce_err("write file %s failed %d, buf_len:%u", file, ret, buf_len);
         ret = -errno;
         do {
-            retVal = close(fd);
-        } while ((retVal < 0) && (errno == EINTR));
+            ret_val = close(fd);
+        } while ((ret_val < 0) && (errno == EINTR));
         RemoveFile(file);
         return ret;
     } else {
@@ -144,15 +129,14 @@ int WriteBufToFile(const unsigned char *buf, unsigned int bufLen, const char *fi
     }
 
     do {
-        retVal = close(fd);
-    } while ((retVal < 0) && (errno == EINTR));
+        ret_val = close(fd);
+    } while ((ret_val < 0) && (errno == EINTR));
 
     fd = -1;
 
     ret = chmod(file, mode);
     if (ret != 0) {
-        roce_err("file[%s] chmod failed, errno: %d.", file, ret);
-        RemoveFile(file);
+        roce_err("file[%s] chmod fail, errno: %d.", file, ret);
     }
     return ret;
 }
@@ -175,6 +159,154 @@ void RemoveFile(const char *file)
         }
     }
     return;
+}
+
+int check_file_path(const char *path, mode_t mode)
+{
+    int ret;
+    char real_conf_path[PATH_MAX + 1] = {0}; // lint !e813
+
+    if (path == NULL) {
+        roce_err("path is NULL");
+        return -EINVAL;
+    }
+
+    if (strlen(path) > PATH_MAX) {
+        roce_err("path_len[%lu] > [%d](PATH_MAX)", strlen(path), PATH_MAX);
+        return -EINVAL;
+    }
+
+    if (realpath(path, real_conf_path) == NULL) {
+        ret = -errno;
+        if (ret == -ENOENT) {
+            roce_warn("path[%s] is not exist, real_path[%s]", path, real_conf_path);
+            ret = mkdir(real_conf_path, mode);
+            if (ret) {
+                roce_err("mkdir real_conf_path[%s] failed, ret[%d]", real_conf_path, ret);
+                return ret;
+            }
+            ret = chmod(real_conf_path, mode);
+            if (ret != 0) {
+                roce_err("file[%s] chmod fail, errno: %d.", real_conf_path, ret);
+            }
+            return ret;
+        }
+
+        roce_err("path[%s] is invalid, err[%d]", path, ret);
+        return ret;
+    }
+
+    return 0;
+}
+
+void close_fd_security(int fd)
+{
+    int ret;
+    int err_no = -1;
+
+    do {
+        ret = close(fd);
+        if (ret < 0) {
+            err_no = errno;
+            if (err_no != EINTR) {
+                roce_err("close fd[%d] failed, ret:%d, err_no[%d]", fd, ret, err_no);
+                return;
+            }
+        }
+    } while ((ret < 0) && (err_no == EINTR));
+
+    return;
+}
+
+int get_file_lock(const char *path, int *lock_fd)
+{
+    int ret, err;
+    int fd = -1;
+
+    if (lock_fd == NULL || path == NULL) {
+        roce_err("lock_fd[%d] is NULL or path[%d] is NULL", (lock_fd == NULL), (path == NULL));
+        return -EINVAL;
+    }
+
+    if (strlen(path) > PATH_MAX) {
+        roce_err("path_len[%lu] > [%d](PATH_MAX)", strlen(path), PATH_MAX);
+        return -EINVAL;
+    }
+
+    fd = open(path, O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
+    if (fd == -1) {
+        ret = -errno;
+        roce_err("open path[%s] failed, ret[%d]", path, ret);
+        return ret;
+    }
+
+    ret = flock(fd, LOCK_EX | LOCK_NB);
+    if (ret) {
+        err = -errno;
+        close_fd_security(fd);
+        if (err == -EWOULDBLOCK) {
+            return -EBUSY;
+        }
+        roce_err("lock fd[%d] failed, err[%d]", fd, err);
+        return err;
+    }
+
+    *lock_fd = fd;
+    return 0;
+}
+
+int release_file_lock(int lock_fd, const char *lock_file_path)
+{
+    int ret, err;
+
+    if (lock_fd < 0) {
+        roce_err("invalid lock_fd[%d]", lock_fd);
+        return -EINVAL;
+    }
+
+    ret = flock(lock_fd, LOCK_UN);
+    if (ret) {
+        err = -errno;
+        roce_err("release lock fd[%d] failed, err[%d]", lock_fd, err);
+        close_fd_security(lock_fd);
+        return err;
+    }
+
+    close_fd_security(lock_fd);
+
+    RemoveFile(lock_file_path);
+    return 0;
+}
+
+static __attribute__((unused)) int ReadFileToBufCheckParam(const char *path, const char *content,
+                                                           const unsigned int *contentLen)
+{
+    if (path == NULL || content == NULL || contentLen == NULL) {
+        roce_err("path or conf_path or content_len is NULL, invalid");
+        return -EINVAL;
+    }
+
+    if (strlen(path) > PATH_MAX) {
+        roce_err("path_len[%lu] > [%d](PATH_MAX)", strlen(path), PATH_MAX);
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+static __attribute__((unused)) void CheckFile(const char *file)
+{
+    int ret;
+
+    if (access(file, F_OK) == FILE_EXIST) {
+        ret = remove(file);
+        roce_run_info("file %s exists, should remove it, ret:%d, errno:%d", file, ret, errno);
+    } else {
+        ret = errno;
+        if (ret != ENOENT) {
+            roce_run_info("access file %s invalid, errno:%d", file, ret);
+        }
+    }
 }
 
 int CheckFilePath(const char *path, mode_t mode)
@@ -294,7 +426,7 @@ int ReleaseFileLock(int lockFd, const char *lockFilePath)
     return 0;
 }
 
-STATIC int CfgInnerReadConfByfd(FILE *fp, const char *confName, char *confValue, unsigned int len)
+static int CfgInnerReadConfByfd(FILE *fp, const char *confName, char *confValue, unsigned int len)
 {
     int ret = FILE_OPT_SYS_RD_FILE_NOT_FOUND;
     char *lineBuf = NULL;
@@ -341,7 +473,7 @@ out:
     return ret;
 }
 
-STATIC int CfgInnerReadConf(const char *confPath, const char *confName, char *confValue, unsigned int len)
+static int CfgInnerReadConf(const char *confPath, const char *confName, char *confValue, unsigned int len)
 {
     char realConfPath[PATH_MAX + 1] = {0}; // lint !e813
     int ret, retVal;
@@ -382,7 +514,8 @@ out:
     return ret;
 }
 
-int FileReadCfg(const char *filePath, int devId, const char *confName, char *confValue, unsigned int len)
+EXPORT_FUNCTION int FileReadCfg(const char *filePath, int devId, const char *confName, char *confValue,
+                                unsigned int len)
 {
     char conf[CONLINE_LEN] = {0};
     int ret;

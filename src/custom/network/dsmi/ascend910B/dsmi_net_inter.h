@@ -14,26 +14,10 @@
 #include <stdbool.h>
 #include "dsmi_network_interface.h"
 
-/* the num of ds_port_stat_info pkt stat items */
-#define ETH_PKT_STAT_NUM    28
-#define NIC_PKT_STAT_NUM    4
-#define ROCE_PKT_STAT_NUM   14
-
-// supernodes ping reply
-#define PING_PACKET_NUM_MAX 1000
-#define TASK_WAIT_MAX_TIME 60
-#define ARGC_NUM_10 10
-#define STR_TO_INT_TEN 10
-
 struct prbs_adapt_mode_info {
     unsigned int mode;
     unsigned int master_flag; /* 主从DIE标记 */
 };
-
-typedef struct {
-    hccs_ping_reply_info info;
-    bool completed;
-} hccs_ping_reply_info_ext;
 
 enum ds_net_opcode_type_ext {
     DS_MIN_CMD_EXT = 0x0080,
@@ -123,7 +107,7 @@ enum ds_net_opcode_type_ext {
     DS_SET_MULTI_ROCE_PORTS = 0x0139,
     DS_GET_MULTI_ROCE_PORTS = 0x013A,
     DS_GET_HUYANG_FMEA = 0x013B,
-    DS_GET_SCDR_ESD_STATUS  = 0x013C,
+    DS_GET_SCDR_ESD_STATUS = 0x013C,
     DS_SET_DIAGNOSTIC_MODE = 0x013D,
     DS_GET_DIAGNOSTIC_MODE = 0x013E,
     DS_SET_DIAGNOSTIC_I2C_ACCESS = 0x013F,
@@ -140,8 +124,20 @@ enum ds_net_opcode_type_ext {
     DS_MAX_CMD_EXT,
 };
 
+typedef struct {
+    hccs_ping_reply_info info;
+    bool completed;
+} hccs_ping_reply_info_ext;
+
+#define PING_PACKET_NUM_MAX 1000
+
+#define TASK_WAIT_MAX_TIME 60
+
+#define ARGC_NUM_10 10
+
+#define STR_TO_INT_TEN 10
 int dsmi_del_default_gateway_address(int logic_id, int port, unsigned int gateway, bool is_gateway_on_eth);
 int dsmi_get_netdev_link(int logic_id, int port, int *link);
 int dsmi_clear_netdev_stat(int logic_id, int port);
-int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag);
+
 #endif
