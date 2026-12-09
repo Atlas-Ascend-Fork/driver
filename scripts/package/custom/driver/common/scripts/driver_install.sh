@@ -51,6 +51,10 @@ install_path_should_belong_to_root() {
                 while true
                 do
                     read yn
+                    if [ $? -ne 0 ]; then
+                        drvEcho "[ERROR]ERR_NO:0x0002;ERR_DES:EOF on stdin, stop!"
+                        return 1
+                    fi
                     if [ "$yn" = n ]; then
                         echo "Stop installation!"
                         return 1
@@ -720,6 +724,10 @@ if [ -f ${installInfo} ]; then
                 while true
                 do
                     read yn
+                    if [ $? -ne 0 ]; then
+                        drvEcho "[ERROR]ERR_NO:0x0002;ERR_DES:EOF on stdin, stop!"
+                        exitLog 1
+                    fi
                     if [ "$yn"x = nx ]; then
                         drvEcho "[INFO]installation Stoped!"
                         exitLog 0;

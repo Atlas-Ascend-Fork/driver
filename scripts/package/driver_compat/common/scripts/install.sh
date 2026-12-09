@@ -141,6 +141,10 @@ clean_before_reinstall() {
     fi
     while true; do
       read yn
+      if [ $? -ne 0 ]; then
+          logandprint "[ERROR]ERR_NO:0x0002;ERR_DES:EOF on stdin, stop!"
+          exit 1
+      fi
       if [ "$yn" = "n" ]; then
         logandprint "[INFO]: Exit to install Driver-compat."
         exitlog
@@ -274,6 +278,10 @@ interact_pre_check() {
       logandprint "[WARNING]: Precheck of Driver-compat execute failed! do you want to continue install?  [y/n] "
       while true; do
         read yn
+        if [ $? -ne 0 ]; then
+          echo "[ERROR]ERR_NO:0x0002;ERR_DES:EOF on stdin, stop!"
+          exit 1
+        fi
         if [ "$yn" = "n" ]; then
           echo "stop install Driver-compat!"
           exit 1

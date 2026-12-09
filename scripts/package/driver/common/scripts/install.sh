@@ -953,11 +953,15 @@ readYesOrNoFromTerminal() {
     while true
     do
         read yn
+        if [ $? -ne 0 ]; then
+            drvEcho "[ERROR]ERR_NO:0x0002;ERR_DES:EOF on stdin, stop!"
+            exitLog 1
+        fi
         if [ "$yn" = n ]; then
             drvEcho "[INFO]Stop installation!"
-            exitLog 0;
+            exitLog 0
         elif [ "$yn" = y ]; then
-            break;
+            break
         else
             drvEcho "[ERROR]ERR_NO:0x0002;ERR_DES:input error, please input again!"
         fi
