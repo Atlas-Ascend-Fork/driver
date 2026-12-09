@@ -1052,7 +1052,7 @@ int dcmi_stop_hccsping_mesh(int card_id, int device_id, int port_id, unsigned in
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
 
-    if (task_id < 0 || task_id > MAX_TASK_ID) {
+    if (task_id > MAX_TASK_ID) {
         gplog(LOG_ERR, "task_id %u is invalid.", task_id);
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
