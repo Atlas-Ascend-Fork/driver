@@ -83,7 +83,7 @@ output/lib/libadp_mlx.so
 Copy the build output to the `ibv_extend` driver search path (typically `/usr/local/lib64` or `/usr/lib64`):
 
 ```bash
-cp output/lib/libadp_mlx.so /usr/local/lib64/
+cp -a output/lib/* /usr/local/lib64/
 ldconfig
 ```
 

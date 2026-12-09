@@ -83,7 +83,7 @@ output/lib/libadp_mlx.so
 将编译产物复制到 `ibv_extend` 的驱动搜索路径（通常为 `/usr/local/lib64` 或 `/usr/lib64`）：
 
 ```bash
-cp output/lib/libadp_mlx.so /usr/local/lib64/
+cp -a output/lib/* /usr/local/lib64/
 ldconfig
 ```
 
