@@ -439,16 +439,24 @@ check_package_mix() {
     if command -v dpkg &> /dev/null; then
         uninstall_deb_sph
         uninstall_deb_mami
-        package_name=$(dpkg -l | grep -E 'atlas.*driver|ascend.*driver|alan.*driver' | grep -v 'sph'| awk '{print $2}')
-        install_status=$(dpkg -l | grep -E 'atlas.*driver|ascend.*driver|alan.*driver' | grep -v 'sph' | awk '{print $1}')
-        if [ -n "$package_name" ] && [ ${install_status} = "ii" ]; then
-            drvEcho "[INFO]This environment has installed deb package $package_name, and it will now be uninstalled."
-            dpkg -r $package_name
-            ret=$?
-            if [ ${ret} -ne 0 ]; then
-                drvEcho "[WARNING]Driver uninstall failed, details in ${logFile}."
-                return
-            fi
+        local pkg_info_list
+        pkg_info_list=$(dpkg -l | grep -E 'atlas.*driver|ascend.*driver|alan.*driver' | grep -v 'sph' | awk '{print $1, $2}')
+        if [[ -n "$pkg_info_list" ]]; then
+            echo "$pkg_info_list" | while read -r status pkg_name; do
+                if [[ "$status" == "ii" ]]; then
+                    drvEcho "[INFO]This environment has installed deb package $pkg_name, and it will now be uninstalled."
+                    log "[INFO]This environment has installed deb package $pkg_name, and it will now be uninstalled."
+                    if ! dpkg -r "$pkg_name"; then
+                        drvEcho "[WARNING]Driver uninstall failed, details in ${logFile}."
+                        log "[WARNING]Driver uninstall failed."
+                    fi
+                elif [[ "$status" == "ic" ]]; then
+                    log "[INFO]Found residual config for package: $pkg_name, and it will now be purged."
+                    if ! dpkg --purge "$pkg_name"; then
+                        log "[WARNING]Failed to purge residual config for: $pkg_name, details in ${logFile}."
+                    fi
+                fi
+            done
         fi
     fi
     if command -v rpm &> /dev/null; then

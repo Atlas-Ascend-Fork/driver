@@ -292,6 +292,38 @@ clean_white_proc_cfg() {
     fi
 }
 
+init_signature_configuration() {
+ 
+    if [ ! -d "/var/asdrv" ]; then
+        mkdir -p /var/asdrv
+        chmod 750 /var/asdrv
+    fi
+ 
+    devids=({0..63} {100..1123})
+    for devid in "${devids[@]}"; do
+       if [ ! -f "/var/asdrv/dev${devid}/device-sw-plugin/verify/flag" ];then
+           mkdir -p /var/asdrv/dev${devid}
+           chmod 750 /var/asdrv/dev${devid}
+ 
+           mkdir -p /var/asdrv/dev${devid}/device-sw-plugin
+           chmod 750 /var/asdrv/dev${devid}/device-sw-plugin
+ 
+           mkdir -p /var/asdrv/dev${devid}/device-sw-plugin/verify
+           chmod 750 /var/asdrv/dev${devid}/device-sw-plugin/verify
+ 
+		   echo "verify_flag=5" > "/var/asdrv/dev${devid}/device-sw-plugin/verify/flag";
+           touch "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+		   chmod 640 "/var/asdrv/dev${devid}/device-sw-plugin/verify/flag";
+           chmod 640 "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+        fi  
+ 
+       if [ ! -f "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate" ];then
+           touch "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+           chmod 640 "/var/asdrv/dev${devid}/device-sw-plugin/verify/user-certificate";
+        fi 
+    done
+}
+
 servers_start() {
     clean_servers_log
     clean_white_proc_cfg
@@ -336,6 +368,8 @@ servers_start() {
             fi
         fi
     fi
+
+    init_signature_configuration
 
     return 0
 }

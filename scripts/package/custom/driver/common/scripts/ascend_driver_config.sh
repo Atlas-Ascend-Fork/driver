@@ -107,7 +107,7 @@ init_install_param() {
     KMS_INIT_EXEC_PATH="${TARGET_DIR}/driver/script/${ASCEND_DRIVER_SETUP_SCRIPT}"
 }
 
-get_kmsagent_config() {
+get_kmsagent_enable_config() {
     local kms_config_txt=`grep -r "${KMSAGENT_CONFIG_ITEM}=" "${ASCEND_DRIVER_CFG_FILE}" | cut -d"=" -f2-`
     if [ "${kms_config_txt}X" = "enableX" ];then
         return 0
@@ -115,9 +115,9 @@ get_kmsagent_config() {
     return 1
 }
 
-update_kmsagent_config() {
+update_kmsagent_enable_config() {
     local kms_enable="disable"
-    get_kmsagent_config
+    get_kmsagent_enable_config
     if [ $? -eq 0 ];then
         kms_enable="enable"
     fi
@@ -139,14 +139,16 @@ update_kmsagent_config() {
 }
 
 servers_enable() {
+    local process_name=${MODULE_KMSAGENT_EXEC}
+    local ret
     init_install_param
-    servers_start $MODULE_KMSAGENT_EXEC $MODULE_KMSAGENT_WDIR
-    if [ $? -ne 0 ]; then
-        update_kmsagent_config "disable"
+    servers_start $MODULE_KMSAGENT_EXEC $MODULE_KMSAGENT_WDIR; ret=$?
+    if (( ret != 0 )); then
+        update_kmsagent_enable_config "disable"
         echo "[ERROR]Ascend service ${MODULE_KMSAGENT_EXEC} can't start, enable failed."
-        return 1
+        return ${ret}
     fi
-    update_kmsagent_config "enable"
+    update_kmsagent_enable_config "enable"
     return $?
 }
 
@@ -157,7 +159,7 @@ servers_disable() {
         echo "[ERROR]Ascend service ${MODULE_KMSAGENT_EXEC} can't stop, disable failed."
         return 1
     fi
-    update_kmsagent_config "disable"
+    update_kmsagent_enable_config "disable"
     return $?
 }
 
@@ -242,17 +244,17 @@ servers_start() {
     # 1.Check porcess is runing
     local process_name=$1
     servers_runstatus_check "$KMSAGENT_EXEC" "$KMSAGENT_EXEC_PATH"
-    if [ $? -eq 0 ];then
+    if [ $? -eq 0 ]; then
         echo "[WARNING]The ${process_name} service has been started and cannot be started again."
         return 0
     fi
 
     # 2.Creat process work dir
     local process_wdir=$2
-    if [ "${process_wdir}X" != "X" ];then
+    if [[ -n "${process_wdir}" ]]; then
         mkdir -p $process_wdir
         chown -h ${USERNAME}:${USERGROUP} $process_wdir
-        if [ $? -ne 0 ];then
+        if [ $? -ne 0 ]; then
             log_record "[ERROR]Set ${process_wdir} dir failed."
             return 1
         fi
@@ -263,10 +265,13 @@ servers_start() {
     fi
 
     # 3.Start process
+    if [[ -n ${features} ]]; then
+        set_kmsagent_enabled_features "${features}" || return $?
+    fi
     local service_name="ascend-${process_name}"
     systemctl start $service_name
     local user_pid=`systemctl show --property MainPID ${service_name} | cut -d"=" -f2-`
-    if [ $user_pid -eq 0 ];then
+    if [ $user_pid -eq 0 ]; then
         local user_ret=`systemctl show --property ExecMainStatus ${service_name}`
         systemctl stop $service_name
 
@@ -282,7 +287,7 @@ servers_start() {
         servers_runstatus_check "$KMSAGENT_EXEC" "$KMSAGENT_EXEC_PATH"
         on_run=$?
         on_pid=`systemctl show --property MainPID ${service_name} | cut -d"=" -f2-`
-        if [[ $on_run -ne 0 && $on_pid -eq 0 ]];then
+        if [[ $on_run -ne 0 && $on_pid -eq 0 ]]; then
             # The process does not exist
             local user_ret=`systemctl show --property ExecMainStatus ${service_name}`
             systemctl stop $service_name
@@ -355,6 +360,49 @@ servers_stop() {
     fi
     log_record "[INFO]Ascend service ${PARAM_MODULE} stop success."
     return 0
+}
+
+modify_kmsagent_config_item() {
+    local lib_dirs=(
+        ${TARGET_DIR}/driver/lib64/driver
+        ${TARGET_DIR}/driver/lib64/common
+        ${TARGET_DIR}/driver/lib64/inner
+    )
+    local asdrv_library_path=$(IFS=:; echo "${lib_dirs[*]}")
+    local env="LD_LIBRARY_PATH=${asdrv_library_path}"
+    local cmd=${TARGET_DIR}/driver/tools/kmsagent
+    local cfg=/var/kmsagentd/kmsagent.conf
+    local ksf=/var/kmsagentd/kmsconf.ksf
+
+    su - ${USERNAME} -s /bin/bash -c "${env} ${cmd} -c ${cfg} -k ${ksf} -s $1 -n $2 -v '$3'"
+}
+
+set_kmsagent_config_item() {
+    modify_kmsagent_config_item "$@" 2>&1 | head -n1
+    return ${PIPESTATUS[0]}
+}
+
+get_kmsagent_config_item() {
+    local cfg=/var/kmsagentd/kmsagent.conf
+    local entry
+
+    entry=$(sed -rn "/^[[:space:]]*\[$1\]/,/^[[:space:]]*\[/p" "${cfg}" \
+        | grep -E "^[[:space:]]*$2[[:space:]]*=" \
+        | head -1)
+    if [[ -n "${entry}" ]]; then
+        echo "${entry}" | cut -d= -f2- | sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
+        return 0
+    else
+        return 1
+    fi
+}
+
+get_kmsagent_enabled_features() {
+    get_kmsagent_config_item SCENARIO EnabledFeatures
+}
+
+set_kmsagent_enabled_features() {
+    set_kmsagent_config_item SCENARIO EnabledFeatures "$1"
 }
 
 get_ppid() { ps -o ppid= $1 | tr -d ' '; }
@@ -443,35 +491,76 @@ if [[ "-$#" = "-0" || "-$1" = "-help" ]]; then
     exit 0
 fi
 
+parse_enable_options() {
+    (( $# == 0 )) && return 0
+
+    case $1 in
+        --features)
+            features="$2"
+            ;;
+        --features=*)
+            features="${1#--features=}"
+            ;;
+        *)
+            echo "[ERROR]Invalid option: $1"
+            return 1
+            ;;
+    esac
+}
+
 # 3. Start main process.
 main_process() {
+    local status auto_startup features ret
 
     # kmsagent service config.
-    if [ "$PARAM_MODULE"X = "${KMSAGENT_CONFIG_ITEM}X" ];then
-        case "$PARAM_OPTIONS_0" in
-            enable)
-            servers_enable
+    if [[ "${PARAM_MODULE}" != "${KMSAGENT_CONFIG_ITEM}" ]]; then
+        echo "[ERROR]The parameter doesn't support."
+        exit 1
+    fi
+
+    case "$2" in
+        enable)
+            shift 2
+            parse_enable_options "$@" || return $?
+            servers_enable; ret=$?
+            features=$(get_kmsagent_enabled_features) || features=unknown
+            echo "Enabled Features: ${features}"
+            return ${ret}
             ;;
 
-            disable)
+        disable)
             servers_disable
             ;;
 
-            start)
+        start)
             init_install_param
             servers_start $MODULE_KMSAGENT_EXEC $MODULE_KMSAGENT_WDIR $MODULE_KMSAGENT_CFGS
             ;;
 
-            stop)
+        status)
+            init_install_param
+            servers_runstatus_check "${KMSAGENT_EXEC}" "${KMSAGENT_EXEC_PATH}" \
+                && status=active || status=inactive
+            get_kmsagent_enable_config \
+                && auto_startup=enabled || auto_startup=disabled
+            features=$(get_kmsagent_enabled_features) || features=unknown
+
+            echo "Ascend ${PARAM_MODULE} Service"
+            echo "  Service Status:     ${status}"
+            echo "  Automatic Startup:  ${auto_startup}"
+            echo "  Enabled Features:   ${features}"
+            ;;
+
+        stop)
             do_upgrade_check
 
             init_install_param
             servers_stop $MODULE_KMSAGENT_EXEC $MODULE_KMSAGENT_WDIR
             ;;
 
-            cfgstatus)
-            get_kmsagent_config
-            if [ $? -eq 0 ];then
+        cfgstatus)
+            get_kmsagent_enable_config
+            if [ $? -eq 0 ]; then
                 echo "[INFO]Ascend service ${PARAM_MODULE} automatic startup is on."
                 exit 0
             else
@@ -480,10 +569,10 @@ main_process() {
             fi
             ;;
 
-            runstatus)
+        runstatus)
             init_install_param
             servers_runstatus_check "$KMSAGENT_EXEC" "$KMSAGENT_EXEC_PATH"
-            if [ $? -eq 0 ];then
+            if [ $? -eq 0 ]; then
                 echo "[INFO]Ascend service ${PARAM_MODULE} is running."
                 exit 0
             else
@@ -492,19 +581,14 @@ main_process() {
             fi
             ;;
 
-            *)
+        *)
             echo "[ERROR]The parameter doesn't support."
             exit 1
             ;;
-        esac
+    esac
 
-        exit $?
-    fi
-
-    echo "[ERROR]The parameter doesn't support."
-    exit 1
+    exit $?
 }
 
 PARAM_MODULE=$1
-PARAM_OPTIONS_0=$2
-main_process
+main_process "$@"

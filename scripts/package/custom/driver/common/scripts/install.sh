@@ -74,6 +74,7 @@ export input_install_for_all=n
 export feature_virt_scene=n
 export feature_no_device_kernel=n
 export feature_ver_compatible_check=n
+export feature_hd_connect_is_ub=n
 
 export native_pkcs_conf
 

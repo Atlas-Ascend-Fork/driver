@@ -68,9 +68,9 @@ Eop_check() {
     local sh_args=("$@") args_num=$#
     local reg_exec_side='(host|device)' reg_opt_action='(install|uninstall)' reg_absolute_path='(/(.+))+'
     local exec_cmd=("${reg_exec_side}" "${reg_opt_action}" "${reg_absolute_path}")
-    local i=0 max_index=$(expr ${#exec_cmd[*]} - 1)
+    local i=0 max_index=$(expr ${#exec_cmd[@]} - 1)
 
-    if [ ${args_num} -ne ${#exec_cmd[*]} ]; then
+    if [ ${args_num} -ne ${#exec_cmd[@]} ]; then
         log "[ERROR][LINENO=${LINENO}]Invalid parameter numbers."
         return 1
     fi

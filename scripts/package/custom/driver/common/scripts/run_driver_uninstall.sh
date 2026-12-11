@@ -50,6 +50,7 @@ logFile="${ASCEND_SECLOG}/ascend_install.log"
 feature_hot_reset=n
 feature_crl_check=n
 feature_dkms_compile=n
+export feature_hd_connect_is_ub=n
 
 
 log() {
@@ -124,9 +125,13 @@ get_feature_config() {
     if [ "$config"x = "y"x ];then
         feature_dkms_compile=y
     fi
+    config=$(cat "$Driver_Install_Path_Param"/driver/script/feature.conf | grep FEATURE_HD_CONNECT_IS_UB | awk -F'=' '{print $2}')
+    if [ "$config"x = "y"x ];then
+        feature_hd_connect_is_ub=y
+    fi
     return 0
 }
-# our ko put in /lib/modules/`uname -r`/updates
+
 ko_output_absolute_path(){
     local absolute_path="/lib/modules/`uname -r`/updates"
     echo $absolute_path
@@ -262,8 +267,8 @@ filelist_remove() {
         fi
         weak_updates_ko=$(find /lib/modules/$(uname -r)/ -name "${tmp_file}*")
         if [ ! -z "${weak_updates_ko}" ]; then
-            rm -f "${weak_updates_ko}" > /dev/null 2>&1
-            log "[INFO]rm -f [${weak_updates_ko}] success"
+                rm -f "${weak_updates_ko}" > /dev/null 2>&1
+                log "[INFO]rm -f [${weak_updates_ko}] success"
         fi
     done < $filelist
 
@@ -413,7 +418,7 @@ unset_conf_for_dracut() {
         rm -f /etc/dracut.conf.d/Ascend-dracut.conf
         log "[INFO]unset_conf_for_dracut success"
     fi
-
+ 
     return 0
 }
 
@@ -444,8 +449,19 @@ uninstallMami() {
     fi
 }
 
-# start!
+drv_device_image_remove() {
+    if [ -L "${targetdir}"/driver/device/$crlFile ]; then
+        rm -f "${targetdir}"/driver/device/$crlFile
+    fi
+    if [ -d "${targetdir}"/driver/device ];then
+        rm -rf "${targetdir}"/driver/device
+        log "[INFO]rm -rf device success"
+    fi
+}
 
+# start!
+[[ -f "/etc/ascend_ub_mode" ]] && rm -rf /etc/ascend_ub_mode
+[[ -f "/etc/ascend_pcie_mode" ]] && rm -rf /etc/ascend_pcie_mode
 while true
 do
     case "$1" in
@@ -521,6 +537,7 @@ do
 
         driver_auto_insmod_unload
 
+        drv_device_image_remove
         drv_hotreset_check
         drv_ddr_remove
         if [ $? -ne 0 ];then

@@ -214,6 +214,8 @@ prepare_src()
     COMPATIBLE_VERSION=$(grep -rn "ascend950" scripts/package/custom/driver/common/compatible_version.conf | cut -d":" -f3)
     cp scripts/package/custom/driver/ascend950/scripts/sys_version/sys_version.conf scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf
     PACKAGE_VERSION=$(cat scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf)
+    mkdir -p scripts/package/driver/ascend950/hdc_mutex
+    for it in `seq 0 15`; do echo -n -e $it >scripts/package/driver/ascend950/hdc_mutex/sink_file_mutex_$it.cfg; done
   else
     if [ "${ASCEND910_93_EX}" = "TRUE" ]; then
       cp scripts/package/custom/driver/ascend910_93/scripts/specific_func.inc scripts/package/driver/ascend910_93/scripts/specific_func.inc
@@ -261,6 +263,7 @@ clean_src()
   mv scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf.org scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf
   mv scripts/package/driver/common/conf/itf_ver.conf.org scripts/package/driver/common/conf/itf_ver.conf
   rm -f scripts/package/custom/version.info
+  rm -rf scripts/package/driver/ascend950/hdc_mutex
   popd
 }
 

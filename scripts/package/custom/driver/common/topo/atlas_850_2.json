@@ -62,11 +62,11 @@
       "topo_attr": "",
       "local_a": 0,
       "local_a_ports": [
-        "1/0"
+        "1/7"
       ],
       "local_b": 1,
       "local_b_ports": [
-        "1/0"
+        "1/7"
       ],
       "protocols": [
         "UB_CTP",
@@ -82,11 +82,11 @@
       "topo_attr": "",
       "local_a": 0,
       "local_a_ports": [
-        "1/7"
+        "1/6"
       ],
       "local_b": 2,
       "local_b_ports": [
-        "1/0"
+        "1/6"
       ],
       "protocols": [
         "UB_CTP",
@@ -102,11 +102,11 @@
       "topo_attr": "",
       "local_a": 0,
       "local_a_ports": [
-        "1/8"
+        "1/5"
       ],
       "local_b": 3,
       "local_b_ports": [
-        "1/0"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -202,11 +202,11 @@
       "topo_attr": "",
       "local_a": 1,
       "local_a_ports": [
-        "1/7"
+        "1/5"
       ],
       "local_b": 2,
       "local_b_ports": [
-        "1/7"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -222,7 +222,107 @@
       "topo_attr": "",
       "local_a": 1,
       "local_a_ports": [
-        "1/8"
+        "1/6"
+      ],
+      "local_b": 3,
+      "local_b_ports": [
+        "1/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "1/4"
+      ],
+      "local_b": 4,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "1/3"
+      ],
+      "local_b": 5,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "1/2"
+      ],
+      "local_b": 6,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "1/1"
+      ],
+      "local_b": 7,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "1/7"
       ],
       "local_b": 3,
       "local_b_ports": [
@@ -240,106 +340,6 @@
       "topo_type": "1DMESH",
       "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "1/4"
-      ],
-      "local_b": 4,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 0,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "1/3"
-      ],
-      "local_b": 5,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 0,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "1/2"
-      ],
-      "local_b": 6,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 0,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "1/1"
-      ],
-      "local_b": 7,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 0,
-      "topo_attr": "",
-      "local_a": 2,
-      "local_a_ports": [
-        "1/8"
-      ],
-      "local_b": 3,
-      "local_b_ports": [
-        "1/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 0,
-      "topo_attr": "",
       "local_a": 2,
       "local_a_ports": [
         "1/4"
@@ -487,26 +487,6 @@
       "local_b": 7,
       "local_b_ports": [
         "1/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 0,
-      "topo_attr": "",
-      "local_a": 4,
-      "local_a_ports": [
-        "1/0"
-      ],
-      "local_b": 5,
-      "local_b_ports": [
-        "1/0"
       ],
       "protocols": [
         "UB_CTP",
@@ -524,9 +504,9 @@
       "local_a_ports": [
         "1/7"
       ],
-      "local_b": 6,
+      "local_b": 5,
       "local_b_ports": [
-        "1/0"
+        "1/7"
       ],
       "protocols": [
         "UB_CTP",
@@ -542,11 +522,31 @@
       "topo_attr": "",
       "local_a": 4,
       "local_a_ports": [
-        "1/8"
+        "1/6"
+      ],
+      "local_b": 6,
+      "local_b_ports": [
+        "1/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 4,
+      "local_a_ports": [
+        "1/5"
       ],
       "local_b": 7,
       "local_b_ports": [
-        "1/0"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -562,11 +562,11 @@
       "topo_attr": "",
       "local_a": 5,
       "local_a_ports": [
-        "1/7"
+        "1/5"
       ],
       "local_b": 6,
       "local_b_ports": [
-        "1/7"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -582,11 +582,11 @@
       "topo_attr": "",
       "local_a": 5,
       "local_a_ports": [
-        "1/8"
+        "1/6"
       ],
       "local_b": 7,
       "local_b_ports": [
-        "1/7"
+        "1/6"
       ],
       "protocols": [
         "UB_CTP",
@@ -602,11 +602,11 @@
       "topo_attr": "",
       "local_a": 6,
       "local_a_ports": [
-        "1/8"
+        "1/7"
       ],
       "local_b": 7,
       "local_b_ports": [
-        "1/8"
+        "1/7"
       ],
       "protocols": [
         "UB_CTP",
@@ -618,15 +618,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
-        "1/0"
+        "1/7"
       ],
       "local_b": 9,
       "local_b_ports": [
-        "1/0"
+        "1/7"
       ],
       "protocols": [
         "UB_CTP",
@@ -638,15 +638,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
-        "1/7"
+        "1/6"
       ],
       "local_b": 10,
       "local_b_ports": [
-        "1/0"
+        "1/6"
       ],
       "protocols": [
         "UB_CTP",
@@ -658,15 +658,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
-        "1/8"
+        "1/5"
       ],
       "local_b": 11,
       "local_b_ports": [
-        "1/0"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -678,7 +678,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
@@ -698,7 +698,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
@@ -718,7 +718,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
@@ -738,7 +738,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 8,
       "local_a_ports": [
@@ -758,15 +758,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 9,
       "local_a_ports": [
-        "1/7"
+        "1/5"
       ],
       "local_b": 10,
       "local_b_ports": [
-        "1/7"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -778,11 +778,111 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 9,
       "local_a_ports": [
-        "1/8"
+        "1/6"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "1/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 9,
+      "local_a_ports": [
+        "1/4"
+      ],
+      "local_b": 12,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 9,
+      "local_a_ports": [
+        "1/3"
+      ],
+      "local_b": 13,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 9,
+      "local_a_ports": [
+        "1/2"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 9,
+      "local_a_ports": [
+        "1/1"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "1/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 10,
+      "local_a_ports": [
+        "1/7"
       ],
       "local_b": 11,
       "local_b_ports": [
@@ -798,107 +898,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
-      "topo_attr": "",
-      "local_a": 9,
-      "local_a_ports": [
-        "1/4"
-      ],
-      "local_b": 12,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 1,
-      "topo_attr": "",
-      "local_a": 9,
-      "local_a_ports": [
-        "1/3"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 1,
-      "topo_attr": "",
-      "local_a": 9,
-      "local_a_ports": [
-        "1/2"
-      ],
-      "local_b": 14,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 1,
-      "topo_attr": "",
-      "local_a": 9,
-      "local_a_ports": [
-        "1/1"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
-        "1/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 1,
-      "topo_attr": "",
-      "local_a": 10,
-      "local_a_ports": [
-        "1/8"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "1/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 10,
       "local_a_ports": [
@@ -918,7 +918,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 10,
       "local_a_ports": [
@@ -938,7 +938,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 10,
       "local_a_ports": [
@@ -958,7 +958,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 10,
       "local_a_ports": [
@@ -978,7 +978,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 11,
       "local_a_ports": [
@@ -998,7 +998,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 11,
       "local_a_ports": [
@@ -1018,7 +1018,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 11,
       "local_a_ports": [
@@ -1038,7 +1038,7 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 11,
       "local_a_ports": [
@@ -1058,35 +1058,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
-      "topo_attr": "",
-      "local_a": 12,
-      "local_a_ports": [
-        "1/0"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "1/0"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 12,
       "local_a_ports": [
         "1/7"
       ],
-      "local_b": 14,
+      "local_b": 13,
       "local_b_ports": [
-        "1/0"
+        "1/7"
       ],
       "protocols": [
         "UB_CTP",
@@ -1098,15 +1078,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 12,
       "local_a_ports": [
-        "1/8"
+        "1/6"
       ],
-      "local_b": 15,
+      "local_b": 14,
       "local_b_ports": [
-        "1/0"
+        "1/6"
       ],
       "protocols": [
         "UB_CTP",
@@ -1118,15 +1098,35 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 12,
+      "local_a_ports": [
+        "1/5"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "1/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 13,
       "local_a_ports": [
-        "1/7"
+        "1/5"
       ],
       "local_b": 14,
       "local_b_ports": [
-        "1/7"
+        "1/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -1138,15 +1138,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 13,
       "local_a_ports": [
-        "1/8"
+        "1/6"
       ],
       "local_b": 15,
       "local_b_ports": [
-        "1/7"
+        "1/6"
       ],
       "protocols": [
         "UB_CTP",
@@ -1158,15 +1158,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 1,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 14,
       "local_a_ports": [
-        "1/8"
+        "1/7"
       ],
       "local_b": 15,
       "local_b_ports": [
-        "1/8"
+        "1/7"
       ],
       "protocols": [
         "UB_CTP",
@@ -1178,229 +1178,9 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 2,
-      "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/2"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/1"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 9,
-      "local_b_ports": [
-        "0/2"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 2,
-      "local_a_ports": [
-        "0/1"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 2,
-      "local_a_ports": [
-        "0/4"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/4"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/4"
-      ],
-      "local_b": 9,
-      "local_b_ports": [
-        "0/4"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/3"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 2,
-      "local_a_ports": [
-        "0/3"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 2,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 14,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 2,
+      "local_a": 0,
       "local_a_ports": [
         "0/5"
       ],
@@ -1418,52 +1198,432 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 13,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "0/8"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/1"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/1"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/2"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/2"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/4"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/4"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 0,
+      "local_a_ports": [
+        "0/3"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 13,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/5"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "0/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 12,
+      "local_b_ports": [
+        "0/8"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/2"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/2"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/1"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/1"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/4"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/4"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 1,
+      "local_a_ports": [
+        "0/3"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "0/2"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/2"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "0/1"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/1"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "0/4"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/4"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "0/3"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 12,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 2,
+      "local_a_ports": [
+        "0/5"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "0/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 2,
       "local_a_ports": [
         "0/8"
       ],
-      "local_b": 14,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 3,
-      "local_a_ports": [
-        "0/8"
-      ],
       "local_b": 13,
       "local_b_ports": [
         "0/8"
@@ -1478,134 +1638,14 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 2,
       "local_a_ports": [
         "0/7"
       ],
-      "local_b": 12,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "0/6"
-      ],
       "local_b": 15,
       "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 14,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 12,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "0/8"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 14,
-      "local_b_ports": [
         "0/7"
       ],
       "protocols": [
@@ -1618,109 +1658,9 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/8"
-      ],
-      "local_b": 12,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 1,
-      "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/2"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/1"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/2"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 1,
+      "local_a": 3,
       "local_a_ports": [
         "0/1"
       ],
@@ -1738,15 +1678,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 1,
+      "local_a": 3,
       "local_a_ports": [
-        "0/4"
+        "0/2"
       ],
       "local_b": 11,
       "local_b_ports": [
-        "0/4"
+        "0/2"
       ],
       "protocols": [
         "UB_CTP",
@@ -1758,35 +1698,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 0,
+      "local_a": 3,
       "local_a_ports": [
         "0/4"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/4"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 0,
-      "local_a_ports": [
-        "0/3"
       ],
       "local_b": 10,
       "local_b_ports": [
-        "0/3"
+        "0/4"
       ],
       "protocols": [
         "UB_CTP",
@@ -1798,13 +1718,13 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 1,
+      "local_a": 3,
       "local_a_ports": [
         "0/3"
       ],
-      "local_b": 9,
+      "local_b": 8,
       "local_b_ports": [
         "0/3"
       ],
@@ -1818,55 +1738,15 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 6,
+      "local_a": 3,
       "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 14,
-      "local_b_ports": [
-        "0/2"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/1"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
-        "0/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/2"
+        "0/5"
       ],
       "local_b": 13,
       "local_b_ports": [
-        "0/2"
+        "0/5"
       ],
       "protocols": [
         "UB_CTP",
@@ -1878,9 +1758,149 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 6,
+      "local_a": 3,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 3,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 12,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 3,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "0/8"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 4,
+      "local_a_ports": [
+        "0/5"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 4,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 4,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 4,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/8"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 4,
       "local_a_ports": [
         "0/1"
       ],
@@ -1898,414 +1918,14 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 6,
+      "local_a": 4,
       "local_a_ports": [
-        "0/4"
+        "0/2"
       ],
       "local_b": 14,
       "local_b_ports": [
-        "0/4"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/4"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "0/4"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/3"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
-        "0/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 6,
-      "local_a_ports": [
-        "0/3"
-      ],
-      "local_b": 12,
-      "local_b_ports": [
-        "0/3"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 6,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 9,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 6,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 6,
-      "local_a_ports": [
-        "0/8"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 7,
-      "local_a_ports": [
-        "0/8"
-      ],
-      "local_b": 9,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 6,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 4,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 4,
-      "local_a_ports": [
-        "0/6"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/6"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
-      "local_a_ports": [
-        "0/5"
-      ],
-      "local_b": 9,
-      "local_b_ports": [
-        "0/5"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
-      "local_a_ports": [
-        "0/8"
-      ],
-      "local_b": 11,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 4,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 10,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 4,
-      "local_a_ports": [
-        "0/8"
-      ],
-      "local_b": 8,
-      "local_b_ports": [
-        "0/8"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
-      "local_a_ports": [
-        "0/7"
-      ],
-      "local_b": 9,
-      "local_b_ports": [
-        "0/7"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
-      "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 15,
-      "local_b_ports": [
         "0/2"
       ],
       "protocols": [
@@ -2318,69 +1938,9 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 4,
-      "local_a_ports": [
-        "0/1"
-      ],
-      "local_b": 14,
-      "local_b_ports": [
-        "0/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 4,
-      "local_a_ports": [
-        "0/2"
-      ],
-      "local_b": 12,
-      "local_b_ports": [
-        "0/2"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
-      "local_a_ports": [
-        "0/1"
-      ],
-      "local_b": 13,
-      "local_b_ports": [
-        "0/1"
-      ],
-      "protocols": [
-        "UB_CTP",
-        "UB_MEM"
-      ],
-      "position": "DEVICE"
-    },
-    {
-      "net_layer": 0,
-      "link_type": "PEER2PEER",
-      "topo_type": "1DMESH",
-      "topo_instance_id": 2,
-      "topo_attr": "",
-      "local_a": 5,
       "local_a_ports": [
         "0/4"
       ],
@@ -2398,9 +1958,149 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
       "local_a": 4,
+      "local_a_ports": [
+        "0/3"
+      ],
+      "local_b": 13,
+      "local_b_ports": [
+        "0/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
+      "local_a_ports": [
+        "0/5"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/8"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
+      "local_a_ports": [
+        "0/2"
+      ],
+      "local_b": 13,
+      "local_b_ports": [
+        "0/2"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
+      "local_a_ports": [
+        "0/1"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "0/1"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 5,
       "local_a_ports": [
         "0/4"
       ],
@@ -2418,9 +2118,9 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 4,
+      "local_a": 5,
       "local_a_ports": [
         "0/3"
       ],
@@ -2438,15 +2138,315 @@
       "net_layer": 0,
       "link_type": "PEER2PEER",
       "topo_type": "1DMESH",
-      "topo_instance_id": 2,
+      "topo_instance_id": 0,
       "topo_attr": "",
-      "local_a": 5,
+      "local_a": 6,
       "local_a_ports": [
-        "0/3"
+        "0/2"
+      ],
+      "local_b": 12,
+      "local_b_ports": [
+        "0/2"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
+        "0/1"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "0/1"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
+        "0/4"
       ],
       "local_b": 13,
       "local_b_ports": [
+        "0/4"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
         "0/3"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "0/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
+        "0/5"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/8"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 6,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/1"
+      ],
+      "local_b": 13,
+      "local_b_ports": [
+        "0/1"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/2"
+      ],
+      "local_b": 15,
+      "local_b_ports": [
+        "0/2"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/4"
+      ],
+      "local_b": 14,
+      "local_b_ports": [
+        "0/4"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/3"
+      ],
+      "local_b": 12,
+      "local_b_ports": [
+        "0/3"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/5"
+      ],
+      "local_b": 9,
+      "local_b_ports": [
+        "0/5"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/6"
+      ],
+      "local_b": 11,
+      "local_b_ports": [
+        "0/6"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/7"
+      ],
+      "local_b": 8,
+      "local_b_ports": [
+        "0/7"
+      ],
+      "protocols": [
+        "UB_CTP",
+        "UB_MEM"
+      ],
+      "position": "DEVICE"
+    },
+    {
+      "net_layer": 0,
+      "link_type": "PEER2PEER",
+      "topo_type": "1DMESH",
+      "topo_instance_id": 0,
+      "topo_attr": "",
+      "local_a": 7,
+      "local_a_ports": [
+        "0/8"
+      ],
+      "local_b": 10,
+      "local_b_ports": [
+        "0/8"
       ],
       "protocols": [
         "UB_CTP",

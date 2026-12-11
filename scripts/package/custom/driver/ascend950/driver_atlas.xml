@@ -34,6 +34,12 @@
         <file value="npu_log_collect.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run" install_path="driver/tools/" dst_path="driver/tools"/>
         <file value="vnpu_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
         <file value="msn_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="task_op_timeout_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="device_share_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="qos_master_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="qos_mata_config_recover.sh" install_own="root:root"  pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
+        <file value="swplugin_policy_config_recover.sh" install_own="root:root" pkg_mod="500" install_mod="500" install_type="run;devel" install_path="driver/script/" dst_path="driver/script"/>
     </file_info>
     <file_info value="tools" copy_type="delivery" src_path="bin" dst_path="driver/tools" pkg_mod="555"
     install_mod="555" install_own="root:root">

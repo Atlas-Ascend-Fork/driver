@@ -159,7 +159,7 @@ function config_recover()
     local customop_card_id=0
     local start=0
     local end=0
-    local max_retries=20 # 定义最大重试次数
+    local max_retries=60 # 定义最大重试次数
     local retry_interval=1  # 每次重试间隔 1 秒
     local retry_count=0 # 初始化计数器
 
@@ -205,7 +205,7 @@ function config_recover()
                     log "Warning: error custom-op command, This configuration will not be restored."
                     continue
                 fi
-                if [ "${customop_card_id}" -lt 0 ] || [ "${customop_card_id}" -gt 7 ] || [[ "${customop_chip_id}" -ne 0 && "${customop_chip_id}" -ne 1 ]] || [[ "${enable_value}" -ne 0 && "${enable_value}" -ne 1 ]]; then
+                if [ "${customop_card_id}" -lt 0 ] || [ "${customop_card_id}" -gt 63 ] || [[ "${customop_chip_id}" -ne 0 && "${customop_chip_id}" -ne 1 ]] || [[ "${enable_value}" -ne 0 && "${enable_value}" -ne 1 ]]; then
                     log "Warning: error custom-op command, This configuration will not be restored."
                     continue
                 fi

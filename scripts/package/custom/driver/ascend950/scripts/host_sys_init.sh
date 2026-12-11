@@ -28,6 +28,7 @@ targetdir=/usr/local/Ascend/driver
 ASCEND_DRIVER_CFG_FILE="/etc/ascend_driver.conf"
 ASCEND_DRIVER_SETUP_SCRIPT="ascend_driver_config.sh"
 KMSAGENT_CONFIG_ITEM="kmsagent"
+URMA_ADMIN_BIN="urma_admin"
 
 [ ! -d "${ASCEND_SECLOG}" ] && mkdir -m 750 -p "${ASCEND_SECLOG}"
 touch $log_name $file_info_name
@@ -139,7 +140,7 @@ get_pci_info() {
 
 wait_pcie_device_init() {
     source "${targetdir}"/driver/script/specific_func.inc
-    get_pci_info
+        get_pci_info
     for i in $(seq 1 400)
     do
         local dev_num=$(ls /dev/davinci* 2>/dev/null | grep -cE "/dev/davinci[0-9]{1,2}$")
@@ -190,7 +191,7 @@ changeDavinciMode() {
                     chown -f $username:$usergroup /dev/davinci_manager
                     break
             fi
-            sleep 1
+        sleep 1
     done
 
     wait_device_init
@@ -223,7 +224,8 @@ set_sock_option() {
 }
 
 get_connect_type() {
-    if [ -d "/sys/bus/ub" ]; then
+    config=$(cat "$Driver_Install_Path_Param"/driver/script/feature.conf | grep FEATURE_HD_CONNECT_IS_UB)
+    if [ "$config"x = "FEATURE_HD_CONNECT_IS_UB=y"x ]; then
         connect_type="ub"
     else
         connect_type="pcie"
@@ -231,7 +233,7 @@ get_connect_type() {
 }
 
 ub_insmod_asdrv() {
-    if [ ! -d "/sys/bus/ub" ]; then
+    if [ "$connect_type" != "ub" ]; then
         return
     fi
 
@@ -272,6 +274,44 @@ ub_insmod_asdrv() {
     modprobe asdrv_buff
     modprobe asdrv_queue
     modprobe ts_agent
+    modprobe ts_debug
+    modprobe debug_switch
+}
+
+run_urma_admin_cmd() {
+    local cmd_args=("$@")
+    local exit_code=0
+
+    echo "executing: ${URMA_ADMIN_BIN} ${cmd_args[@]}" >> $log_name
+    "${URMA_ADMIN_BIN}" "${cmd_args[@]}" >> "${log_name}" 2>&1
+    exit_code=$?
+
+    if [ ${exit_code} -eq 0 ]; then
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ${URMA_ADMIN_BIN} ${cmd_args[@]} succeeded." >> "${log_name}"
+        return 0
+    else
+        echo "[$(date +'%Y-%m-%d %H:%M:%S')] ${URMA_ADMIN_BIN} ${cmd_args[@]} failed with exit code ${exit_code}." >> "${log_name}"
+        return ${exit_code}
+    fi
+}
+
+urma_dev_eid_share_set() {
+    cur_date=$(date +"%Y-%m-%d %H:%M:%S")
+    echo "[$cur_date]" >> $log_name
+    echo "Setting urma sharing." >> $log_name
+    if ! command -v "${URMA_ADMIN_BIN}" &>/dev/null; then
+        echo "command '${URMA_ADMIN_BIN}' not found, aborting." >> $log_name
+        return 1
+    fi
+
+    # ubcore ko state log
+    lsmod | grep ubcore >> $log_name
+
+    # set dev and eid share
+    # urma_admin system set dev_sharing on
+    # urma_admin system set eid_sharing on
+    run_urma_admin_cmd "system" "set" "dev_sharing" "on"
+    run_urma_admin_cmd "system" "set" "eid_sharing" "on"
 }
 
 init_signature_configuration() {
@@ -306,10 +346,30 @@ init_signature_configuration() {
     done
 }
 
+open_debug_switch(){
+    if ! timeout 30 bash -c "
+        while true; do
+            if [ -f "/proc/debug_switch" ];then
+                echo 1 > /proc/debug_switch
+                break
+            fi
+            sleep 2
+        done
+    " 1 > /dev/null 2>&1; then
+        echo "[debug_switch][WARNING]debug_switch auto open failed after reboot,please open manually" > /dev/kmsg
+    else
+        echo "[debug_switch][INFO]debug_switch auto open" > /dev/kmsg
+    fi
+}
+
 servers_start() {
-    ub_insmod_asdrv
-    clean_servers_log
     get_connect_type
+    ub_insmod_asdrv
+    if [ "$Driver_Install_Mode" = "debug" ];then
+        open_debug_switch
+    fi
+    clean_servers_log
+    urma_dev_eid_share_set
     if [ -d "$targetdir"/driver/tools ];then
         hdc_file_check
         changeDavinciMode
