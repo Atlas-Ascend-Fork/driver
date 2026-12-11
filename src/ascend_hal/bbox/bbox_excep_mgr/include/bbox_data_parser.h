@@ -134,7 +134,7 @@ bbox_status bbox_klog_dump(const void *buffer, u32 len, const char *logpath);
  * @brief       dump hdr data in given buffer to specified log path
  * @param [in]  buffer:     hdr data buffer
  * @param [in]  len:        buffer length
- * @param [in]  logpath:    path to write file
+ * @param [in]  log_path:   path to write file
  */
 bbox_status bbox_hdr_dump(const buff *buffer, u32 len, const char *log_path);
 
@@ -202,7 +202,7 @@ enum plain_text_table_type bbox_plaintext_get_type(u8 coreid, enum data_parse_ty
 
 /**
  * @brief       parse given data and write data to file
- * @param [in]  logpath:    path to write file
+ * @param [in]  log_path:   path to write file
  * @param [in]  type:       data type
  * @param [in]  buffer:     data buffer
  * @param [in]  length:     data buffer length
@@ -221,9 +221,9 @@ bbox_status bbox_plaintext_data(const char *log_path, enum plain_text_table_type
 bbox_status bbox_savetext_data(const char *log_path, enum plain_text_table_type type, const void *buffer, u32 length);
 /**
  * @brief       parse given data and write data to file under bbox dir
- * @param [in]  logpath:    path to write file
+ * @param [in]  log_path:   path to write file
  * @param [in]  type:       data type
- * @param [in]  buffer:     data buffer
+ * @param [in]  data:       data buffer
  * @param [in]  length:     data buffer length
  * @return      0: success, other: failed
  */
@@ -234,7 +234,7 @@ bbox_status bbox_bbox_plaintext_data(const char *log_path, enum plain_text_table
  * @brief       write data to file under bbox dir
  * @param [in]  log_path:    path to write file
  * @param [in]  type:       data type
- * @param [in]  buffer:     data buffer
+ * @param [in]  data:       data buffer
  * @param [in]  length:     data buffer length
  * @return      0: success, other: failed
  */
@@ -243,9 +243,9 @@ bbox_status bbox_bbox_savetext_data(const char *log_path, enum plain_text_table_
 
 /**
  * @brief       parse given data and write data to file under log dir
- * @param [in]  logpath:    path to write file
+ * @param [in]  log_path:   path to write file
  * @param [in]  type:       data type
- * @param [in]  buffer:     data buffer
+ * @param [in]  data:       data buffer
  * @param [in]  length:     data buffer length
  * @return      0: success, other: failed
  */
@@ -254,9 +254,9 @@ bbox_status bbox_log_plaintext_data(const char *log_path, enum plain_text_table_
 
 /**
  * @brief       parse given data and write data to file under mntn dir
- * @param [in]  logpath:    path to write file
+ * @param [in]  log_path:   path to write file
  * @param [in]  type:       data type
- * @param [in]  buffer:     data buffer
+ * @param [in]  data:       data buffer
  * @param [in]  length:     data buffer length
  * @return      0: success, other: failed
  */

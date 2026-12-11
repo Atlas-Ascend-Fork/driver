@@ -60,9 +60,10 @@ STATIC bbox_status bbox_ddr_dump_top_head(const struct rdr_top_head *head, const
 
 /**
  * @brief       write base info to file
- * @param [in]  head:    head info
+ * @param [in]  base_info: base info
  * @param [in]  log_path: log path to save
  * @param [in]  text:    buffer to write
+ * @param [in]  bcore:   core or linux
  * @return      success: 0; fail: other
  */
 STATIC bbox_status bbox_ddr_dump_base_info(const struct rdr_base_info *base_info, const char *log_path,
@@ -160,6 +161,7 @@ static inline bbox_status bbox_ddr_dump_reset_exception(const struct rdr_log_buf
  * @param [in]  info:     log info
  * @param [in]  log_path:  path to write log
  * @param [in]  text:     buffer to write
+ * @param [in]  bcore:    core or linux
  * @return      success: 0; fail: other
  */
 STATIC bbox_status bbox_ddr_dump_log_info(const struct rdr_log_info *info, const char *log_path,
@@ -254,7 +256,7 @@ STATIC bbox_status bbox_ddr_dump_areas(const struct rdr_area_info *info, const c
 /**
  * @brief       write rdr head info to specified log path
  * @param [in]  head:     rdr head info
- * @param [in]  logpath:  path to write log
+ * @param [in]  log_path: path to write log
  * @return      NA
  */
 STATIC void bbox_ddr_dump_rdr(const struct rdr_head *head, const char *log_path)

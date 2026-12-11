@@ -18,12 +18,12 @@
 #include "bbox_common_parser.h"
 
 enum Loop_buf_bit_map {
-    LPBF_BIT_INVAL  = 0, // invalid
+    LPBF_BIT_INVAL = 0,       // invalid
     LPBF_BIT_RD_PTR = 1 << 0, // read ptr
     LPBF_BIT_WR_PTR = 1 << 1, // write ptr
     LPBF_BIT_BUFLEN = 1 << 2, // buffer length
     // last one, use as map mask
-    LPBF_BIT_MASK   = (1 << 3) - 1 // 3 bits mask
+    LPBF_BIT_MASK = (1 << 3) - 1 // 3 bits mask
 };
 
 typedef struct loop_buf_head {
@@ -56,13 +56,13 @@ struct val_pos {
 };
 
 typedef struct list_log_head {
-    u64 magic;     // check wether a valid list log struct head (const)
-    u64 head_step;  // jump head_step * n for looking for next head when rollback (const)
-    u64 str_ptr;    // start offset of printable log string (normally equal to list log head struct length)
-    struct val_pos chk_point;  // the value get from the parsed data to be checked with the magic
-    struct val_pos str_len;    // printable log string length
+    u64 magic;                  // check wether a valid list log struct head (const)
+    u64 head_step;              // jump head_step * n for looking for next head when rollback (const)
+    u64 str_ptr;                // start offset of printable log string (normally equal to list log head struct length)
+    struct val_pos chk_point;   // the value get from the parsed data to be checked with the magic
+    struct val_pos str_len;     // printable log string length
     struct val_pos str_buf_len; // printable log string buffer length (aligned)
-    struct val_pos next_head;  // the start offset of the next list log struct head (alternative to str_ptr + strbuf_len)
+    struct val_pos next_head; // the start offset of the next list log struct head (alternative to str_ptr + strbuf_len)
     u64 bit_map;
     u64 total_len;
     const char *buffer;
@@ -105,8 +105,8 @@ static bbox_status bbox_list_log_chk_head(const list_log_t *head)
     if ((head->str_ptr >= head->total_len) || (head->head_step == 0) || (head->head_step > head->total_len)) {
 #ifndef BBOX_UT_TEST
         BBOX_WAR("Invalid list_log header, (str_ptr_over_len=%d, head_step_is_null=%d, head_step_over_len=%d.",
-            (int)(head->str_ptr >= head->total_len), (int)(head->head_step == 0),
-            (int)(head->head_step > head->total_len));
+                 (int)(head->str_ptr >= head->total_len), (int)(head->head_step == 0),
+                 (int)(head->head_step > head->total_len));
 #endif
         return BBOX_FAILURE;
     }
@@ -159,8 +159,8 @@ STATIC s32 bbox_list_log_parse_head(const char *data, u64 length, const model_el
             ;
         }
         if (ret != BBOX_SUCCESS) {
-            BBOX_ERR_CTRL(BBOX_ERR, return ret, "invalid listlog item[%u][%s]: offset[%u], size[%u], length[%llu].",
-                i, table[i].name, table[i].offset, table[i].size, length);
+            BBOX_ERR_CTRL(BBOX_ERR, return ret, "invalid listlog item[%u][%s]: offset[%u], size[%u], length[%llu].", i,
+                          table[i].name, table[i].offset, table[i].size, length);
         }
         head->bit_map |= bit;
     }
@@ -203,16 +203,16 @@ STATIC s32 bbox_list_log_save_data(const file_hdl_t *file_hdl, const char *data,
     for (tmp_len = (s64)length; tmp_len > (s64)head->str_ptr; tmp_len -= (s64)step) {
         data_ptr += step;
         step = head->head_step;
-        ret = bbox_comm_log_get_val_sz(data_ptr, (u64)tmp_len, head->chk_point.offset,
-                                  head->chk_point.size, &head->chk_point.val);
+        ret = bbox_comm_log_get_val_sz(data_ptr, (u64)tmp_len, head->chk_point.offset, head->chk_point.size,
+                                       &head->chk_point.val);
         if ((ret != BBOX_SUCCESS) || (head->chk_point.val != head->magic)) {
             continue;
         }
         ret = bbox_comm_log_get_val_sz(data_ptr, (u64)tmp_len, str_len->offset, str_len->size, &str_len->val);
         if ((ret != BBOX_SUCCESS) || (str_len->val >= ((u64)tmp_len - head->str_ptr))) {
 #ifndef BBOX_UT_TEST
-            BBOX_ERR("listlog get str_len failed, ret %d, offset %u, size %u.",
-                (int)ret, str_len->offset, str_len->size);
+            BBOX_ERR("listlog get str_len failed, ret %d, offset %u, size %u.", (int)ret, str_len->offset,
+                     str_len->size);
 #endif
             continue;
         }
@@ -220,13 +220,14 @@ STATIC s32 bbox_list_log_save_data(const file_hdl_t *file_hdl, const char *data,
         u64 slen = strlen(data_ptr + (s64)head->str_ptr);
         u64 len = RDR_MIN(slen, str_len->val);
         ret = bbox_save_buf_to_fs(file_hdl->path, file_hdl->name, data_ptr + head->str_ptr, (u32)len, BBOX_TRUE);
-        BBOX_CHK_EXPR_ACTION((ret < 0) || ((u32)ret != len), return BBOX_FAILURE,
-            "listlog save data failed(%d!=%llu).", ret, len);
+        BBOX_CHK_EXPR_ACTION((ret < 0) || ((u32)ret != len), return BBOX_FAILURE, "listlog save data failed(%d!=%llu).",
+                             ret, len);
 
         ret = bbox_comm_log_get_val_sz(data_ptr, (u64)tmp_len, next_head->offset, next_head->size, &next_head->val);
         if (ret != BBOX_SUCCESS) {
 #ifndef BBOX_UT_TEST
-            BBOX_ERR("listlog get next_head fail, ret %d, offset %u, size %u.", (int)ret, str_len->offset, str_len->size);
+            BBOX_ERR("listlog get next_head fail, ret %d, offset %u, size %u.", (int)ret, str_len->offset,
+                     str_len->size);
 #endif
             continue;
         }
@@ -238,7 +239,6 @@ STATIC s32 bbox_list_log_save_data(const file_hdl_t *file_hdl, const char *data,
 /**
  * @brief       parse char log data and write data to file
  * @param [in]  file_hdl:    path struct for write file
- * @param [in]  type:       data type
  * @param [in]  data:       data buffer
  * @param [in]  length:     data buffer length
  * @param [in]  args:       custom args not used
@@ -283,11 +283,11 @@ static inline void bbox_loop_buf_save_info_name(const file_hdl_t *file, const mo
  * @param [in]  table:      plaintext map table item
  * @param [in]  num:        number of table items
  * @param [in]  head:       loop buffer head for parsing
- * @param [in]  sv_func:     func used to save data buffer
+ * @param [in]  parser:     log parser callbacks and args
  * @return      0: success, other: failed
  */
-STATIC s32 bbox_loop_buf_parse_log(const file_hdl_t *file_hdl, const model_elem_t *table, u32 num, const loop_buf_t *head,
-    const log_parser_t *parser)
+STATIC s32 bbox_loop_buf_parse_log(const file_hdl_t *file_hdl, const model_elem_t *table, u32 num,
+                                   const loop_buf_t *head, const log_parser_t *parser)
 {
     s32 ret;
     s32 result = BBOX_SUCCESS;
@@ -299,15 +299,15 @@ STATIC s32 bbox_loop_buf_parse_log(const file_hdl_t *file_hdl, const model_elem_
 
     if (((u64)table->offset + length) > total_len) {
 #ifndef BBOX_UT_TEST
-        BBOX_ERR_CTRL(BBOX_ERR, return BBOX_FAILURE, "log offset %u add len out of buffer length.",
-            table->offset);
+        BBOX_ERR_CTRL(BBOX_ERR, return BBOX_FAILURE, "log offset %u add len out of buffer length.", table->offset);
 #endif
     }
     if ((head->read_ptr > length) || (head->write_ptr > length)) {
 #ifndef BBOX_UT_TEST
-        BBOX_ERR_CTRL(BBOX_ERR, return BBOX_FAILURE, "log read_ptr out of data length %d, "
-            "write_ptr out of data length %d",
-            (int)(head->read_ptr > length), (int)(head->write_ptr > length));
+        BBOX_ERR_CTRL(BBOX_ERR, return BBOX_FAILURE,
+                      "log read_ptr out of data length %d, "
+                      "write_ptr out of data length %d",
+                      (int)(head->read_ptr > length), (int)(head->write_ptr > length));
 #endif
     }
     bbox_loop_buf_save_info_name(file_hdl, table);
@@ -335,8 +335,8 @@ STATIC s32 bbox_loop_buf_parse_log(const file_hdl_t *file_hdl, const model_elem_
     return (ret == BBOX_SUCCESS) ? result : BBOX_FAILURE;
 }
 
-static inline s32 bbox_loop_buf_parse_list_log(const file_hdl_t *file_hdl, const model_elem_t *table,
-                                          u32 num, const loop_buf_t *head)
+static inline s32 bbox_loop_buf_parse_list_log(const file_hdl_t *file_hdl, const model_elem_t *table, u32 num,
+                                               const loop_buf_t *head)
 {
     log_parser_t parse;
     list_log_t log_head = {0};
@@ -347,8 +347,8 @@ static inline s32 bbox_loop_buf_parse_list_log(const file_hdl_t *file_hdl, const
     return bbox_loop_buf_parse_log(file_hdl, table, num, head, &parse);
 }
 
-static inline s32 bbox_loop_buf_parse_char_log(const file_hdl_t *file_hdl, const model_elem_t *table,
-                                          u32 num, const loop_buf_t *head)
+static inline s32 bbox_loop_buf_parse_char_log(const file_hdl_t *file_hdl, const model_elem_t *table, u32 num,
+                                               const loop_buf_t *head)
 {
     log_parser_t parse = {NULL, NULL, NULL};
     parse.save_func = bbox_char_log_save_data;
@@ -358,11 +358,12 @@ static inline s32 bbox_loop_buf_parse_char_log(const file_hdl_t *file_hdl, const
 static inline s32 bbox_loop_buf_format_head(char *buffer, u32 size, const struct loop_buf_head *head)
 {
     s32 ret = sprintf_s(buffer, size,
-        "bad loop buffer head info:\n"
-        "  read_ptr:  0x%llx\n  write_ptr: 0x%llx\n  buf_len:   0x%llx\n"
-        "  data_len:  0x%llx\n  rollback: %llu\n  bit_map:   0x%llx\n"
-        "  total_len: 0x%llx\n",
-        head->read_ptr, head->write_ptr, head->buf_len, head->data_len, head->rollback, head->bit_map, head->total_len);
+                        "bad loop buffer head info:\n"
+                        "  read_ptr:  0x%llx\n  write_ptr: 0x%llx\n  buf_len:   0x%llx\n"
+                        "  data_len:  0x%llx\n  rollback: %llu\n  bit_map:   0x%llx\n"
+                        "  total_len: 0x%llx\n",
+                        head->read_ptr, head->write_ptr, head->buf_len, head->data_len, head->rollback, head->bit_map,
+                        head->total_len);
     return ((ret <= 0) ? -1 : ret);
 }
 
@@ -389,13 +390,13 @@ static bbox_status bbox_loop_buf_save_head(const file_hdl_t *file, const loop_bu
  */
 static inline bbox_status bbox_loop_buf_chk_head(const loop_buf_t *head)
 {
-    if ((head->data_len > head->total_len) || (head->buf_len > head->total_len) ||
-        (head->read_ptr > head->total_len) || (head->write_ptr > head->total_len)) {
+    if ((head->data_len > head->total_len) || (head->buf_len > head->total_len) || (head->read_ptr > head->total_len) ||
+        (head->write_ptr > head->total_len)) {
 #ifndef BBOX_UT_TEST
         BBOX_WAR("Invalid loopbuffer header: data_len over len %d, buf_len over len %d, "
-            "read_ptr over len %d, write_ptr over len %d.",
-            (int)(head->data_len > head->total_len), (int)(head->buf_len > head->total_len),
-            (int)(head->read_ptr > head->total_len), (int)(head->write_ptr > head->total_len));
+                 "read_ptr over len %d, write_ptr over len %d.",
+                 (int)(head->data_len > head->total_len), (int)(head->buf_len > head->total_len),
+                 (int)(head->read_ptr > head->total_len), (int)(head->write_ptr > head->total_len));
 #endif
         return BBOX_FAILURE;
     }
@@ -444,7 +445,7 @@ STATIC s32 bbox_loop_buf_parse_head(const file_hdl_t *file_hdl, const model_elem
         }
         if (ret != BBOX_SUCCESS) {
             BBOX_ERR_CTRL(BBOX_ERR, return ret, "invalid loopbuffer item[%d][%s]: offset[%u], size[%u], length[%llu].",
-                i, element->name, element->offset, element->size, length);
+                          i, element->name, element->offset, element->size, length);
         }
         head->bit_map |= bit;
     }
@@ -463,7 +464,8 @@ STATIC s32 bbox_loop_buf_parse_head(const file_hdl_t *file_hdl, const model_elem
  * @param [in]  length:     data buffer length
  * @return      >= 0: success, other: failed
  */
-s32 bbox_comm_log_parse_data(const file_hdl_t *file_hdl, const model_elem_t table[], u32 num, const char *buffer, u32 length)
+s32 bbox_comm_log_parse_data(const file_hdl_t *file_hdl, const model_elem_t table[], u32 num, const char *buffer,
+                             u32 length)
 {
     s32 i;
     s32 ret = BBOX_SUCCESS;
@@ -504,5 +506,5 @@ s32 bbox_comm_log_parse_data(const file_hdl_t *file_hdl, const model_elem_t tabl
         i += ((s32)index_offset + (s32)index_cnt - 1);
     }
     s32 parse_count = (ret == BBOX_SUCCESS) ? i : BBOX_FAILURE;
-    return  parse_count;
+    return parse_count;
 }

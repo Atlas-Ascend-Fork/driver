@@ -46,8 +46,8 @@ drvError_t bbox_drv_memory_dump_read(u32 phy_id, u32 offset, u32 size, u8 *buffe
  * @brief       use drvMemRead type MEM_TYPE_BBOX_PCIE_BAR to dump device memory via PCIe
  * @param [in]  phy_id:  device physical id
  * @param [in]  offset: physical addr offset in device to PCIe
- * @param [in]  size:   buffer length (always <= 512K)
- * @param [out] buffer: buffer to store data in
+ * @param [out] value:  buffer to store data in
+ * @param [in]  len:    buffer length (always <= 512K)
  * @return      0 on success otherwise error code
  */
 drvError_t bbox_drv_memory_pcie_dump(u32 phy_id, u32 offset, u8 *value, u32 len)
@@ -60,8 +60,8 @@ drvError_t bbox_drv_memory_pcie_dump(u32 phy_id, u32 offset, u8 *value, u32 len)
  *              (David/cloud v4 platform version, Milan counterpart uses drvMemRead)
  * @param [in]  phy_id:  device physical id
  * @param [in]  offset: physical addr offset in device to PCIe
- * @param [in]  size:   buffer length (always <= 512K)
- * @param [out] buffer: buffer to store data in
+ * @param [out] value:  buffer to store data in
+ * @param [in]  len:    buffer length (always <= 512K)
  * @return      0 on success otherwise error code
  */
 drvError_t bbox_drv_memory_dump_read_data(u32 phy_id, u32 offset, u8 *value, u32 len)
@@ -100,8 +100,8 @@ drvError_t bbox_drv_memory_dump_read_cdr(u32 phy_id, u32 offset, u32 size, u8 *b
  * @brief       use drvMemRead type MEM_TYPE_CHIP_LOG_PCIE_BAR to dump device memory via PCIe
  * @param [in]  phy_id:  device physical id
  * @param [in]  offset: physical addr offset in device to PCIe
- * @param [in]  size:   buffer length (always <= 512K)
- * @param [out] buffer: buffer to store data in
+ * @param [out] value:  buffer to store data in
+ * @param [in]  len:    buffer length (always <= 512K)
  * @return      0 on success otherwise error code
  */
 drvError_t bbox_drv_memory_pcie_dump_cdr(u32 phy_id, u32 offset, u8 *value, u32 len)
@@ -114,8 +114,8 @@ drvError_t bbox_drv_memory_pcie_dump_cdr(u32 phy_id, u32 offset, u8 *value, u32 
  *              (David/cloud v4 platform version, Milan counterpart uses drvMemRead)
  * @param [in]  phy_id:  device physical id
  * @param [in]  offset: physical addr offset in device to PCIe
- * @param [in]  size:   buffer length (always <= 512K)
- * @param [out] buffer: buffer to store data in
+ * @param [out] value:  buffer to store data in
+ * @param [in]  len:    buffer length (always <= 512K)
  * @return      0 on success otherwise error code
  */
 drvError_t bbox_drv_memory_dump_cdr_read(u32 phy_id, u32 offset, u8 *value, u32 len)
