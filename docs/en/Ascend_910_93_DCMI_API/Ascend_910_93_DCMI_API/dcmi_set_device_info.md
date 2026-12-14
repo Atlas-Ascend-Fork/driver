@@ -1459,7 +1459,7 @@ This API can be used in the PM + privileged container scenario.
 </td>
 <td class="cellrowborder" valign="top" width="23.77%" headers="mcps1.2.4.1.3 "><p id="p19359252485"><a name="p19359252485"></a><a name="p19359252485"></a>As an input, it indicates the <strong id="b621181415817"><a name="b621181415817"></a><a name="b621181415817"></a>buf</strong> size. The <strong id="b192119145814"><a name="b192119145814"></a><a name="b192119145814"></a>buf</strong> must be at least 44 bytes.</p>
 <p id="p19218195310"><a name="p19218195310"></a><a name="p19218195310"></a><strong id="b14172722081"><a name="b14172722081"></a><a name="b14172722081"></a>msg_type</strong> is <strong id="b1717312218819"><a name="b1717312218819"></a><a name="b1717312218819"></a>0</strong> or <strong id="b31731322781"><a name="b31731322781"></a><a name="b31731322781"></a>1</strong>.</p>
-<a name="ul16848433145315"></a><a name="ul16848433145315"></a><ul id="ul16848433145315"><li>The value <strong id="b19721112612813"><a name="b19721112612813"></a><a name="b19721112612813"></a>1</strong> indicates setting the AICPU operator timeout value.</li><li>The value <strong id="b1689714016811"><a name="b1689714016811"></a><a name="b1689714016811"></a>0</strong> indicates querying the AICPU operator timeout value.</li></ul>
+<a name="ul16848433145315"></a><a name="ul16848433145315"></a><ul id="ul16848433145315"><li>The value <strong id="b19721112612813"><a name="b19721112612813"></a><a name="b19721112612813"></a>0</strong> indicates setting the AICPU operator timeout value.</li><li>The value <strong id="b1689714016811"><a name="b1689714016811"></a><a name="b1689714016811"></a>1</strong> indicates querying the AICPU operator timeout value.</li></ul>
 </td>
 </tr>
 </tbody>

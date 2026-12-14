@@ -529,7 +529,7 @@ DCMI_TS_SUB_CMD_MAX, //枚举值上限标记
 </td>
 <td class="cellrowborder" valign="top" width="23.77%" headers="mcps1.2.4.1.3 "><p id="p19359252485"><a name="p19359252485"></a><a name="p19359252485"></a>作为入参时表示buf的大小，buf至少为44字节。</p>
 <p id="p19218195310"><a name="p19218195310"></a><a name="p19218195310"></a>msg_type取值为0或1。</p>
-<a name="ul16848433145315"></a><a name="ul16848433145315"></a><ul id="ul16848433145315"><li>0表示查询AI CPU算子超时时间刻度。</li><li>1表示设置AI CPU算子超时时间刻度。</li></ul>
+<a name="ul16848433145315"></a><a name="ul16848433145315"></a><ul id="ul16848433145315"><li>0表示设置AI CPU算子超时时间刻度。</li><li>1表示查询AI CPU算子超时时间刻度。</li></ul>
 </td>
 </tr>
 </tbody>

@@ -1273,7 +1273,7 @@ DCMI_TS_SUB_CMD_MAX,
 </td>
 <td class="cellrowborder" valign="top" width="23.77%" headers="mcps1.2.4.1.3 "><p id="zh-cn_topic_0000002481387068_p19359252485"><a name="zh-cn_topic_0000002481387068_p19359252485"></a><a name="zh-cn_topic_0000002481387068_p19359252485"></a>作为入参时表示buf的大小，buf至少为44Byte。</p>
 <p id="zh-cn_topic_0000002481387068_p19218195310"><a name="zh-cn_topic_0000002481387068_p19218195310"></a><a name="zh-cn_topic_0000002481387068_p19218195310"></a>msg_type取值为0或1。</p>
-<a name="zh-cn_topic_0000002481387068_ul16848433145315"></a><a name="zh-cn_topic_0000002481387068_ul16848433145315"></a><ul id="zh-cn_topic_0000002481387068_ul16848433145315"><li>1表示设置AI CPU算子超时时间刻度。</li><li>0表示查询AI CPU算子超时时间刻度。</li></ul>
+<a name="zh-cn_topic_0000002481387068_ul16848433145315"></a><a name="zh-cn_topic_0000002481387068_ul16848433145315"></a><ul id="zh-cn_topic_0000002481387068_ul16848433145315"><li>0表示设置AI CPU算子超时时间刻度。</li><li>1表示查询AI CPU算子超时时间刻度。</li></ul>
 </td>
 </tr>
 </tbody>

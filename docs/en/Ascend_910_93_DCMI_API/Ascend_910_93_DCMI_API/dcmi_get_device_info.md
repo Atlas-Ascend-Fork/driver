@@ -997,7 +997,7 @@ None.
 </td>
 <td class="cellrowborder" valign="top" width="23.77%" headers="mcps1.2.4.1.3 "><p id="p19359252485"><a name="p19359252485"></a><a name="p19359252485"></a>As an input, it indicates the <strong id="b17861204312118"><a name="b17861204312118"></a><a name="b17861204312118"></a>buf</strong> size. The <strong id="b18861343111119"><a name="b18861343111119"></a><a name="b18861343111119"></a>buf</strong> must be at least 44 bytes.</p>
 <p id="p19218195310"><a name="p19218195310"></a><a name="p19218195310"></a><strong id="b126011646161113"><a name="b126011646161113"></a><a name="b126011646161113"></a>msg_type</strong> is <strong id="b19601144615112"><a name="b19601144615112"></a><a name="b19601144615112"></a>0</strong> or <strong id="b0601144617119"><a name="b0601144617119"></a><a name="b0601144617119"></a>1</strong>.</p>
-<a name="ul16848433145315"></a><a name="ul16848433145315"></a><ul id="ul16848433145315"><li>The value <strong id="b65066501117"><a name="b65066501117"></a><a name="b65066501117"></a>1</strong> indicates setting the AICPU operator timeout value.</li><li>The value <strong id="b5742205391119"><a name="b5742205391119"></a><a name="b5742205391119"></a>0</strong> indicates querying the AICPU operator timeout value.</li></ul>
+<a name="ul16848433145315"></a><a name="ul16848433145315"></a><ul id="ul16848433145315"><li>The value <strong id="b65066501117"><a name="b65066501117"></a><a name="b65066501117"></a>0</strong> indicates setting the AICPU operator timeout value.</li><li>The value <strong id="b5742205391119"><a name="b5742205391119"></a><a name="b5742205391119"></a>1</strong> indicates querying the AICPU operator timeout value.</li></ul>
 </td>
 </tr>
 </tbody>
