@@ -22,6 +22,7 @@ UserName=$(getInstallParam "UserName" "${installInfo}")
 UserGroup=$(getInstallParam "UserGroup" "${installInfo}")
 # read Driver_Install_Path_Param from installInfo
 Driver_Install_Path_Param=$(getInstallParam "Driver_Install_Path_Param" "${installInfo}")
+NEW_Driver_Install_Path="${NEW_Driver_Install_Path:-""}"
 Driver_Install_Type=$(getInstallParam "Driver_Install_Type" "${installInfo}")
 Driver_Install_Mode="$(getInstallParam "Driver_Install_Mode" "${installInfo}")"
 # used by dkms source compile

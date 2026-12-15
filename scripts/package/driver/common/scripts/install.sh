@@ -205,10 +205,7 @@ installationCompletionMessage() {
         log "[INFO]Driver package ${run_install_type} successfully! The new version takes effect immediately."
         if [ "$installType"x = "docker"x ];then
             # lib-put-path is different from the others.
-            if [ "${lib_put_path}"x = "specific"x ]; then
-                echo -e "Please make sure that\n    - LD_LIBRARY_PATH includes $new_path/driver/lib64\n"\
-                        "   - Please refer to the instruction manual for specific details"
-            else
+            if [ "${lib_put_path}"x = "common"x ]; then
                 echo -e "Please make sure that\n    - LD_LIBRARY_PATH includes $new_path/driver/lib64/common:$new_path/driver/lib64/driver\n"\
                         "   - Please refer to the instruction manual for specific details"
             fi

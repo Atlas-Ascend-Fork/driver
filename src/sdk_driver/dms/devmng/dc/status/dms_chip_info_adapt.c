@@ -155,15 +155,15 @@ STATIC int dms_set_chip_name_by_aicore_num_and_freq(devdrv_query_chip_info_t *ch
 
     if (AICORE_LEVEL_LIMIT(chip_aicore_info->num_level, chip_aicore_info->freq_level)) {
         ret = strcat_s((char *)chip_name, MAX_CHIP_NAME, g_aicore_freq_level[chip_aicore_info->freq_level]);
-        if (ret < 0) {
+        if (ret != 0) {
             dms_err("Strcat chip name by aicore freq level failed. (ret=%d)\n", ret);
-            return ret;
+            return -EINVAL;
         }
 
         ret = strcat_s((char *)chip_name, MAX_CHIP_NAME, g_aicore_num_level[chip_aicore_info->num_level]);
-        if (ret < 0) {
+        if (ret != 0) {
             dms_err("Strcat chip name by aicore num level failed. (ret=%d)\n", ret);
-            return ret;
+            return -EINVAL;
         }
     } else {
         if (chip_aicore_info->freq < AICORE_FREQ_LEVEL_PRO) {
@@ -174,10 +174,10 @@ STATIC int dms_set_chip_name_by_aicore_num_and_freq(devdrv_query_chip_info_t *ch
             ret = strcat_s((char *)chip_name, MAX_CHIP_NAME, g_aicore_freq_level[FREQ_PRO_INDEX]);
         }
 
-        if (ret < 0) {
+        if (ret != 0) {
             dms_err("Strcat chip name by aicore freq fail. (dev_id=%u; frequency=%u; ret=%d)\n", chip_info->dev_id,
                     chip_aicore_info->freq, ret);
-            return ret;
+            return -EINVAL;
         }
 
         if (chip_aicore_info->num < CLOUD_FULL_GOOD_CORE_NUM) {
@@ -186,10 +186,10 @@ STATIC int dms_set_chip_name_by_aicore_num_and_freq(devdrv_query_chip_info_t *ch
             ret = strcat_s((char *)chip_name, MAX_CHIP_NAME, g_aicore_num_level[CORE_NUM_A_INDEX]);
         }
 
-        if (ret < 0) {
+        if (ret != 0) {
             dms_err("Strcat chip name by aicore num fail. (dev_id=%u; num=%u; ret=%d)\n", chip_info->dev_id,
                     chip_aicore_info->num, ret);
-            return ret;
+            return -EINVAL;
         }
     }
 
@@ -205,17 +205,17 @@ STATIC int dms_set_chip_name_only_by_aicore_num(devdrv_query_chip_info_t *chip_i
 
     if (ai_core_num == MINIV2_PRO_CORE_NUM) {
         ret = strcat_s((char *)chip_name, MAX_CHIP_NAME, g_ai_computing_level[AI_COMPUTING_LEVEL1]);
-        if (ret < 0) {
+        if (ret != 0) {
             dms_err("Strcat by aicore freq failed. (dev_id=%u; aicore_num=%u; ret=%d)\n", chip_info->dev_id,
                     ai_core_num, ret);
-            return ret;
+            return -EINVAL;
         }
     } else if (ai_core_num == MINIV2_CORE_NUM) {
         ret = strcat_s((char *)chip_name, MAX_CHIP_NAME, g_ai_computing_level[AI_COMPUTING_LEVEL3]);
-        if (ret < 0) {
+        if (ret != 0) {
             dms_err("Strcat by aicore freq failed. (dev_id=%u; aicore_num=%u; ret=%d)\n", chip_info->dev_id,
                     ai_core_num, ret);
-            return ret;
+            return -EINVAL;
         }
     } else {
         dms_err("Aicore number is invalid. (dev_id=%u; aicore_num=%u)\n", chip_info->dev_id, ai_core_num);
