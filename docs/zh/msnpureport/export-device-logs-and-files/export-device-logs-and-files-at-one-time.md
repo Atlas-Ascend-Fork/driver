@@ -202,7 +202,7 @@ msnpureport [options]
   - Atlas A3系列产品：不支持
   <!-- end id34 -->
   <!-- npu="950" id35 -->
-  - Ascend 950PR&950DT系列产品：支持
+  - Ascend 950PR&950DT系列产品：仅支持加速卡形态的产品（Atlas 150、Atlas 350）
   <!-- end id35 -->
 - 9：串口录音。
   <!-- npu="310b" id36 -->
