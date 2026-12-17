@@ -135,10 +135,10 @@ getAbsolutePath(){
     esac
     flag2=$(echo "${Install_Path_Param:0:1}" |grep "/")
 
-    if [ -z $flag1  ] && [  -z $flag2  ]; then
+    if [ -z "$flag1" ] && [ -z "$flag2" ]; then
         errorUsage 1 "[ERROR]ERR_NO:0x0003;ERR_DES:install-path input error, install failed"
     fi
-    if [ ! -z $flag1 ];then
+    if [ -n "$flag1" ];then
         cd "$runPackagePath" >& /dev/null
         log "[INFO]enter runPackagePath:$runPackagePath"
 
@@ -481,16 +481,16 @@ check_package_mix() {
 
 # Script entry
 
-if [ $input_install_username = y ] || [ $input_install_usergroup = y ]; then
-    if [ -z $username ]; then
+if [ "$input_install_username" = y ] || [ "$input_install_usergroup" = y ]; then
+    if [ -z "$username" ]; then
         errorUsage 1 "[ERROR]ERR_NO:0x0091;ERR_DES:input_install_username is empty"
-    elif [ $username = "root" ] && [ ${input_install_for_all} = n ]; then
+    elif [ "$username" = "root" ] && [ "${input_install_for_all}" = n ]; then
         errorUsage 1 "[ERROR]ERR_NO:0x0091;ERR_DES:username not permission for root"
     fi
 
-    if [ -z $usergroup ]; then
+    if [ -z "$usergroup" ]; then
         errorUsage 1 "[ERROR]ERR_NO:0x0091;ERR_DES:input_install_group is empty"
-    elif [ $usergroup = "root" ] && [ ${input_install_for_all} = n ]; then
+    elif [ "$usergroup" = "root" ] && [ "${input_install_for_all}" = n ]; then
         errorUsage 1 "[ERROR]ERR_NO:0x0091;ERR_DES:usergroup not permission for root"
     fi
 fi

@@ -28,17 +28,17 @@ isRoot() {
 }
 
 changeLogMode() {
-    if [ ! -f $logFile ]; then
-        touch $logFile
+    if [ ! -f "$logFile" ]; then
+        touch "$logFile"
     fi
-    setFileChmod -f 640 $logFile
+    setFileChmod -f 640 "$logFile"
 }
 
 
 crossVersion() {
     if [ -f /etc/HiAI_install.info ]; then
         . /etc/HiAI_install.info
-        if [ -z $Install_Path_Param ]; then
+        if [ -z "$Install_Path_Param" ]; then
             drvEcho "[ERROR]ERR_NO:0x0094;ERR_DES:Operation failed, An all-in-one RUN package is found, which needs to be uninstalled before proceeding."
         else
             drvEcho "[ERROR]ERR_NO:0x0094;ERR_DES:Operation failed, An all-in-one RUN package is found in $Install_Path_Param, which needs to be uninstalled before proceeding."
@@ -48,7 +48,7 @@ crossVersion() {
 }
 
 uniqueMode() {
-    if [ ! -z $installType ]; then
+    if [ -n "$installType" ]; then
         errorUsage 1 "[ERROR]ERR_NO:0x0004;ERR_DES:only support one type: full/debug/run/docker/devel, operation failed!"
     fi
 }
@@ -136,7 +136,7 @@ checkProcess(){
 }
 
 logBaseVersion() {
-    if [ -f ${installInfo} ];then
+    if [ -f "${installInfo}" ];then
         Driver_Install_Path_Param=$(getInstallParam "Driver_Install_Path_Param" "${installInfo}")
         if [ ! -z "$Driver_Install_Path_Param" ]; then
             installed_version=$(getVersionInstalled "$Driver_Install_Path_Param")
@@ -213,11 +213,11 @@ get_feature_config() {
 }
 
 get_kmsagent_config() {
-    if [ $kmsagent_is_enable = y ];then
+    if [ "$kmsagent_is_enable" = y ];then
         return 0
     fi
 
-    if [ -f $ASCEND_DRIVER_CFG_FILE ];then
+    if [ -f "$ASCEND_DRIVER_CFG_FILE" ];then
         local kms_config_txt=`grep -r "${KMSAGENT_CONFIG_ITEM}=" "${ASCEND_DRIVER_CFG_FILE}" | cut -d"=" -f2-`
         if [ "${kms_config_txt}X" = "enableX" ];then
             kmsagent_is_enable=y
