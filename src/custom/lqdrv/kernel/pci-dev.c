@@ -1522,6 +1522,7 @@ STATIC int prepare_for_read_mem(void)
 STATIC void cleanup_resources_common(void)
 {
     struct shared_memory *shm;
+    struct shared_memory *tmp;
 
     device_destroy(g_common_class, g_pci_devid);
     ka_driver_class_destroy(g_common_class);
@@ -1532,7 +1533,7 @@ STATIC void cleanup_resources_common(void)
 
     ka_task_mutex_lock(&shared_mem_mutex);
 
-    ka_list_for_each_entry(shm, &shared_mem_list, list)
+    ka_list_for_each_entry_safe(shm, tmp, &shared_mem_list, list)
     {
         ka_list_del(&shm->list);
         if (shm->mem) {
