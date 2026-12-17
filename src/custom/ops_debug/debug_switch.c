@@ -66,25 +66,17 @@ static ssize_t debug_proc_write(ka_file_t *file, const char __user *ubuf, size_t
 static ssize_t debug_proc_read(ka_file_t *file, char __user *ubuf, size_t count, loff_t *ppos)
 {
     char kernel_buf[BUFFER_SIZE] = {0};
-    int len = 0;
-    if (*ppos > 0) {
-        return 0;
-    }
+    int len;
     if (ubuf == NULL) {
         TD_PRINT_ERR("ubuf is NULL\n");
         return -EFAULT;
     }
-    len += sprintf_s(kernel_buf, sizeof(kernel_buf), "debug_switch_status = %d\n", debug_mode);
+    len = sprintf_s(kernel_buf, sizeof(kernel_buf), "debug_switch_status = %d\n", debug_mode);
     if (len < 0) {
         TD_PRINT_ERR("sprintf_s failed, ret = %d\n", len);
         return -EFAULT;
     }
-    if (ka_base_copy_to_user(ubuf, kernel_buf, len)) {
-        TD_PRINT_ERR("copy to user Failed\n");
-        return -EFAULT;
-    }
-    *ppos += len;
-    return len;
+    return ka_fs_simple_read_from_buffer(ubuf, count, ppos, kernel_buf, (size_t)len);
 }
 
 static ssize_t __attribute__((unused)) debug_proc_read_iter(ka_kiocb_t *iocb, ka_iov_iter_t *iter)
