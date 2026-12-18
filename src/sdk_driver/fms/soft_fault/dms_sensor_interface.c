@@ -346,10 +346,10 @@ STATIC int user_sensor_register(struct soft_dev *user_node, struct dms_sensor_no
     *obj = s_cfg;
     obj->private_data = soft_combine_private_data(user_node->dev_id, user_id, cfg->node_type, user_node->node_id,
                                                   sub_id);
-    ret = snprintf_s(obj->sensor_name, DMS_SENSOR_DESCRIPT_LENGTH, DMS_SENSOR_DESCRIPT_LENGTH, "%s", cfg->name);
+    ret = snprintf_s(obj->sensor_name, DMS_SENSOR_DESCRIPT_LENGTH, DMS_SENSOR_DESCRIPT_LENGTH - 1, "%s", cfg->name);
     if (ret <= 0) {
         soft_drv_err("snprintf_s sensor_name failed. (name=%s; ret=%d)\n", cfg->name, ret);
-        return ret;
+        return -EINVAL;
     }
 
     ret = dms_sensor_register_for_userspace(&user_node->dev_node, obj);
@@ -377,11 +377,11 @@ STATIC int user_dev_node_register(unsigned int dev_id, unsigned int user_id, str
 
     if (user_node->registered == 0) { /* dev_node register once only */
         user_node->dev_node = s_node;
-        ret = snprintf_s(user_node->dev_node.node_name, DMS_MAX_DEV_NAME_LEN, DMS_MAX_DEV_NAME_LEN,
+        ret = snprintf_s(user_node->dev_node.node_name, DMS_MAX_DEV_NAME_LEN, DMS_MAX_DEV_NAME_LEN - 1,
                          "%02u_%02d_%03x_%.5s", dev_id, user_node->node_id, cfg->node_type, cfg->name);
         if (ret <= 0) {
             soft_drv_err("snprintf_s failed. (dev_id=%u; node_id=%u; ret=%d)\n", dev_id, user_node->node_id, ret);
-            return ret;
+            return -EINVAL;
         }
 
         ret = dms_register_dev_node(&user_node->dev_node);
