@@ -1063,7 +1063,7 @@ const unsigned int g_topo_mainboard_whitelist[] = {
     DCMI_A_K_950_0_0_MAIN_BOARD_ID,
 };
 
-DCMIDLL_HIDDEN bool is_topo_mainboard_id(unsigned int mainboard_id)
+bool is_topo_mainboard_id(unsigned int mainboard_id)
 {
     for (unsigned int i = 0; i < sizeof(g_topo_mainboard_whitelist) / sizeof(g_topo_mainboard_whitelist[0]); i++) {
         if (mainboard_id == g_topo_mainboard_whitelist[i]) {
@@ -1192,7 +1192,7 @@ STATIC bool is_dir_or_symlink(const char *base_dir, const char *name)
     return S_ISLNK(st.st_mode) || S_ISDIR(st.st_mode);
 }
 
-DCMIDLL_HIDDEN int get_nic_list_from_infiniband(nic_info_t nic_list[], int *nic_count)
+int get_nic_list_from_infiniband(nic_info_t nic_list[], int *nic_count)
 {
     DIR *dir = NULL;
     struct dirent *entry = NULL;

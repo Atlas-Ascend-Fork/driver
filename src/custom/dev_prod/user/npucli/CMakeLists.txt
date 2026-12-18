@@ -66,7 +66,7 @@ target_compile_definitions(npu-smi PRIVATE
 target_include_directories(npu-smi PRIVATE ${NPUSMI_INC_DIRS})
 
 target_link_libraries(npu-smi PRIVATE
-    dcmi_static
+    dcmi
     dsmi_network
     cmscbb
     mbedcrypto
@@ -83,6 +83,7 @@ target_link_libraries(npu-smi PRIVATE
 
 add_dependencies(npu-smi extract_driver_device_custom)
 target_link_directories(npu-smi PRIVATE ${CMAKE_BINARY_DIR}/lib/lib64/driver)
+target_link_options(npu-smi PRIVATE "-Wl,--no-as-needed")
 
 set(INSTALL_RUNTIME_DIR bin)
 install(TARGETS npu-smi

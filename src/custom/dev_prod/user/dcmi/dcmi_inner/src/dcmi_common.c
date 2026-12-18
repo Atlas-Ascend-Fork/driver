@@ -254,7 +254,7 @@ int dcmi_check_file_path(const char *path)
     return DCMI_OK;
 }
 
-DCMIDLL_HIDDEN int str2ull(unsigned long long *ptmp_num, const char *str)
+int str2ull(unsigned long long *ptmp_num, const char *str)
 {
     unsigned long long num = 0;
     char *end_ptr = NULL;

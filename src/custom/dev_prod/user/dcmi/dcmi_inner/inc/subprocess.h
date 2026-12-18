@@ -47,8 +47,7 @@ typedef struct {
  *
  * @return                 0 成功（可进一步检查返回码），非0 执行出错（系统错误）
  */
-DCMIDLL_HIDDEN int run_cmd(const char *file, const char *const argv[], process_result_t *result,
-                           const char *redirect_stderr);
+int run_cmd(const char *file, const char *const argv[], process_result_t *result, const char *redirect_stderr);
 
 /**
  * @brief 执行shell命令并捕获标准输出，可指定 stderr 重定向目标

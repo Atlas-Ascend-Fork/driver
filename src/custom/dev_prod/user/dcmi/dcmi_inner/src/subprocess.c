@@ -184,8 +184,7 @@ static int fork_exec(const char *file, const char *const argv[], process_result_
         }                                                    \
     } while (0)
 
-DCMIDLL_HIDDEN int run_cmd(const char *file, const char *const argv[], process_result_t *result,
-                           const char *redirect_stderr)
+int run_cmd(const char *file, const char *const argv[], process_result_t *result, const char *redirect_stderr)
 {
 #ifdef __linux
     RETURN_ON_NULL(-EINVAL, file);

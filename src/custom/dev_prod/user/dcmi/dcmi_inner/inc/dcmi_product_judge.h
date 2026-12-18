@@ -380,11 +380,11 @@ int dcmi_get_npu_device_count_by_mainboard_id(unsigned int mainboard_id, unsigne
 
 int dcmi_get_slot_divisor_by_topo(unsigned int mainboard_id, unsigned int nic_num, unsigned int *slot_divisor);
 
-DCMIDLL_HIDDEN bool is_topo_mainboard_id(unsigned int mainboard_id);
+bool is_topo_mainboard_id(unsigned int mainboard_id);
 
 int dcmi_read_hex_value_by_path(const char *path, unsigned int *value);
 
-DCMIDLL_HIDDEN int get_nic_list_from_infiniband(nic_info_t nic_list[], int *nic_count);
+int get_nic_list_from_infiniband(nic_info_t nic_list[], int *nic_count);
 
 #ifdef __cplusplus
 #if __cplusplus
