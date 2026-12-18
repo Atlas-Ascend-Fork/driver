@@ -1845,6 +1845,10 @@ STATIC u64 hdcdrv_get_peer_pid(u32 devid, u64 host_pid, u64 peer_pid, int servic
     u32 master_pid = (u32)host_pid;
     int local_pid = (int)peer_pid;
 
+    if ((service_type >= HDCDRV_SUPPORT_MAX_SERVICE) || (service_type < 0)) {
+        return HDCDRV_INVALID_PEER_PID;
+    }
+
     // GLOBAL no need to get peer pid, only one server in one device
     if (g_hdc_ctrl.service_attr[service_type].service_scope == HDCDRV_SERVICE_SCOPE_GLOBAL) {
         return peer_pid;
