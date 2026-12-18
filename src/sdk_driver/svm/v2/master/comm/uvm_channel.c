@@ -426,9 +426,8 @@ int devmm_uvm_chan_prefetch_ack_process(struct devmm_svm_process *svm_proc, stru
 #endif
 
     uvm_hnode_del_from_prefetching_task_hashtable(task);
-    uvm_prefetch_task_cleanup(task);
-
-    devmm_kfree_ex(task);
+    /* Temporary reference from find */
+    uvm_prefetch_task_put(task);
     return 0;
 }
 

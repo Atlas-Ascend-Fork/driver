@@ -237,7 +237,7 @@ int devmm_free_page_process_uvm(struct devmm_svm_process *svm_pro, struct devmm_
 #ifndef EMU_ST
             ka_task_up_write(page_info.page_rwlock + i);
             devmm_drv_err("Failed to free va. (va=0x%llx)\n", page_info.va_align + DEVMM_UVM_PAGE_SIZE * i);
-            break;
+            return ret;
 #endif
         }
         /* clear bitmap */

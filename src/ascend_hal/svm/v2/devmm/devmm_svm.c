@@ -2059,7 +2059,7 @@ drvError_t halMemManagedPrefetch(DVdeviceptr ptr, size_t size, struct drv_uvm_lo
     struct devmm_ioctl_arg arg = {0};
     DVresult ret;
 
-    if (!DEVMM_IS_UVM_ADDR(ptr) || !DEVMM_IS_UVM_ADDR(ptr + size - 1)) {
+    if (size == 0 || ptr + size < ptr || !DEVMM_IS_UVM_ADDR(ptr) || !DEVMM_IS_UVM_ADDR(ptr + size - 1)) {
         DEVMM_DRV_ERR("Ptr is invalid. (ptr=0x%llx; len=%lu)\n", ptr, size);
         return DRV_ERROR_INVALID_VALUE;
     }
@@ -2120,7 +2120,7 @@ STATIC drvError_t devmm_check_prefetch_batch_param(DVdeviceptr *ptrs, size_t *si
             return DRV_ERROR_INVALID_VALUE;
         }
 
-        if (!DEVMM_IS_UVM_ADDR(ptrs[i]) || !DEVMM_IS_UVM_ADDR(ptrs[i] + sizes[i] - 1)) {
+        if (ptrs[i] + sizes[i] < ptrs[i] || !DEVMM_IS_UVM_ADDR(ptrs[i]) || !DEVMM_IS_UVM_ADDR(ptrs[i] + sizes[i] - 1)) {
             DEVMM_DRV_ERR("Ptr is invalid. (i=%zu, ptr=0x%llx; len=%zu)\n", i, (unsigned long long)ptrs[i], sizes[i]);
             return DRV_ERROR_INVALID_VALUE;
         }
@@ -5115,6 +5115,11 @@ drvError_t halMemAllocInner(void **pp, unsigned long long size, unsigned long lo
     devid = devmm_get_devid_from_flag(flag);
     ret = devmm_get_sub_mem_type(devid, flag, size, &sub_mem_type);
     if (ret != DRV_ERROR_NONE) {
+        goto show_mem_stats;
+    }
+    if ((sub_mem_type == SUB_UVM_TYPE) && (flag != (MEM_UVM | MEM_PAGE_HUGE))) {
+        DEVMM_DRV_ERR("Unsupported UVM flag.\n");
+        ret = DRV_ERROR_INVALID_VALUE;
         goto show_mem_stats;
     }
 

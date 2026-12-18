@@ -43,6 +43,7 @@ struct prefetching_task {
     uint32_t chunk_page_size;
     uint32_t dst_devid;
     struct devmm_uvm_heap *uvm_heap;
+    ka_atomic_t refcnt;
 };
 
 struct uvm_prefetch_type {
@@ -52,6 +53,7 @@ struct uvm_prefetch_type {
 void uvm_hnode_add_to_prefetching_task_hashtable(struct prefetching_task *task);
 struct prefetching_task *uvm_hnode_find_from_prefetching_task_hashtable(uint64_t id);
 void uvm_hnode_del_from_prefetching_task_hashtable(struct prefetching_task *task);
+void uvm_prefetch_task_put(struct prefetching_task *task);
 
 bool uvm_prefetch_task_try_append_addr(uint64_t id, const struct devmm_addr_info *addr_info, uint32_t cnt);
 bool uvm_prefetch_task_try_append_va_seg(struct prefetching_task *task, uint64_t start_va, uint32_t cnt);

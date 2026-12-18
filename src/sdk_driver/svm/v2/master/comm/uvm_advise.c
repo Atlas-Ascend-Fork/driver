@@ -1483,6 +1483,11 @@ int devmm_uvm_ioctl_get_mem_range_attributes(struct devmm_svm_process *svm_proc,
         return -EADDRNOTAVAIL;
     }
     attrs_arg->ptr = ka_base_round_down(attrs_arg->ptr, uvm_heap->chunk_page_size);
+
+    if (attrs_arg->size == 0) {
+        devmm_drv_err("Invalid size. (size=0; ptr=0x%llx)\n", attrs_arg->ptr);
+        return -EINVAL;
+    }
     attrs_arg->size = KA_DRIVER_ALIGN(attrs_arg->size, uvm_heap->chunk_page_size);
 
     /* check uvm mem range */

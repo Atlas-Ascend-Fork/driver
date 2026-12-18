@@ -67,6 +67,7 @@ struct prefetching_task *uvm_hnode_find_from_prefetching_task_hashtable(uint64_t
     ka_hash_for_each_possible(prefetching_task_hashtable, task, hnode, key)
     {
         if (task->id == id) {
+            ka_base_atomic_inc(&task->refcnt);
             ka_task_spin_unlock(&prefetching_task_lock);
             return task;
         }
@@ -78,8 +79,26 @@ struct prefetching_task *uvm_hnode_find_from_prefetching_task_hashtable(uint64_t
 void uvm_hnode_del_from_prefetching_task_hashtable(struct prefetching_task *task)
 {
     ka_task_spin_lock(&prefetching_task_lock);
+    if (!ka_hash_hashed(&task->hnode)) {
+        ka_task_spin_unlock(&prefetching_task_lock);
+        return;
+    }
     ka_hash_del(&task->hnode);
     ka_task_spin_unlock(&prefetching_task_lock);
+
+    /* Only the caller that unlinks the task drops the base reference. */
+    uvm_prefetch_task_put(task);
+}
+
+void uvm_prefetch_task_put(struct prefetching_task *task)
+{
+    if (!task) {
+        return;
+    }
+    if (ka_base_atomic_dec_and_test(&task->refcnt)) {
+        uvm_prefetch_task_cleanup(task);
+        devmm_kfree_ex(task);
+    }
 }
 
 bool uvm_prefetch_task_try_append_addr(uint64_t id, const struct devmm_addr_info *addr_info, uint32_t cnt)
@@ -197,6 +216,38 @@ void uvm_prefetch_task_cleanup(struct prefetching_task *task)
     task->seg_cap = 0;
 }
 
+#ifndef EMU_ST
+static bool uvm_prefetch_task_remove_if_idle(uint64_t id)
+{
+    struct prefetching_task *task = NULL;
+    uint32_t key;
+    bool removed = false;
+
+    key = ka_base_jhash(&id, sizeof(id), 0) & UVM_HLIST_TABLE_MASK;
+
+    ka_task_spin_lock(&prefetching_task_lock);
+    ka_hash_for_each_possible(prefetching_task_hashtable, task, hnode, key)
+    {
+        if (task->id != id) {
+            continue;
+        }
+
+        if (ka_base_atomic_read(&task->refcnt) == 1) {
+            ka_hash_del(&task->hnode);
+            removed = true;
+        }
+        break;
+    }
+    ka_task_spin_unlock(&prefetching_task_lock);
+
+    if (removed) {
+        uvm_prefetch_task_put(task);
+    }
+
+    return removed;
+}
+#endif
+
 static int uvm_hnode_wait_for_removal(uint64_t id)
 {
     struct prefetching_task *task = NULL;
@@ -227,16 +278,14 @@ static int uvm_hnode_wait_for_removal(uint64_t id)
         ka_system_usleep_range(1000, 2000); /* 1000us to 2000us */
     }
 
-    /* Exiting the loop indicates that the timeout has occurred, and the timeout cleanup logic is executed. */
-    task = uvm_hnode_find_from_prefetching_task_hashtable(id);
-    if (!task) {
-        devmm_drv_err("uvm_hnode_find_from_prefetching_task_hashtable failed. (id=%llu)\n", id);
-        return -EFAULT;
-    }
-
-    uvm_hnode_del_from_prefetching_task_hashtable(task);
-    uvm_prefetch_task_cleanup(task);
-    devmm_kfree_ex(task);
+#ifndef EMU_ST
+    /*
+     * Timeout fallback: force reclaim only when there are no other users;
+     * if ack is still processing (refcnt > 1), leave the release to ack
+     * to avoid double-releasing the base reference.
+     */
+    (void)uvm_prefetch_task_remove_if_idle(id);
+#endif
 
     return -ETIMEDOUT;
 }
@@ -484,6 +533,7 @@ static int uvm_prefetch_h2d_readmostly(struct devmm_svm_process *svm_proc, struc
 #endif
         }
         prefetch_task->id = batch_info->id;
+        ka_base_atomic_set(&prefetch_task->refcnt, 1);
         uvm_hnode_add_to_prefetching_task_hashtable(prefetch_task);
         task_created = true;
     }
@@ -494,13 +544,17 @@ static int uvm_prefetch_h2d_readmostly(struct devmm_svm_process *svm_proc, struc
 
     ret = uvm_prefetch_h2d_common(svm_proc, uvm_heap, batch_info, msg_cnt, prefetch_task);
     if (ret != 0) {
-#ifndef EMU_ST
         if (task_created) {
-            (void)uvm_hnode_wait_for_removal(prefetch_task->id);
+            uvm_hnode_del_from_prefetching_task_hashtable(prefetch_task);
         }
+#ifndef EMU_ST
         devmm_drv_err("uvm_prefetch_h2d_common failed. (va=0x%llx, src_dev_id=%u, dst_dev_id=%u)\n", batch_info->va,
                       batch_info->src_location.id, batch_info->dst_location.id);
 #endif
+    }
+
+    if (!task_created) {
+        uvm_prefetch_task_put(prefetch_task);
     }
     return ret;
 }
@@ -846,11 +900,12 @@ static int uvm_prefetch_d2h(struct devmm_svm_process *svm_proc, struct devmm_uvm
     }
 
     ret = uvm_prefetch_d2h_alloc_pages(svm_proc, uvm_heap, batch_info, &pages, &attr);
-    if (ret == -ENOMEM) {
-        devmm_drv_err("Alloc pages failed.\n");
-        return ret;
-    } else if (ret != 0) {
-        devmm_drv_err("Prefetch d2h alloc pages failed. (ret=%d)\n", ret);
+    if (ret != 0) {
+        if (ret == -ENOMEM) {
+            devmm_drv_err("Alloc pages failed.\n");
+        } else {
+            devmm_drv_err("Prefetch d2h alloc pages failed. (ret=%d)\n", ret);
+        }
         goto free_tmp_pages;
     }
 
@@ -1372,12 +1427,14 @@ int devmm_uvm_ioctl_prefetch_batch(struct devmm_svm_process *svm_proc, struct de
     struct drv_uvm_location *locs;
     int ret = 0, loc_ids_index = -1;
     uint64_t i;
+    uint64_t j;
     uint64_t count = para->count;
 
-    if (para->count > MAX_PREFETCH_COUNT || para->num_loc > MAX_PREFETCH_LOCS) {
+    if (para->num_loc == 0 || para->count > MAX_PREFETCH_COUNT || para->num_loc > MAX_PREFETCH_LOCS) {
 #ifndef EMU_ST
-        devmm_drv_err("Count or num_loc is too large. (count=%llu; num_loc=%llu; max_count=%llu; max_num_loc=%llu)\n",
-                      para->count, para->num_loc, (u64)MAX_PREFETCH_COUNT, (u64)MAX_PREFETCH_LOCS);
+        devmm_drv_err(
+            "Count or num_loc is invalid or too large. (count=%llu; num_loc=%llu; max_count=%llu; max_num_loc=%llu)\n",
+            para->count, para->num_loc, (u64)MAX_PREFETCH_COUNT, (u64)MAX_PREFETCH_LOCS);
         return -EINVAL;
 #endif
     }
@@ -1396,6 +1453,14 @@ int devmm_uvm_ioctl_prefetch_batch(struct devmm_svm_process *svm_proc, struct de
         devmm_drv_err("Copy from user data failed, err ret=%d\n", ret);
         ret = -EFAULT;
         goto out_free;
+    }
+
+    for (j = 0; j < para->num_loc; j++) {
+        if ((loc_ids[j] >= count) || (j == 0 && loc_ids[j] != 0) || (j > 0 && loc_ids[j] <= loc_ids[j - 1])) {
+            devmm_drv_err("Invalid location index. (j=%llu; index=%llu; count=%llu)\n", j, loc_ids[j], count);
+            ret = -EINVAL;
+            goto out_free;
+        }
     }
 
     for (i = 0; i < count; i++) {
