@@ -1280,8 +1280,8 @@ static int check_mnt_ns(int pid, ts_stars_sqe_t *sqe)
         u64 dest_mnt_ns = 0ULL;
         u32 dest_pid = 0U;
         int ret = EOK;
-        if (tp_sqe->usr_data_len < sizeof(dest_pid)) {
-            ts_agent_err("topic_sched sqe usr_data_len should be >= 4 Bytes when dest_pid_flag was set, "
+        if ((tp_sqe->usr_data_len < sizeof(dest_pid)) || (tp_sqe->usr_data_len > TOPIC_SCHED_USER_DATA_LEN)) {
+            ts_agent_err("topic_sched sqe usr_data_len should be in range [4, 40] Bytes when dest_pid_flag was set, "
                          "usr_data_len=%u.",
                          tp_sqe->usr_data_len);
             return -EINVAL;

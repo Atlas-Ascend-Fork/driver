@@ -65,7 +65,7 @@ typedef struct ts_agent_create_logic_cq {
 typedef struct ts_agent_create_vf_info {
     struct devdrv_mailbox_message_header header;
     u8 vf_id;
-    u8 aic_num; // vm alloc aicore num
+    u8 aic_num;  // vm alloc aicore num
     u8 reserved; // reserved 1 for byte alignment
     u8 vfg_id;
     u32 vf_aicpu_bitmap;
@@ -90,8 +90,7 @@ static inline bool check_dev_id(u32 dev_id)
 static inline bool check_vf_id(u32 vf_id)
 {
     if ((vf_id < TS_AGENT_VF_ID_MIN) || (vf_id > TS_AGENT_VF_ID_MAX)) {
-        ts_agent_err("vf_id is invalid, range[%u, %u], vf_id=%u",
-                     TS_AGENT_VF_ID_MIN, TS_AGENT_VF_ID_MAX, vf_id);
+        ts_agent_err("vf_id is invalid, range[%u, %u], vf_id=%u", TS_AGENT_VF_ID_MIN, TS_AGENT_VF_ID_MAX, vf_id);
         return false;
     }
     return true;
@@ -124,21 +123,21 @@ static int send_create_vf_to_ts(u32 dev_id, u32 vf_id, u32 ts_id, struct vmng_so
     create_vf_info.header.valid = TS_AGENT_MAILBOX_MESSAGE_VALID;
     create_vf_info.header.cmd_type = TS_AGENT_MAILBOX_CREATE_VF_MACHINE;
     create_vf_info.header.result = 0;
-    create_vf_info.vf_id = (u8) vf_id;
-    create_vf_info.aic_num = (u8) vf_res->each.stars_static.aic;
-    create_vf_info.vfg_id = (u8) vf_res->each.vfg.vfg_id;
-    create_vf_info.vf_aicpu_bitmap = (u32) vf_res->each.stars_refresh.device_aicpu;
-    create_vf_info.vfg_aicpu_bitmap = (u32) vf_res->vfg.stars_refresh.device_aicpu;
+    create_vf_info.vf_id = (u8)vf_id;
+    create_vf_info.aic_num = (u8)vf_res->each.stars_static.aic;
+    create_vf_info.vfg_id = (u8)vf_res->each.vfg.vfg_id;
+    create_vf_info.vf_aicpu_bitmap = (u32)vf_res->each.stars_refresh.device_aicpu;
+    create_vf_info.vfg_aicpu_bitmap = (u32)vf_res->vfg.stars_refresh.device_aicpu;
     mbox_data.msg = &create_vf_info;
     mbox_data.msg_len = (u32)sizeof(ts_agent_create_vf_info_t);
     ret = hal_kernel_tsdrv_mailbox_send_sync(dev_id, ts_id, &mbox_data);
     if (ret != 0) {
-        ts_agent_err("send create vf to ts failed, ret=%d, dev_id=%u, ts_id=%u, vf_id=%u, vfg_id =%u, cmd_type=%u",
-                     ret, dev_id, ts_id, vf_id, vf_res->each.vfg.vfg_id, TS_AGENT_MAILBOX_CREATE_VF_MACHINE);
+        ts_agent_err("send create vf to ts failed, ret=%d, dev_id=%u, ts_id=%u, vf_id=%u, vfg_id =%u, cmd_type=%u", ret,
+                     dev_id, ts_id, vf_id, vf_res->each.vfg.vfg_id, TS_AGENT_MAILBOX_CREATE_VF_MACHINE);
         return ret;
     }
-    ts_agent_info("send create vf to ts success, dev_id=%u, ts_id=%u, vf_id=%u, vfg_id=%u, cmd_type=%u",
-                  dev_id, ts_id, vf_id, vf_res->each.vfg.vfg_id, TS_AGENT_MAILBOX_CREATE_VF_MACHINE);
+    ts_agent_info("send create vf to ts success, dev_id=%u, ts_id=%u, vf_id=%u, vfg_id=%u, cmd_type=%u", dev_id, ts_id,
+                  vf_id, vf_res->each.vfg.vfg_id, TS_AGENT_MAILBOX_CREATE_VF_MACHINE);
     return ret;
 }
 
@@ -150,17 +149,17 @@ static void send_destroy_vf_to_ts(u32 dev_id, u32 vf_id, u32 ts_id)
     release_vf_info.header.valid = TS_AGENT_MAILBOX_MESSAGE_VALID;
     release_vf_info.header.cmd_type = TS_AGENT_MAILBOX_RELEASE_VF_MACHINE;
     release_vf_info.header.result = 0;
-    release_vf_info.vf_id = (u8) vf_id;
+    release_vf_info.vf_id = (u8)vf_id;
     mbox_data.msg = &release_vf_info;
     mbox_data.msg_len = sizeof(ts_agent_release_vf_info_t);
     ret = hal_kernel_tsdrv_mailbox_send_sync(dev_id, ts_id, &mbox_data);
     if (ret != 0) {
-        ts_agent_err("send release vf to ts failed, ret=%d, dev_id=%u, ts_id=%u, vf_id=%u, cmd_type=%u",
-                     ret, dev_id, ts_id, vf_id, TS_AGENT_MAILBOX_RELEASE_VF_MACHINE);
+        ts_agent_err("send release vf to ts failed, ret=%d, dev_id=%u, ts_id=%u, vf_id=%u, cmd_type=%u", ret, dev_id,
+                     ts_id, vf_id, TS_AGENT_MAILBOX_RELEASE_VF_MACHINE);
         return;
     }
-    ts_agent_info("send release vf to ts success, dev_id=%u, ts_id=%u, vf_id=%u, cmd_type=%u",
-                  dev_id, ts_id, vf_id, TS_AGENT_MAILBOX_RELEASE_VF_MACHINE);
+    ts_agent_info("send release vf to ts success, dev_id=%u, ts_id=%u, vf_id=%u, cmd_type=%u", dev_id, ts_id, vf_id,
+                  TS_AGENT_MAILBOX_RELEASE_VF_MACHINE);
 }
 
 void ts_agent_vf_rollback_proc(u32 dev_id, u32 vf_id, bool record[])
@@ -183,7 +182,7 @@ int ts_agent_vf_create(u32 dev_id, u32 vf_id)
     int ret = 0;
     u32 ts_id;
     u32 vsq_num = 0;
-    struct vmng_soc_resource_enquire vf_res;
+    struct vmng_soc_resource_enquire vf_res = {};
     bool record[TS_AGENT_MAX_TS_NUM] = {false};
     ts_agent_debug("vf create begin, dev_id=%u, vf_id=%u.", dev_id, vf_id);
     if (!check_dev_id(dev_id)) {
@@ -227,15 +226,16 @@ int ts_agent_vf_create(u32 dev_id, u32 vf_id)
 
     if (ret == 0) {
         ts_agent_info("create vf worker success, dev_id=%u, vf_id=%u, vfg_id=%u, aic_num=%u, vfg_aicpu_bitmap=%u.",
-            dev_id, vf_id, vf_res.each.vfg.vfg_id, vf_res.each.stars_static.aic,
-            vf_res.vfg.stars_refresh.device_aicpu);
+                      dev_id, vf_id, vf_res.each.vfg.vfg_id, vf_res.each.stars_static.aic,
+                      vf_res.vfg.stars_refresh.device_aicpu);
         return 0;
     }
 
     ts_agent_vf_rollback_proc(dev_id, vf_id, record);
 
     ts_agent_err("vf create failed, dev_id=%u, vf_id=%u, vfg_id=%u, aic_num=%u, vfg_aicpu_bitmap=%u, ret=%d.", dev_id,
-        vf_id, vf_res.each.vfg.vfg_id, vf_res.each.stars_static.aic, vf_res.vfg.stars_refresh.device_aicpu, ret);
+                 vf_id, vf_res.each.vfg.vfg_id, vf_res.each.stars_static.aic, vf_res.vfg.stars_refresh.device_aicpu,
+                 ret);
     return ret;
 }
 
@@ -268,8 +268,8 @@ int ts_agent_vsq_proc(struct tsdrv_id_inst *id_inst, u32 vsq_id, enum vsqcq_type
     u32 dev_id = id_inst->devid;
     u32 vf_id = id_inst->fid;
     u32 ts_id = id_inst->tsid;
-    ts_agent_debug("vf proc, dev_id=%u, vf_id=%u, ts_id=%u, vsq_id=%u, vsq_type=%d, sqe_num=%u.",
-                   dev_id, vf_id, ts_id, vsq_id, vsq_type, sqe_num);
+    ts_agent_debug("vf proc, dev_id=%u, vf_id=%u, ts_id=%u, vsq_id=%u, vsq_type=%d, sqe_num=%u.", dev_id, vf_id, ts_id,
+                   vsq_id, vsq_type, sqe_num);
     if (!check_dev_id(dev_id) || !check_vf_id(vf_id) || !check_ts_id(ts_id) || !check_vsq_type(vsq_type)) {
         ts_agent_err("vsq proc failed as param check failed, dev_id=%u, vf_id=%u, ts_id=%u, vsq_id=%u, vsq_type=%d.",
                      dev_id, vf_id, ts_id, vsq_id, vsq_type);
@@ -290,7 +290,7 @@ static int convert_mailbox_sqcq_info(void *mailbox_msg, u32 msg_len, struct hvts
 
     if (msg_len < sizeof(ts_agent_create_sqcq_t)) {
         ts_agent_err("msg_len is not enough for mailbox create sqcq, msg_len=%u, create_sqcq=%zu.", msg_len,
-            sizeof(ts_agent_create_sqcq_t));
+                     sizeof(ts_agent_create_sqcq_t));
         return -EINVAL;
     }
     create_sqcq = (ts_agent_create_sqcq_t *)mailbox_msg;
@@ -316,7 +316,7 @@ static int convert_mailbox_sqcq_info(void *mailbox_msg, u32 msg_len, struct hvts
     ret = convert_stream_id(&convert_base_info, (u16)v_stream_id, &stream_id);
     if (ret != 0) {
         ts_agent_err("convert stream_id failed, v_stream_id=%u, dev_id=%u, vf_id=%u.", v_stream_id,
-            convert_base_info.dev_id, convert_base_info.vf_id);
+                     convert_base_info.dev_id, convert_base_info.vf_id);
         return ret;
     }
     // disable thread use
@@ -331,7 +331,7 @@ static int convert_mailbox_sqcq_info(void *mailbox_msg, u32 msg_len, struct hvts
         ret = convert_sq_id(&convert_base_info, *v_share_sq_id, &share_sq_id);
         if (ret != 0) {
             ts_agent_err("convert_sq_id failed, v_share_sq_id=%u, dev_id=%u, vf_id=%u.", *v_share_sq_id,
-                convert_base_info.dev_id, convert_base_info.vf_id);
+                         convert_base_info.dev_id, convert_base_info.vf_id);
             return ret;
         }
         *v_share_sq_id = share_sq_id;
@@ -350,8 +350,8 @@ static int convert_mailbox_logic_cq_info(void *mailbox_msg, u32 msg_len, struct 
     u16 stream_id = 0;
 
     if (msg_len < sizeof(ts_agent_create_logic_cq_t)) {
-        ts_agent_err("msg_len is not enough for mailbox create logic cq, msg_len=%u, create_logic_cq=%zu.",
-            msg_len, sizeof(ts_agent_create_logic_cq_t));
+        ts_agent_err("msg_len is not enough for mailbox create logic cq, msg_len=%u, create_logic_cq=%zu.", msg_len,
+                     sizeof(ts_agent_create_logic_cq_t));
         return -EINVAL;
     }
     create_logic_cq = (ts_agent_create_logic_cq_t *)mailbox_msg;
@@ -377,7 +377,7 @@ static int convert_mailbox_logic_cq_info(void *mailbox_msg, u32 msg_len, struct 
     ret = convert_stream_id(&convert_base_info, (u16)v_stream_id, &stream_id);
     if (ret != 0) {
         ts_agent_err("convert logic cq stream_id failed, v_stream_id=%u, dev_id=%u, vf_id=%u.", v_stream_id,
-            convert_base_info.dev_id, convert_base_info.vf_id);
+                     convert_base_info.dev_id, convert_base_info.vf_id);
         return ret;
     }
     create_logic_cq->info[0] = stream_id;
@@ -398,13 +398,13 @@ int ts_agent_trans_mailbox_msg(void *mailbox_msg, u32 msg_len, struct hvtsdrv_tr
     }
     if (msg_len < sizeof(struct devdrv_mailbox_message_header)) {
         ts_agent_err("msg_len is not enough for mailbox header, msg_len=%u, header=%zu.", msg_len,
-            sizeof(struct devdrv_mailbox_message_header));
+                     sizeof(struct devdrv_mailbox_message_header));
         return -EINVAL;
     }
 
     msg_header = (struct devdrv_mailbox_message_header *)mailbox_msg;
-    ts_agent_debug("cmd_type=%u, dev_id=%u, vf_id=%u, ts_id=%u, disable_thread=%u, msg_len=%u.",
-        msg_header->cmd_type, trans_ctx->dev_id, trans_ctx->fid, trans_ctx->ts_id, trans_ctx->disable_thread, msg_len);
+    ts_agent_debug("cmd_type=%u, dev_id=%u, vf_id=%u, ts_id=%u, disable_thread=%u, msg_len=%u.", msg_header->cmd_type,
+                   trans_ctx->dev_id, trans_ctx->fid, trans_ctx->ts_id, trans_ctx->disable_thread, msg_len);
 
     if (msg_header->cmd_type == TS_AGENT_MAILBOX_CREATE_TASK_CMD_SQCQ) {
         return convert_mailbox_sqcq_info(mailbox_msg, msg_len, trans_ctx);
