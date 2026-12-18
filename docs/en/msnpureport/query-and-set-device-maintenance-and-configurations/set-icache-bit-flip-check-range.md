@@ -49,8 +49,8 @@ msnpureport config --set [--device <deviceId>] --icachecheck <value>
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|-d \<deviceId> or --device \<deviceId>|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
-|--icachecheck \<value>|Required|Sets the option value whose range is [0, 131072], in KB. For example, if the value is 128, the system checks whether the iCache (from 128 KB before the PC error to 128 KB after the PC error) is the same as the global memory (GM).<br>Before setting this option, you can obtain the iCache bit flipping check range (that is, the value of Icache check range) in the current environment by referring to [Querying Device Maintenance and Debugging Configurations](./query-device-maintenance.md)|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
+|--icachecheck `<value>`|Required|Sets the option value whose range is [0, 131072], in KB. For example, if the value is 128, the system checks whether the iCache (from 128 KB before the PC error to 128 KB after the PC error) is the same as the global memory (GM).<br>Before setting this option, you can obtain the iCache bit flipping check range (that is, the value of Icache check range) in the current environment by referring to [Querying Device Maintenance and Debugging Configurations](./query-device-maintenance.md)|
 
 ## Procedure
 

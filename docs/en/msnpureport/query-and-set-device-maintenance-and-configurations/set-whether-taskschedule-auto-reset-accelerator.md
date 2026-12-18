@@ -58,8 +58,8 @@ msnpureport config --set [--device <deviceId>] --accelerator_recover <recoverfla
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|-d \<deviceId> or --device \<deviceId>|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
-|--accelerator_recover \<recoverflag>|Required|Sets whether to reset the accelerator. The values are as follows:<br>- 0: The TaskSchedule does not automatically reset the accelerator.<br>If this option is set to this value and fault locating is complete, you must restart the operating environment to restore AI Core services. After the environment is restarted, the accelerator is automatically reset by default.<br>- 1 (default): The TaskSchedule automatically resets the accelerator.|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
+|--accelerator_recover `<recoverflag>`|Required|Sets whether to reset the accelerator. The values are as follows:<br>- 0: The TaskSchedule does not automatically reset the accelerator.<br>If this option is set to this value and fault locating is complete, you must restart the operating environment to restore AI Core services. After the environment is restarted, the accelerator is automatically reset by default.<br>- 1 (default): The TaskSchedule automatically resets the accelerator.|
 
 ## Procedure
 

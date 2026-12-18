@@ -47,8 +47,8 @@ msnpureport config --set [--device <deviceId>] --singlecommit <singlecommitflag>
 
 |参数|可选/必选|说明|
 |--|--|--|
-|-d <deviceId>或--device <deviceId>|可选|指定Device ID（逻辑ID），默认为0。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。|
-|--singlecommit <singlecommitflag>|必选|设置AI Core上任务串联或并行执行，取值说明如下：<br>- 0：关闭AI Core singlecommit模式，此时AI Core内部多指令并行，默认该选项。<br>- 1：开启AI Core singlecommit模式，此时AI Core内部多指令串行。设置为该值、完成问题定位后，需及时关闭AI Core singlecommit模式。若重启运行环境，默认关闭AI Core singlecommit模式。|
+|-d `<deviceId>`或--device `<deviceId>`|可选|指定Device ID（逻辑ID），默认为0。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。|
+|--singlecommit `<singlecommitflag>`|必选|设置AI Core上任务串联或并行执行，取值说明如下：<br>- 0：关闭AI Core singlecommit模式，此时AI Core内部多指令并行，默认该选项。<br>- 1：开启AI Core singlecommit模式，此时AI Core内部多指令串行。设置为该值、完成问题定位后，需及时关闭AI Core singlecommit模式。若重启运行环境，默认关闭AI Core singlecommit模式。|
 
 ## 使用示例
 

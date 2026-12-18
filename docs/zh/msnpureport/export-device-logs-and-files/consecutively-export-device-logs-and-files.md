@@ -48,21 +48,21 @@ msnpureport report --permanent [options]
 
 |参数|可选/必选|说明|
 |--|--|--|
-|-d <deviceId>或--device <deviceId>|可选|指定Device ID（逻辑ID），默认导出所有Device日志。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。<br>SMP工作模式下，一个OS内不支持多个导出进程并发执行，例如：device 0和device 1共用一个OS时，不能同时执行**msnpureport report --permanent -d 0**和**msnpureport report --permanent -d 1**|
-|--sys_log_num <sys_log_num>|可选|设置Device侧系统进程产生的调试日志或运行日志的文件数量。<br>取值范围：[1,1000]，默认值为10。注意该参数控制的是调试日志目录或运行日志目录下各自的最大文件数量。当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--sys_log_size <sys_log_size>|可选|设置Device侧系统进程产生的调试日志和运行日志的单个文件大小。取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
-|--event_log_num <event_log_num>|可选|设置Device侧系统进程产生的EVENT日志的文件数量。<br>取值范围：[1,1000]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--event_log_size <event_log_size>|可选|设置Device侧系统进程产生的EVENT日志的单个文件大小。<br>取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
-|--sec_log_num <sec_log_num>|可选|设置Device侧系统进程产生的安全日志的文件数量。<br>取值范围：[1,1000]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--sec_log_size <sec_log_size>|可选|设置Device侧系统进程产生的安全日志的单个文件大小。<br>取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
-|--fw_log_num <fw_log_num>|可选|设置非Control CPU上的系统类日志的文件数量。<br>取值范围：[1,1000]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--fw_log_size <fw_log_size>|可选|设置非Control CPU上的系统类日志的单个文件大小。<br>取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
-|--stackcore_num <stackcore_num>|可选|设置stackcore目录下的文件数量，具体指以下文件数量：<br>- 当前目录/\*/stackcore/*dev-os-id*/stackcore.slogd.xxx*<br>- 当前目录/\*/stackcore/*dev-os-id*/udf/stackcore.slogd.xxx <br>取值范围：[1,100]，默认值为50。该参数控制的是上述两个目录下各自的最大文件数量。不同产品型号产生的文件名可能不一样，部分型号下文件名为coretrace.slogd.xx。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--bbox_num <bbox_num>|可选|设置黑匣子日志文件夹数量。<br>取值范围：[1,10000]，默认值为1000。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--fault_event_num <fault_event_num>|可选|设置Proc文件和Device侧OS系统日志的文件夹（即fault_event_{故障码}_*）数量，当Device故障触发时生成。<br>取值范围：[1,100]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--slogd_log_num <slogd_log_num>|可选|设置日志工具自身产生的维测日志的文件数量。<br>取值范围：[1,100]，默认值为2。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|--app_dir_num <app_dir_num>|可选|Device产生的应用类日志会自动回传到Host侧，但部分场景会出现未来得及回传的情况。通过该参数可以配置Device侧未来得及回传的剩余日志文件数量。<br>取值范围：[1,100]，默认值为8。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
-|-o <path>或--output <path>|可选|指定导出文件路径。要求配置为相对路径，且该路径必须已存在。不建议配置到单次导出任务已存在的时间戳目录下。<br>配置示例：--output mypath|
+|-d `<deviceId>`或--device `<deviceId>`|可选|指定Device ID（逻辑ID），默认导出所有Device日志。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。<br>SMP工作模式下，一个OS内不支持多个导出进程并发执行，例如：device 0和device 1共用一个OS时，不能同时执行**msnpureport report --permanent -d 0**和**msnpureport report --permanent -d 1**|
+|--sys_log_num `<sys_log_num>`|可选|设置Device侧系统进程产生的调试日志或运行日志的文件数量。<br>取值范围：[1,1000]，默认值为10。注意该参数控制的是调试日志目录或运行日志目录下各自的最大文件数量。当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--sys_log_size `<sys_log_size>`|可选|设置Device侧系统进程产生的调试日志和运行日志的单个文件大小。取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
+|--event_log_num `<event_log_num>`|可选|设置Device侧系统进程产生的EVENT日志的文件数量。<br>取值范围：[1,1000]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--event_log_size `<event_log_size>`|可选|设置Device侧系统进程产生的EVENT日志的单个文件大小。<br>取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
+|--sec_log_num `<sec_log_num>`|可选|设置Device侧系统进程产生的安全日志的文件数量。<br>取值范围：[1,1000]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--sec_log_size `<sec_log_size>`|可选|设置Device侧系统进程产生的安全日志的单个文件大小。<br>取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
+|--fw_log_num `<fw_log_num>`|可选|设置非Control CPU上的系统类日志的文件数量。<br>取值范围：[1,1000]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--fw_log_size `<fw_log_size>`|可选|设置非Control CPU上的系统类日志的单个文件大小。<br>取值范围：[1,100]，单位M，默认值为10。<br>当文件大小大于该值时，日志将生成在新的文件中。|
+|--stackcore_num `<stackcore_num>`|可选|设置stackcore目录下的文件数量，具体指以下文件数量：<br>- 当前目录/\*/stackcore/*dev-os-id*/stackcore.slogd.xxx*<br>- 当前目录/\*/stackcore/*dev-os-id*/udf/stackcore.slogd.xxx <br>取值范围：[1,100]，默认值为50。该参数控制的是上述两个目录下各自的最大文件数量。不同产品型号产生的文件名可能不一样，部分型号下文件名为coretrace.slogd.xx。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--bbox_num `<bbox_num>`|可选|设置黑匣子日志文件夹数量。<br>取值范围：[1,10000]，默认值为1000。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--fault_event_num `<fault_event_num>`|可选|设置Proc文件和Device侧OS系统日志的文件夹（即fault_event_{故障码}_*）数量，当Device故障触发时生成。<br>取值范围：[1,100]，默认值为10。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--slogd_log_num `<slogd_log_num>`|可选|设置日志工具自身产生的维测日志的文件数量。<br>取值范围：[1,100]，默认值为2。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|--app_dir_num `<app_dir_num>`|可选|Device产生的应用类日志会自动回传到Host侧，但部分场景会出现未来得及回传的情况。通过该参数可以配置Device侧未来得及回传的剩余日志文件数量。<br>取值范围：[1,100]，默认值为8。<br>当日志文件数目大于该数目时，新日志覆盖最早的日志。|
+|-o `<path>`或--output `<path>`|可选|指定导出文件路径。要求配置为相对路径，且该路径必须已存在。不建议配置到单次导出任务已存在的时间戳目录下。<br>配置示例：--output mypath|
 
 ## 使用示例
 

@@ -45,7 +45,7 @@ msnpureport config --get [--device <deviceId>]
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|-d \<deviceId> or --device \<deviceId>|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
 
 ## Procedure
 

@@ -57,8 +57,8 @@ msnpureport config --set [--device <deviceId>] --accelerator_recover <recoverfla
 
 |参数|可选/必选|说明|
 |--|--|--|
-|-d <deviceId>或--device <deviceId>|可选|指定Device ID（逻辑ID），默认为0。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。|
-|--accelerator_recover <recoverflag>|必选|设置加速器是否复位，取值说明如下：<br>- 0：TaskSchedule不自动复位加速器<br>设置为该值、完成问题定位后，必须重启运行环境恢复AI Core业务，重启环境后，默认自动复位加速器。<br>- 1：TaskSchedule自动复位加速器，默认该选项|
+|-d `<deviceId>`或--device `<deviceId>`|可选|指定Device ID（逻辑ID），默认为0。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。|
+|--accelerator_recover `<recoverflag>`|必选|设置加速器是否复位，取值说明如下：<br>- 0：TaskSchedule不自动复位加速器<br>设置为该值、完成问题定位后，必须重启运行环境恢复AI Core业务，重启环境后，默认自动复位加速器。<br>- 1：TaskSchedule自动复位加速器，默认该选项|
 
 ## 使用示例
 

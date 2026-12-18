@@ -48,8 +48,8 @@ msnpureport config --set [--device <deviceId>] --singlecommit <singlecommitflag>
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|-d \<deviceId> or --device \<deviceId>|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
-|--singlecommit \<singlecommitflag>|Required|Sets the serial or parallel execution mode of tasks on the AI Core. The values are as follows: <br>- 0: The AI Core singlecommit mode is disabled. In this case, multiple instructions in the AI Core are parallel. This option is the default value.<br>- 1: The AI Core singlecommit mode is enabled. In this case, multiple instructions in the AI Core are serial. If this value is used, the AI Core singlecommit mode needs to be disabled in a timely manner after the fault locating is completed. If the operating environment is restarted, the AI Core singlecommit mode is disabled by default.|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
+|--singlecommit `<singlecommitflag>`|Required|Sets the serial or parallel execution mode of tasks on the AI Core. The values are as follows: <br>- 0: The AI Core singlecommit mode is disabled. In this case, multiple instructions in the AI Core are parallel. This option is the default value.<br>- 1: The AI Core singlecommit mode is enabled. In this case, multiple instructions in the AI Core are serial. If this value is used, the AI Core singlecommit mode needs to be disabled in a timely manner after the fault locating is completed. If the operating environment is restarted, the AI Core singlecommit mode is disabled by default.|
 
 ## Procedure
 

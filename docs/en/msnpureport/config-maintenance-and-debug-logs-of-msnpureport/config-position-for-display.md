@@ -49,7 +49,7 @@ msnpureport report --print <value>
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|--print \<value>|Required|Sets the position for displaying the msnpureport tool maintenance and debugging logs. The values are as follows:<br>- 0 (default): printed in the log file on the host <br>aarch64: /var/log/messages <br>x86_64: /var/log/syslog <br>- 1: printed on the screen|
+|--print `<value>`|Required|Sets the position for displaying the msnpureport tool maintenance and debugging logs. The values are as follows:<br>- 0 (default): printed in the log file on the host <br>aarch64: /var/log/messages <br>x86_64: /var/log/syslog <br>- 1: printed on the screen|
 
 ## Procedure
 

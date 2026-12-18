@@ -30,12 +30,12 @@ msnpureport [options]
 |None|Optional|Exports device-side system logs, host-side driver kernel logs, black box logs, and other maintenance and debugging information. This is equivalent to `msnpureport report`.|
 |-a or --all|Optional|Exports device-side system logs, host-side driver kernel logs, black box logs, and black box device events. This is equivalent to `msnpureport report --all`.|
 |-f or --force|Optional|Exports device-side system logs, host-side driver kernel logs, black box logs, black box device events, and maintenance and debugging history in the black box storage space. This is equivalent to `msnpureport report --force`.|
-|-t \<type_id\> or --type \<type_id\>|Optional|Specifies the type of logs to be exported. The value range is 0 to 5. This is equivalent to `msnpureport report --type \<type_id\>`. For details about the content exported for each value, see [Exporting Device-Side System Logs and Other Maintenance and Debugging Information at a Time](../export-device-logs-and-files/export-device-logs-and-files-at-one-time.md).|
-|-g \<level\> or --global \<level\>|Optional|Sets the global device-side log level. This is equivalent to `msnpureport config --set --log --global \<level\>`.|
-|-m \<module:level\> or --module \<module:level\>|Optional|Sets the log level of a specified device-side module. This is equivalent to `msnpureport config --set --log --module \<module:level\>`.|
-|-e \<level\> or --event \<level\>|Optional|Enables or disables device-side event logging. This is equivalent to `msnpureport config --set --log --event \<level\>`.|
+|-t `<type_id>` or --type `<type_id>`|Optional|Specifies the type of logs to be exported. The value range is 0 to 5. This is equivalent to `msnpureport report --type <type_id>`. For details about the content exported for each value, see [Exporting Device-Side System Logs and Other Maintenance and Debugging Information at a Time](../export-device-logs-and-files/export-device-logs-and-files-at-one-time.md).|
+|-g `<level>` or --global `<level>`|Optional|Sets the global device-side log level. This is equivalent to `msnpureport config --set --log --global <level>`.|
+|-m `<module:level>` or --module `<module:level>`|Optional|Sets the log level of a specified device-side module. This is equivalent to `msnpureport config --set --log --module <module:level>`.|
+|-e `<level>` or --event `<level>`|Optional|Enables or disables device-side event logging. This is equivalent to `msnpureport config --set --log --event <level>`.|
 |-r or --request|Optional|Queries the device-side slog log level. This is equivalent to `msnpureport config --get`.|
-|-d \<deviceId\> or --device \<deviceId\>|Optional|Specifies the device ID (logical ID). The default value is 0. This option can be used only with `-g`, `-m`, `-e`, or `-r` and cannot be used with the export options `-a`, `-f`, or `-t`.|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Specifies the device ID (logical ID). The default value is 0. This option can be used only with `-g`, `-m`, `-e`, or `-r` and cannot be used with the export options `-a`, `-f`, or `-t`.|
 |--docker|Optional|Mandatory when the command is executed in a container.|
 
 For details about the values of `-g`, `-m`, and `-e`, see [Setting the Device-Side System Log Level](../query-and-set-device-maintenance-and-configurations/set-device-log-level.md).

@@ -48,10 +48,10 @@ msnpureport config --set --log [options]
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|-d \<deviceId> or --device \<deviceId>|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
-|-g \<level> or --global \<level>|Optional|Sets the global log level.<br>- debug: DEBUG level<br>- info: INFO level<br>- warning: WARNING level<br>- error: ERROR level<br>- null: NULL level (no log output)|
-|-m \<module:level> or --module \<module:level>|Optional|Sets the log level of a module.<br>- module:  module name, for example, SLOG<br>- level: module level. Possible values are: debug: DEBUG level; info: INFO level; warning: WARNING level; error: ERROR level; null: level (no log output)|
-|-e \<level> or --event \<level>|Optional|Enables or disables event logging.<br>- enable (default): enabled<br>- disable: disabled|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
+|-g `<level>` or --global `<level>`|Optional|Sets the global log level.<br>- debug: DEBUG level<br>- info: INFO level<br>- warning: WARNING level<br>- error: ERROR level<br>- null: NULL level (no log output)|
+|-m `<module:level>` or --module `<module:level>`|Optional|Sets the log level of a module.<br>- module:  module name, for example, SLOG<br>- level: module level. Possible values are: debug: DEBUG level; info: INFO level; warning: WARNING level; error: ERROR level; null: level (no log output)|
+|-e `<level>` or --event `<level>`|Optional|Enables or disables event logging.<br>- enable (default): enabled<br>- disable: disabled|
 
 ## Procedure
 

@@ -58,7 +58,7 @@ msnpureport [options]
 
 ## 参数说明
 
-### -d <deviceId>或--device <deviceId>
+### -d `<deviceId>`或--device `<deviceId>`
 
 可选，指定Device ID（逻辑ID），默认导出所有Device日志。部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。该参数仅支持通过方式一传入，不支持通过方式二传入。
 
@@ -108,7 +108,7 @@ msnpureport [options]
 
 <br>说明：执行`-f`导出黑匣子相关信息时，如果存在卡住或导出慢的情况，建议执行`npu-smi set -t reset`复位芯片后重新导出，详细信息请参考[《 npu-smi 命令参考》](https://support.huawei.com/enterprise/zh/ascend-computing/ascend-hdk-pid-252764743?category=reference-guides)。
 
-### -t <type_id>或--type <type_id>
+### -t `<type_id>`或--type `<type_id>`
 
 可选，指定导出的日志类型，取值为：
 

@@ -46,7 +46,7 @@ msnpureport report --log_level <value>
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|--log_level \<value>|Required|Sets the maintenance and debugging log level of the msnpureport tool. <br>- debug: DEBUG level <br>- info (default): INFO level <br>- warning: WARNING level <br>- error: ERROR level|
+|--log_level `<value>`|Required|Sets the maintenance and debugging log level of the msnpureport tool. <br>- debug: DEBUG level <br>- info (default): INFO level <br>- warning: WARNING level <br>- error: ERROR level|
 
 ## Procedure
 

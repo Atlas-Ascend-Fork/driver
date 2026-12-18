@@ -3,7 +3,7 @@
 在模型推理/训练任务运行时，执行msnpureport命令导出Device侧日志文件或者Host驱动日志时，可能会出现日志导出不全的情况，比如：Device出现异常导致无法导出Device侧日志、任务执行时间过长导致Device侧日志被清理掉。此时可以在任务执行之前，在Host侧运行msnpureport\_auto\_export.sh脚本连续导出Device侧的日志和文件，确保能够获取到Device异常前的所有日志文件，便于定位问题。更多说明如下：
 
 - 更推荐使用命令行方式连续导出日志和文件，具体请参考[连续导出Device侧系统类日志和其他维测信息](../export-device-logs-and-files/consecutively-export-device-logs-and-files.md)。
-- 该操作仅支持root用户执行。且须确保<logAbsolutePath\>指定的存储路径对普通用户无访问权限，否则普通用户也能操作导出的日志文件，存在恶意删除日志文件或泄露系统信息等安全风险。
+- 该操作仅支持root用户执行。且须确保`<logAbsolutePath>`指定的存储路径对普通用户无访问权限，否则普通用户也能操作导出的日志文件，存在恶意删除日志文件或泄露系统信息等安全风险。
 - msnpureport\_auto\_export.sh脚本不支持容器场景，部署容器时，禁止将msnpureport\_auto\_export.sh脚本映射到容器内。
 - msnpureport\_auto\_export.sh脚本会持续采集所有Device侧日志，由于并发执行会导致采集内容重复，浪费系统资源，因此不建议并发执行。
 - 在异常场景下，可能会出现连续导出Device侧日志和文件失败的情况。
@@ -30,7 +30,7 @@
     /usr/local/Ascend/driver/tools/msnpureport_auto_export.sh 2 10 /home/log/
     ```
 
-    在加锁的目录下（使用**lsattr**命令查看目录属性，有“i”选项的为加锁目录），用户没有权限运行msnpureport\_auto\_export.sh脚本。如果用户想在该目录下运行该脚本，可以通过`chattr -i <加锁的目录\>`命令，将目录的“i”选项撤销。脚本运行完后建议通过`chattr +i <加锁的目录\>`命令，将目录的“i”选项加上。为了安全起见，不建议在加锁目录中运行脚本。
+    在加锁的目录下（使用**lsattr**命令查看目录属性，有“i”选项的为加锁目录），用户没有权限运行msnpureport\_auto\_export.sh脚本。如果用户想在该目录下运行该脚本，可以通过`chattr -i <加锁的目录>`命令，将目录的“i”选项撤销。脚本运行完后建议通过`chattr +i <加锁的目录>`命令，将目录的“i”选项加上。为了安全起见，不建议在加锁目录中运行脚本。
 
     其中各参数解释如表1所示：
 
@@ -38,10 +38,10 @@
 
 |参数|说明|
 |--|--|
-|\<timeInterval >|导出日志和文件的间隔时间。取值为大于0的整数，单位是s，如：2s。|
-|\<logAbsolutePathCapacity>|导出日志和文件的存储目录容量。取值为大于等于2的整数，单位是G，如：10G。|
-|\<logAbsolutePath>|导出日志和文件的存储路径，仅支持配置为绝对路径。如：/home/log/。|
-|\<logClearFlag>|脚本启动时是否清空路径下的日志。取值：1-是，0-否，默认为1。|
+|`<timeInterval>`|导出日志和文件的间隔时间。取值为大于0的整数，单位是s，如：2s。|
+|`<logAbsolutePathCapacity>`|导出日志和文件的存储目录容量。取值为大于等于2的整数，单位是G，如：10G。|
+|`<logAbsolutePath>`|导出日志和文件的存储路径，仅支持配置为绝对路径。如：/home/log/。|
+|`<logClearFlag>`|脚本启动时是否清空路径下的日志。取值：1-是，0-否，默认为1。|
 
  脚本运行成功后，日志和文件将存储在运行脚本时指定的存储路径下（如“/home/log/”），如果不存在该目录，会自动进行创建。该目录下会自动创建如下子目录：
 

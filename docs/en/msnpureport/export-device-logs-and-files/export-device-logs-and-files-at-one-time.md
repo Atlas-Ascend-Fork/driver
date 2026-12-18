@@ -51,7 +51,7 @@ msnpureport report [options]
 
 ## Command-Line Options
 
-### -d \<deviceId> or --device \<deviceId>
+### -d `<deviceId>` or --device `<deviceId>`
 
 Optional.Specifies the device ID (logical ID). By default, logs of all devices are exported.Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.
 
@@ -103,7 +103,7 @@ Optional.Exports the following information:
 > [!NOTE]NOTE
 > When you use the `-f` option to export black box information, if the export is suspended or slow, you are advised to run the `npu-smi set -t reset` command to reset the chip and then perform the export again. For details, see [《 npu-smi Command Reference》](https://support.huawei.com/enterprise/zh/ascend-computing/ascend-hdk-pid-252764743?category=reference-guides).
 
-### -t <type_id> or --type <type_id>
+### -t `<type_id>` or --type `<type_id>`
 
 Optional.Specifies the type of logs to be exported. The values are as follows:
 

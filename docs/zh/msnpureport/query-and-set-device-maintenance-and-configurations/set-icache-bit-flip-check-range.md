@@ -48,8 +48,8 @@ msnpureport config --set [--device <deviceId>] --icachecheck <value>
 
 |参数|可选/必选|说明|
 |--|--|--|
-|-d <deviceId>或--device <deviceId>|可选|指定Device ID（逻辑ID），默认为0。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。|
-|--icachecheck <value>|必选|设置参数值，取值范围：[0, 131072]，单位KB。例如将该参数值设置为128，则校验从出错PC往前128K到出错PC往后128K的icache与GM（Global Memory）是否一致。<br>在设置该参数值前，可先参见查询Device维测配置信息获取当前环境上的icache翻转校验范围（即Icache check range字段值）。|
+|-d `<deviceId>`或--device `<deviceId>`|可选|指定Device ID（逻辑ID），默认为0。<br>部分产品可能存在SMP工作模式，即多个Device共用一个OS组成一组，此时指定一个OS内的任意Device ID时，会导出该OS下的所有Device日志。|
+|--icachecheck `<value>`|必选|设置参数值，取值范围：[0, 131072]，单位KB。例如将该参数值设置为128，则校验从出错PC往前128K到出错PC往后128K的icache与GM（Global Memory）是否一致。<br>在设置该参数值前，可先参见查询Device维测配置信息获取当前环境上的icache翻转校验范围（即Icache check range字段值）。|
 
 ## 使用示例
 

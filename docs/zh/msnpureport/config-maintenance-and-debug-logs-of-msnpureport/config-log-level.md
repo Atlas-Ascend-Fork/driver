@@ -45,7 +45,7 @@ msnpureport report --log_level <value>
 
 |参数|可选/必选|说明|
 |--|--|--|
-|--log_level <value>|必选|设置msnpureport工具维测日志级别。<br>- debug：表示DEBUG级别。<br>- info：表示INFO级别，默认为INFO级别。<br>- warning：表示WARNING级别。<br>- error：表示ERROR级别。|
+|--log_level `<value>`|必选|设置msnpureport工具维测日志级别。<br>- debug：表示DEBUG级别。<br>- info：表示INFO级别，默认为INFO级别。<br>- warning：表示WARNING级别。<br>- error：表示ERROR级别。|
 
 ## 使用示例
 

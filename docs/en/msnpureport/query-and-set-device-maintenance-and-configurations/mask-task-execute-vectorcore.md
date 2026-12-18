@@ -13,13 +13,13 @@
 - Atlas A2 training products/Atlas A2 inference products: Supported
 <!-- end id3 -->
 <!-- npu="310b" id4 -->
-- Atlas 200I/500 A2 inference product: 不Supported
+- Atlas 200I/500 A2 inference product: Not Supported
 <!-- end id4 -->
 <!-- npu="310p" id5 -->
 - Atlas inference products: Supported
 <!-- end id5 -->
 <!-- npu="910" id6 -->
-- Atlas training products: 不Supported
+- Atlas training products: Not Supported
 <!-- end id6 -->
 
 ## Command Function
@@ -68,9 +68,9 @@ msnpureport config --set [--device <deviceId>] --aiv_switch <switchflag> --corei
 
 |Option|Required/Optional|Description|
 |--|--|--|
-|-d \<deviceId> or --device \<deviceId>|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
-|--aiv_switch \<switchflag>|Required|Masks the Vector Core or not. The values are as follows:<br>- 0: masks the Vector Core. After you set the option to this value, the Vector Core is not masked by default if the operating environment is restarted.<br>- 1 (default): does not mask the Vector Core.|
-|--coreid \<coreid>|Required|Specifies the core ID. Multiple core IDs are separated by commas (,). A maximum of four Vector Cores can be specified at the same time. If one core ID is invalid, an error is reported.<br>To restore the initial value, set --aiv_switch to 1 and --coreid to 0xFFFF.|
+|-d `<deviceId>` or --device `<deviceId>`|Optional|Sets the device ID (logical ID), which is 0 by default.<br>Some products may work in SMP mode, that is, multiple devices share an OS. In this case, if you specify the ID of any device within the OS, logs of all devices in the OS are exported.|
+|--aiv_switch `<switchflag>`|Required|Masks the Vector Core or not. The values are as follows:<br>- 0: masks the Vector Core. After you set the option to this value, the Vector Core is not masked by default if the operating environment is restarted.<br>- 1 (default): does not mask the Vector Core.|
+|--coreid `<coreid>`|Required|Specifies the core ID. Multiple core IDs are separated by commas (,). A maximum of four Vector Cores can be specified at the same time. If one core ID is invalid, an error is reported.<br>To restore the initial value, set --aiv_switch to 1 and --coreid to 0xFFFF.|
 
 ## Procedure
 

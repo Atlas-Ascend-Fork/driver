@@ -48,7 +48,7 @@ msnpureport report --print <value>
 
 |参数|可选/必选|说明|
 |--|--|--|
-|--print <value>|必选|设置msnpureport工具维测日志展示位置，取值如下：<br>-0：打印在Host侧日志文件中，默认是0。 <br>aarch64架构：/var/log/messages <br>x86_64架构：/var/log/syslog <br>-1：打屏展示。|
+|--print `<value>`|必选|设置msnpureport工具维测日志展示位置，取值如下：<br>-0：打印在Host侧日志文件中，默认是0。 <br>aarch64架构：/var/log/messages <br>x86_64架构：/var/log/syslog <br>-1：打屏展示。|
 
 ## 使用示例
 

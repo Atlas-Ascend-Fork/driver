@@ -3,7 +3,7 @@
 When a model inference or training job is running, executing the related msnpureport command to export device-side logs and files or host-side driver kernel logs may result in incomplete logs. For instance, logs might not be exported due to device exceptions, or they might be cleared because of prolonged task execution times. In this case, before executing the job, you can run the msnpureport\_auto\_export.sh script on the host to continuously export device-side logs and files to ensure that all log files generated before the device becomes abnormal can be obtained for fault locating.
 
 - You are advised to run commands to continuously export logs and files. For details, see [Continuously Exporting Device-Side System Logs and Other Maintenance and Debugging Information](../export-device-logs-and-files/consecutively-export-device-logs-and-files.md)
-- Only the root user is authorized to perform this operation. Ensure that common users cannot access the storage path specified by \<logAbsolutePath>. Otherwise, common users can also operate the exported log files, which may cause security risks, such as malicious deletion of log files or system information leakage.
+- Only the root user is authorized to perform this operation. Ensure that common users cannot access the storage path specified by `<logAbsolutePath>`. Otherwise, common users can also operate the exported log files, which may cause security risks, such as malicious deletion of log files or system information leakage.
 - Do not map the mmsnpureport\_auto\_export.sh script to a container when deploying a container as the script cannot run in a container.
 - The msnpureport\_auto\_export.sh script continuously collects all device-side logs. Concurrent execution may cause redundant collection, wasting system resources. Therefore, concurrent execution is not recommended.
 - In abnormal scenarios, device-side logs and files may fail to be exported continuously.
@@ -38,10 +38,10 @@ When a model inference or training job is running, executing the related msnpure
 
 |Option|Description|
 |--|--|
-|\<timeInterval>|Interval for exporting logs and files. The value is an integer greater than 0 (unit: second), for example, 2s.|
-|\<logAbsolutePathCapacity>|Capacity of the directory for storing exported logs and files. The value is an integer greater than or equal to 2 (unit: GB), for example, 10 GB.|
-|\<logAbsolutePath>|Path for storing exported logs and files. Only absolute paths are supported, for example, /home/log/.|
-|\<logClearFlag>|Whether to clear logs in the path when the script is started. The values are 1 (clear) and 0 (not clear). The default value is 1.|
+|`<timeInterval>`|Interval for exporting logs and files. The value is an integer greater than 0 (unit: second), for example, 2s.|
+|`<logAbsolutePathCapacity>`|Capacity of the directory for storing exported logs and files. The value is an integer greater than or equal to 2 (unit: GB), for example, 10 GB.|
+|`<logAbsolutePath>`|Path for storing exported logs and files. Only absolute paths are supported, for example, /home/log/.|
+|`<logClearFlag>`|Whether to clear logs in the path when the script is started. The values are 1 (clear) and 0 (not clear). The default value is 1.|
 
 After the script is executed successfully, the logs and files are stored in the directory (for example, /home/log/) specified when the script is executed. If the directory does not exist, it is automatically created. The following subdirectories are automatically created in this directory.
 
