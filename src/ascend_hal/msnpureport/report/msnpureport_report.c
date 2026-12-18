@@ -1487,7 +1487,7 @@ static int32_t MsnReportSubscribeFaultEvent(void)
     ONE_ACT_ERR_LOG(g_drvDsmiLibHandle == NULL, return EN_ERROR, "Dlopen api from %s failed, dlopen error: %s",
                     DRV_DSMI_LIB, dlerror())
     DsmiSubscribeFaultEvent func = (DsmiSubscribeFaultEvent)dlsym(g_drvDsmiLibHandle, "dsmi_subscribe_fault_event");
-    ONE_ACT_ERR_LOG(func == NULL, return EN_ERROR, "Dlsym api dsmi_read_fault_event failed.");
+    ONE_ACT_ERR_LOG(func == NULL, return EN_ERROR, "Dlsym api dsmi_subscribe_fault_event failed.");
     struct dsmi_event_filter filter = {0};
     int32_t ret = func(-1, filter, MsnReportFaultEventHandle);
     ONE_ACT_ERR_LOG(ret != 0, return EN_ERROR, "Call dsmi_subscribe_fault_event failed, ret:%d", ret);
@@ -1584,6 +1584,7 @@ STATIC int32_t MsnReportPermanent(uint32_t devId, FileAgeingParam *param)
 
     if (g_drvDsmiLibHandle != NULL) {
         dlclose(g_drvDsmiLibHandle);
+        g_drvDsmiLibHandle = NULL;
     }
     MsnFileMgrExit();
     MSNPU_FPRINTF("ERROR: Continuous export failed, check syslog for more information.\n");
