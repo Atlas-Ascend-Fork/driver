@@ -5,7 +5,7 @@
 SVM (Shared Virtual Memory) is the memory management module in Ascend AI processor platform for efficient management of device-side memory. Its main functions include memory initialization, allocation, release, copy, query, sharing, and so on, and provides HAL interfaces to upper layer modules (such as Runtime).
 
 <center>
-    <img src="../../../docs/en/figures/SVM_module_dependency_en.png" alt="SVM Module Dependencies" width=70%/>
+    <img src="../../../docs/en/figures/SVM_module_dependency_en.png" alt="SVM Module Dependencies" width="70%"/>
 </center>
 
 ## SVM Initialization
@@ -105,7 +105,7 @@ Before operator runs, its Host side process needs to first initialize SVM module
 3. Call ```halMemcpy``` interface to synchronously copy data from Host memory to Device memory, completing data transfer.
 
 <center>
-    <img src="../../../docs/en/figures/SVM_application_copy_process_en.png" alt="SVM Module Allocation Copy Process" width=70% />
+    <img src="../../../docs/en/figures/SVM_application_copy_process_en.png" alt="SVM Module Allocation Copy Process" width="70%" />
 </center>
 
 ### Memory Sharing Function Business Usage Process
@@ -123,7 +123,7 @@ During operator execution, dev0 writes completed calculation results to its loca
 2. host_app process 1 calls driver interface ```halShmemOpenHandleByDevId``` to open this shared handle, driver returns pointer pointing to shared memory, thereby completing mapping to dev0 memory.
 
 <center>
-    <img src="../../../docs/en/figures/SVM_memory_sharing_process_en.png" alt="SVM Module Memory Sharing Process" width=70% />
+    <img src="../../../docs/en/figures/SVM_memory_sharing_process_en.png" alt="SVM Module Memory Sharing Process" width="70%" />
 </center>
 
 ### VMM Function Business Usage Process
@@ -141,7 +141,7 @@ Based on VMM function, business module can one-time allocate required virtual ad
 3. Call ```halMemMap``` to establish virtual address to physical address mapping.
 
 <center>
-    <img src="../../../docs/en/figures/SVM_VMM_process_en.png" alt="SVM Module VMM Process" width=70% />
+    <img src="../../../docs/en/figures/SVM_VMM_process_en.png" alt="SVM Module VMM Process" width="70%" />
 </center>
 
 # UVM
@@ -159,7 +159,7 @@ UVM mainly focuses on three functional points:
 - High performance: Support advance asynchronous data prefetch to target device, overlapping data access and transmission tasks, achieving pipeline parallelism.
 
 <center>
-    <img src="../../../docs/en/figures/UVM_module_dependency.png" alt="UVM Module Dependencies" width=70%/>
+    <img src="../../../docs/en/figures/UVM_module_dependency.png" alt="UVM Module Dependencies" width="70%"/>
 </center>
 
 ## Usage Limitations
@@ -245,7 +245,7 @@ Based on UVM function, for read-more-write-less scenarios, such as needing to tr
 Business process test function: st_uvm_test_002
 
 <center>
-    <img src="../../../docs/en/figures/UVM_memory_prefetch_process.png" alt="UVM Module Memory Prefetch Process" width=70% />
+    <img src="../../../docs/en/figures/UVM_memory_prefetch_process.png" alt="UVM Module Memory Prefetch Process" width="70%" />
 </center>
 
 # SOMA
@@ -255,7 +255,7 @@ Business process test function: st_uvm_test_002
 SOMA (Stream-Oriented Memory Allocator) is a stream-based asynchronous memory management submodule under the SVM (Shared Virtual Memory) module, used to efficiently manage device-side memory resources in stream-oriented execution scenarios. Its main functions include memory pool creation and destruction, asynchronous memory allocation and release, memory pool attribute setting and querying, and so on, and provides high-performance, low-overhead asynchronous memory management capabilities to upper layer modules (such as Runtime).
 
 <center>
-    <img src="../../../docs/en/figures/SOMA_module_dependency.png" alt="SOMA Module Dependencies" width=70%/>
+    <img src="../../../docs/en/figures/SOMA_module_dependency.png" alt="SOMA Module Dependencies" width="70%"/>
 </center>
 
 ## Usage Limitations
@@ -364,7 +364,7 @@ During AI model training or inference, multiple operators execute in parallel ac
 3. After the operator completes computation, call `halMemPoolFree` to return the device memory to the memory pool and release resources.
 
 <center>
-    <img src="../../../docs/en/figures/SOMA_malloc_and_free_process.png" alt="SOMA Module Reuse Strategy Process" width=100% />
+    <img src="../../../docs/en/figures/SOMA_malloc_and_free_process.png" alt="SOMA Module Reuse Strategy Process" width="100%" />
 </center>
 
 ### SOMA Synchronous Release Function Business Usage Process

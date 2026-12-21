@@ -5,7 +5,7 @@
 SVM (Shared Virtual Memory) 是昇腾 AI 处理器平台中的内存管理模块，用于高效管理设备侧内存。其主要功能包括内存的初始化、申请、释放、拷贝、查询和共享等，并向上层模块（如 Runtime）提供 HAL 接口。
 
 <center>
-    <img src="../../../docs/zh/figures/SVM_memory_sharing_process.png" alt="SVM模块依赖" width=70%/>
+    <img src="../../../docs/zh/figures/SVM_memory_sharing_process.png" alt="SVM模块依赖" width="70%"/>
 </center>
 
 ## SVM 初始化
@@ -105,7 +105,7 @@ SVM 接口 ：```halHostRegister```/```halHostUnregister```
 3. 调用 ```halMemcpy``` 接口，将数据从 Host 内存同步拷贝至 Device 内存，完成数据搬运。
 
 <center>
-    <img src="../../../docs/zh/figures/SVM_application_copy_process.png" alt="SVM模块申请拷贝流程" width=70% />
+    <img src="../../../docs/zh/figures/SVM_application_copy_process.png" alt="SVM模块申请拷贝流程" width="70%" />
 </center>
 
 ### 内存共享功能的业务使用流程
@@ -123,7 +123,7 @@ SVM 接口 ：```halHostRegister```/```halHostUnregister```
 2. host_app 进程 1 调用驱动接口 ```halShmemOpenHandleByDevId``` 打开该共享句柄，驱动返回指向共享内存的指针，从而完成对 dev0 内存的映射。
 
 <center>
-    <img src="../../../docs/zh/figures/SVM_memory_sharing_process.png" alt="SVM模块内存共享流程" width=70% />
+    <img src="../../../docs/zh/figures/SVM_memory_sharing_process.png" alt="SVM模块内存共享流程" width="70%" />
 </center>
 
 ### VMM 功能的业务使用流程
@@ -141,7 +141,7 @@ SVM 接口 ：```halHostRegister```/```halHostUnregister```
 3. 调用```halMemMap```建立虚拟地址到物理地址的映射。
 
 <center>
-    <img src="../../../docs/zh/figures/SVM_VMM_process.png" alt="SVM模块VMM流程" width=70% />
+    <img src="../../../docs/zh/figures/SVM_VMM_process.png" alt="SVM模块VMM流程" width="70%" />
 </center>
 
 # UVM
@@ -159,7 +159,7 @@ UVM主要聚焦以下三个功能点：
 - 高性能：支持提前异步预取数据到需要目标设备，将数据访问和传输任务重叠，实现流水线并行。
 
 <center>
-    <img src="../../../docs/zh/figures/UVM_module_dependency.png" alt="UVM模块依赖" width=70%/>
+    <img src="../../../docs/zh/figures/UVM_module_dependency.png" alt="UVM模块依赖" width="70%"/>
 </center>
 
 ## 使用限制
@@ -245,14 +245,14 @@ UVM 接口：halMemManagedPrefetch
 业务流程测试函数：st_uvm_test_002
 
 <center>
-    <img src="../../../docs/zh/figures/UVM_memory_prefetch_process.png" alt="UVM模块内存预取流程" width=70% />
+    <img src="../../../docs/zh/figures/UVM_memory_prefetch_process.png" alt="UVM模块内存预取流程" width="70%" />
 </center>
 
 # SOMA
 ## 整体介绍
 SOMA (Stream-Oriented Memory Allocator) 是 SVM（Shared Virtual Memory）模块下的流式异步内存管理子模块，用于面向流（Stream）执行场景高效管理设备侧内存资源。其主要功能包括内存池的创建与销毁、异步内存申请与释放、内存池属性设置与查询等，并向上层模块（如 Runtime）提供高性能、低开销的异步内存管理能力。
 <center>
-    <img src="../../../docs/zh/figures/SOMA_module_dependency.png" alt="SOMA模块依赖" width=70%/>
+    <img src="../../../docs/zh/figures/SOMA_module_dependency.png" alt="SOMA模块依赖" width="70%"/>
 </center>
 
 ## 使用限制
@@ -344,7 +344,7 @@ SOMA 异步申请得到的内存虚拟地址在建立映射后，可以直接作
 3. 算子完成计算后，调用 `halMemPoolFree` 将设备内存归还内存池，释放资源。  
 
 <center>
-    <img src="../../../docs/zh/figures/SOMA_malloc_and_free_process.png" alt="SOMA模块复用策略流程" width=100% />
+    <img src="../../../docs/zh/figures/SOMA_malloc_and_free_process.png" alt="SOMA模块复用策略流程" width="100%" />
 </center>
 
 ### SOMA 同步释放功能的业务使用流程
