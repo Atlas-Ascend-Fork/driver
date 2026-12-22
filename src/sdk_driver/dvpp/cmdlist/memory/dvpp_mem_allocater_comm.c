@@ -59,7 +59,7 @@ void *alloc_node(enum dvpp_sqe_type mod_type, enum mem_node_type node_type, uint
 
     // 获取初始化接口
     func = get_init_func(node_type);
-    if (mod_mem_pool == NULL) {
+    if (func == NULL) {
         return NULL;
     }
 
