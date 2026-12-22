@@ -399,6 +399,7 @@ int vmng_sync_msg_send(struct vmng_msg_cluster *msg_cluster, struct vmng_tx_msg_
     msg_chan = msg_cluster->msg_chan_tx_beg + chan_use;
     if (msg_chan->send_irq_to_remote == NULL) {
         vmng_err("Send irq func is NULL. (dev_id=%u; fid=%u)\n", msg_cluster->dev_id, msg_cluster->fid);
+        ret = -EINVAL;
         goto wake_up_and_release_chan;
     }
 
