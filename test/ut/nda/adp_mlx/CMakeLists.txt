@@ -1,0 +1,75 @@
+# Copyright (c) 2026 Huawei Technologies Co., Ltd.
+# SPDX-License-Identifier: LicenseRef-CANN-Open-Software-License-2.0
+# See LICENSES/CANN-V2.0 at the repository root for the CANN Open Software License 2.0.
+cmake_minimum_required(VERSION 3.18)
+project(adp_mlx_ut LANGUAGES C)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+enable_testing()
+find_package(Threads REQUIRED)
+
+get_filename_component(nda_default_provider
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../../src/custom/nda/adp_mlx" ABSOLUTE)
+set(NDA_PROVIDER_SOURCE_DIR "${nda_default_provider}" CACHE PATH "CX7 NDA Provider source directory")
+if(NOT EXISTS "${NDA_PROVIDER_SOURCE_DIR}/adp_mlx_nda.c")
+    message(FATAL_ERROR "CX7 NDA Provider source is missing. Set NDA_PROVIDER_SOURCE_DIR to its src/custom/nda/adp_mlx directory, or merge the Provider implementation first.")
+endif()
+add_subdirectory("${NDA_PROVIDER_SOURCE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/provider" EXCLUDE_FROM_ALL)
+foreach(nda_variable IN ITEMS ADP_MLX_SOURCE_DIR IBV_EXTEND_SRC_DIR ADP_MLX_BACKEND_SOURCES
+        ADP_MLX_SOURCES NDA_PRIVATE_INCLUDES RDMA_INCLUDE IBVERBS_LIB MLX5_LIB)
+    get_directory_property(${nda_variable} DIRECTORY "${NDA_PROVIDER_SOURCE_DIR}" DEFINITION ${nda_variable})
+endforeach()
+set(ADP_MLX_TEST_BACKEND_SOURCES ${ADP_MLX_BACKEND_SOURCES})
+list(TRANSFORM ADP_MLX_TEST_BACKEND_SOURCES PREPEND "${ADP_MLX_SOURCE_DIR}/")
+
+add_executable(test_qp_binding test_qp_binding.c "${ADP_MLX_SOURCE_DIR}/adp_mlx_nda.c" ${ADP_MLX_TEST_BACKEND_SOURCES})
+configure_adp_target(test_qp_binding)
+add_test(NAME adp_mlx_qp_binding COMMAND test_qp_binding)
+# Exercise the production query adapter with synthetic verbs responses.
+add_executable(test_query_device test_query_device.c "${ADP_MLX_SOURCE_DIR}/adp_mlx_nda.c" ${ADP_MLX_TEST_BACKEND_SOURCES})
+configure_adp_target(test_query_device)
+add_test(NAME adp_mlx_query_device COMMAND test_query_device)
+
+add_executable(test_uverbs_cq test_uverbs_cq.c "${ADP_MLX_SOURCE_DIR}/adp_mlx_cq_42.c" "${ADP_MLX_SOURCE_DIR}/adp_mlx_memory.c")
+configure_adp_target(test_uverbs_cq)
+add_test(NAME adp_mlx_uverbs_cq COMMAND test_uverbs_cq)
+add_executable(test_uverbs_srq test_uverbs_srq.c test_nda_backend.c ${ADP_MLX_TEST_BACKEND_SOURCES})
+configure_adp_target(test_uverbs_srq)
+target_link_options(test_uverbs_srq PRIVATE -Wl,--wrap=calloc)
+add_test(NAME adp_mlx_uverbs_srq COMMAND test_uverbs_srq)
+
+set(ADP_MLX_TEST_SOURCES ${ADP_MLX_SOURCES})
+list(REMOVE_ITEM ADP_MLX_TEST_SOURCES "${ADP_MLX_SOURCE_DIR}/adp_mlx_nda.c")
+list(APPEND ADP_MLX_TEST_SOURCES test_nda_backend.c)
+add_executable(test_adp_mlx test_adp_mlx.c ${ADP_MLX_TEST_SOURCES})
+configure_adp_target(test_adp_mlx)
+add_test(NAME adp_mlx_lifecycle COMMAND test_adp_mlx)
+set_tests_properties(adp_mlx_lifecycle adp_mlx_qp_binding
+    adp_mlx_query_device adp_mlx_uverbs_cq adp_mlx_uverbs_srq PROPERTIES TIMEOUT 30)
+
+option(NDA_UT_FETCH_SECUREC "Prepare libboundscheck if no Host safety library is installed" OFF)
+find_path(NDA_SECUREC_INCLUDE_DIR securec.h HINTS ENV NDA_SECUREC_INCLUDE_DIR
+    "$ENV{ASCEND_HOME_PATH}/include" "$ENV{ASCEND_TOOLKIT_HOME}/include")
+set(NDA_SECUREC_LIBRARY "$ENV{NDA_SECUREC_LIBRARY}" CACHE FILEPATH "Host safety library")
+if(NOT NDA_SECUREC_LIBRARY)
+    unset(NDA_SECUREC_LIBRARY CACHE)
+    find_library(NDA_SECUREC_LIBRARY NAMES c_sec boundscheck
+        HINTS "$ENV{ASCEND_HOME_PATH}/lib64" "$ENV{ASCEND_TOOLKIT_HOME}/lib64")
+endif()
+if(NOT EXISTS "${NDA_SECUREC_INCLUDE_DIR}/securec.h" OR NOT EXISTS "${NDA_SECUREC_LIBRARY}")
+    if(NOT NDA_UT_FETCH_SECUREC OR NOT "$ENV{NDA_SECUREC_INCLUDE_DIR}$ENV{NDA_SECUREC_LIBRARY}" STREQUAL "")
+        message(FATAL_ERROR "Set NDA_SECUREC_INCLUDE_DIR and NDA_SECUREC_LIBRARY or run bash build.sh.")
+    endif()
+    nda_prepare_securec_source(securec_source)
+    find_program(securec_make make REQUIRED)
+    execute_process(COMMAND "${securec_make}" WORKING_DIRECTORY "${securec_source}" RESULT_VARIABLE result)
+    if(NOT result STREQUAL "0" OR NOT EXISTS "${securec_source}/lib/libboundscheck.so")
+        message(FATAL_ERROR "Failed to build libboundscheck in ${securec_source}")
+    endif()
+    set(NDA_SECUREC_INCLUDE_DIR "${securec_source}/include")
+    set(NDA_SECUREC_LIBRARY "${securec_source}/lib/libboundscheck.so")
+endif()
+foreach(nda_target IN ITEMS test_adp_mlx test_uverbs_cq test_uverbs_srq)
+    target_include_directories(${nda_target} PRIVATE "${NDA_SECUREC_INCLUDE_DIR}")
+    target_link_libraries(${nda_target} PRIVATE "${NDA_SECUREC_LIBRARY}")
+endforeach()
