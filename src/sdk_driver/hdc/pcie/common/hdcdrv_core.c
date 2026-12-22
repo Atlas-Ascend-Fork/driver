@@ -2012,11 +2012,25 @@ STATIC int hdcdrv_msg_chan_recv_handle(struct hdcdrv_msg_chan *msg_chan, struct 
     struct hdcdrv_service *service = NULL;
     struct hdcdrv_data_info data_info = {0};
     int ret = HDCDRV_RX_CONTINUE;
+    int session_status;
 
     session = &hdc_ctrl->sessions[rx_desc->local_session];
-    service = session->service;
-
     ka_task_spin_lock_bh(&session->lock);
+
+    session_status = hdcdrv_get_session_status(session);
+    if ((session_status == HDCDRV_SESSION_STATUS_IDLE) || (session_status == HDCDRV_SESSION_STATUS_CLOSING) ||
+        (session->inner_checker != rx_desc->inner_checker)) {
+        ka_task_spin_unlock_bh(&session->lock);
+        hdcdrv_warn("Session check not success (dev_id=%d; service_type=\"%s\"; l_session_fd=%d; r_session_fd=%d)\n",
+                    session->dev_id, hdcdrv_sevice_str(session->service_type), session->local_session_fd,
+                    session->remote_session_fd);
+        if (msg_chan->type == HDCDRV_MSG_CHAN_TYPE_NORMAL) {
+            hdcdrv_free_mem(session, rx_desc->buf, HDCDRV_MEMPOOL_FREE_IN_PM, rx_desc);
+        }
+        return HDCDRV_OK;
+    }
+
+    service = session->service;
     if ((g_session_notify[session->service_type].data_in_notify != NULL) &&
         (session->owner == HDCDRV_SESSION_OWNER_PM)) {
         block_head = (struct hdcdrv_mem_block_head *)rx_desc->buf;

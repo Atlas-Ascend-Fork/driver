@@ -117,7 +117,7 @@ int devdrv_get_device_probe_list_urd(void *feature, char *in, u32 in_len, char *
         return -EINVAL;
     }
 
-    probe_devinfo = (struct urd_probe_dev_info *)ka_mm_kmalloc(sizeof(struct urd_probe_dev_info),
+    probe_devinfo = (struct urd_probe_dev_info *)ka_mm_kzalloc(sizeof(struct urd_probe_dev_info),
                                                                KA_GFP_KERNEL | __KA_GFP_ACCOUNT);
     if (probe_devinfo == NULL) {
         devdrv_err("No mem. (size=%lu)\n", sizeof(struct urd_probe_dev_info));

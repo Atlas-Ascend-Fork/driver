@@ -3156,11 +3156,10 @@ int devdrv_dma_fill_desc_of_sq_inner(u32 index_id, struct devdrv_dma_prepare *dm
         devdrv_err("Search dma desc node failed. (index_id=%u)\n", dma_prepare->devid);
         return -EINVAL;
     }
-    ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
     dma_prepare_tmp = dma_desc_node->dma_prepare;
-
     sq_base = dma_prepare_tmp->sq_base;
     ret = devdrv_dma_fill_desc_of_sq_ext_inner(index_id, sq_base, dma_node, node_cnt, fill_status);
+    ka_task_spin_unlock_bh(&pci_ctrl->dma_desc_rblock);
     if (ret != 0) {
         devdrv_err("fill_desc_of_sq failed. (index_id=%u)\n", index_id);
     }
@@ -3187,7 +3186,7 @@ int devdrv_dma_fill_desc_of_sq_ext_inner(u32 index_id, void *sq_base, struct dev
 
     pci_ctrl = devdrv_get_top_half_pci_ctrl_by_id(index_id);
     if (pci_ctrl == NULL) {
-        devdrv_err("Get pci_ctrl failed. (index_id=%u)\n", index_id);
+        devdrv_err_spinlock("Get pci_ctrl failed. (index_id=%u)\n", index_id);
         return -EINVAL;
     }
     connect_protocol = pci_ctrl->connect_protocol;
@@ -3196,7 +3195,7 @@ int devdrv_dma_fill_desc_of_sq_ext_inner(u32 index_id, void *sq_base, struct dev
         if (connect_protocol == CONNECT_PROTOCOL_HCCS) {
             ret = devdrv_peh_dma_node_addr_check(&dma_node[i]);
             if (ret != 0) {
-                devdrv_err("Peh dma addr range check.(index_id=%u; dma_node index=%d)\n", index_id, i);
+                devdrv_err_spinlock("Peh dma addr range check.(index_id=%u; dma_node index=%d)\n", index_id, i);
                 return -EINVAL;
             }
         }
@@ -3214,8 +3213,8 @@ int devdrv_dma_fill_desc_of_sq_ext_inner(u32 index_id, void *sq_base, struct dev
         } else if (dma_node[i].direction == DEVDRV_DMA_HOST_TO_DEVICE) {
             current_sq_node->opcode = DEVDRV_DMA_READ;
         } else {
-            devdrv_err("DMA direction is invalid. (index_id=%u, direction=%u, valid=0-1)\n", index_id,
-                       dma_node[i].direction);
+            devdrv_err_spinlock("DMA direction is invalid. (index_id=%u, direction=%u, valid=0-1)\n", index_id,
+                                dma_node[i].direction);
             return -EINVAL;
         }
         current_sq_node->pf = pci_ctrl->ep_pf_index;
@@ -3255,7 +3254,7 @@ int devdrv_dma_fill_desc_of_sq_ext_inner(u32 index_id, void *sq_base, struct dev
 
         ret = devdrv_vpc_dma_iova_addr_check(pci_ctrl, current_sq_node, dma_node[i].direction);
         if (ret != 0) {
-            devdrv_err("Vm's dma_iova_addr_check check failed.(index_id=%u)\n", pci_ctrl->dev_id);
+            devdrv_err_spinlock("Vm's dma_iova_addr_check check failed.(index_id=%u)\n", pci_ctrl->dev_id);
             return -EINVAL;
         }
 
