@@ -1589,7 +1589,8 @@ STATIC void hdc_wake_up_recv_when_close(struct hdc_ub_epoll_node *node)
 {
     pthread_mutex_lock(&node->mutex);
     node->pkt_num = -1;
-    pthread_cond_signal(&node->cond);
+    // Need to wakeup all pthread_cond_wait, use pthread_cond_broadcast instead of pthread_cond_signal
+    pthread_cond_broadcast(&node->cond);
     pthread_mutex_unlock(&node->mutex);
 }
 

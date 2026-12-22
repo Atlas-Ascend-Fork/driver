@@ -516,10 +516,7 @@ del_close_event:
 
 void hdc_ub_epoll_thread_uninit(void)
 {
-    (void)mmMutexLock(&g_thread_epoll_lock);
-    g_epoll_ref--;
-    (void)mmMutexUnLock(&g_thread_epoll_lock);
-
+    // Once epoll thread has been created, never destroy it unless process exit
     return;
 }
 

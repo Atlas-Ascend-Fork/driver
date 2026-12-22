@@ -2709,10 +2709,18 @@ int __attribute__((weak)) hdcdrv_mem_adapter(const struct hdcdrv_fast_addr_info 
                 goto finish;
             }
 
+            if (i >= src->phy_addr_num) {
+                hdcdrv_err("Src mem index out of range. (i=%u; phy_addr_num=%d)\n", i, src->phy_addr_num);
+                return HDCDRV_PARA_ERR;
+            }
             src_addr = (ka_dma_addr_t)src->mem[i].addr;
             src_len = src->mem[i].len;
             i++;
 
+            if (j >= dst->phy_addr_num) {
+                hdcdrv_err("Dst mem index out of range. (j=%u; phy_addr_num=%d)\n", j, dst->phy_addr_num);
+                return HDCDRV_PARA_ERR;
+            }
             dst_addr = (ka_dma_addr_t)dst->mem[j].addr;
             dst_len = dst->mem[j].len;
             j++;
@@ -2732,6 +2740,10 @@ int __attribute__((weak)) hdcdrv_mem_adapter(const struct hdcdrv_fast_addr_info 
             dst_addr += src_len;
             dst_len -= src_len;
 
+            if (i >= src->phy_addr_num) {
+                hdcdrv_err("Src mem index out of range. (i=%u; phy_addr_num=%d)\n", i, src->phy_addr_num);
+                return HDCDRV_PARA_ERR;
+            }
             src_addr = (ka_dma_addr_t)src->mem[i].addr;
             src_len = src->mem[i].len;
             i++;
@@ -2751,6 +2763,10 @@ int __attribute__((weak)) hdcdrv_mem_adapter(const struct hdcdrv_fast_addr_info 
             src_addr += dst_len;
             src_len -= dst_len;
 
+            if (j >= dst->phy_addr_num) {
+                hdcdrv_err("Dst mem index out of range. (j=%u; phy_addr_num=%d)\n", j, dst->phy_addr_num);
+                return HDCDRV_PARA_ERR;
+            }
             dst_addr = (ka_dma_addr_t)dst->mem[j].addr;
             dst_len = dst->mem[j].len;
             j++;
@@ -3944,7 +3960,7 @@ void hdcdrv_set_device_para(u32 devid, u32 normal_chan_num)
 {
     struct hdcdrv_dev *dev = &hdc_ctrl->devices[devid];
     dev->normal_chan_num = 1; // default value set to 1
-    if (normal_chan_num <= HDCDRV_SUPPORT_MAX_DEV_MSG_CHAN) {
+    if ((normal_chan_num <= HDCDRV_SUPPORT_MAX_DEV_MSG_CHAN) && (normal_chan_num > 0)) {
         dev->normal_chan_num = normal_chan_num;
     }
     hdcdrv_info("Set normal chan number ok.(dev_id=%d;normal_chan_num=%u)\n", devid, normal_chan_num);
