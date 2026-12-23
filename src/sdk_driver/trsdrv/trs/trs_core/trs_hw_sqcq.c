@@ -1067,7 +1067,6 @@ static int trs_hw_sqcq_free_non_pair(struct trs_proc_ctx *proc_ctx, struct trs_c
 int trs_hw_sqcq_alloc(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst, struct halSqCqInputInfo *para)
 {
     u8 ext_info[TRS_SQCQ_EXT_INFO_MAX_LEN] = {0};
-    struct trs_ext_info_header *header = NULL;
     u8 *user_ext_info = (u8 *)para->ext_info;
     u32 stream_id = para->info[0];
     int ret = 0;
@@ -1085,9 +1084,7 @@ int trs_hw_sqcq_alloc(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts
         para->ext_info = ext_info;
     }
 
-    header = para->ext_info;
-    if (((header == NULL) || ((header != NULL) && (header->type == CHAN_SUB_TYPE_HW_RTS))) &&
-        (stream_id != KA_U32_MAX)) {
+    if (stream_id != KA_U32_MAX) {
         if (!trs_proc_has_res(proc_ctx, ts_inst, TRS_STREAM, stream_id)) {
             if ((para->flag & TSDRV_FLAG_AGENT_ID) != 0) {
                 if (ts_inst->ops.res_id_check != NULL) {

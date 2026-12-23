@@ -169,8 +169,8 @@ static void trs_chan_ops_hw_create_mbox_fill_ext_info(struct trs_id_inst *inst, 
 static int trs_chan_ops_hw_create_mbox_send(struct trs_id_inst *inst, struct trs_chan_info *chan_info,
                                             struct trs_chan_adapt_info *adapt)
 {
-    struct trs_normal_cqsq_mailbox mbox_data;
-    u32 cq_irq;
+    struct trs_normal_cqsq_mailbox mbox_data = {0};
+    u32 cq_irq = 0;
     u16 cmd;
     int ret;
 
@@ -229,7 +229,7 @@ static int trs_chan_ops_hw_create_mbox_send(struct trs_id_inst *inst, struct trs
 static int trs_chan_ops_hw_release_mbox_send(struct trs_id_inst *inst, struct trs_chan_info *chan_info,
                                              struct trs_chan_adapt_info *adapt)
 {
-    struct trs_normal_cqsq_mailbox mbox_data;
+    struct trs_normal_cqsq_mailbox mbox_data = {0};
     u16 cmd;
     int ret;
 
@@ -273,8 +273,8 @@ static int trs_chan_ops_hw_release_mbox_send(struct trs_id_inst *inst, struct tr
 static int trs_chan_ops_maint_create_mbox_send(struct trs_id_inst *inst, struct trs_chan_info *chan_info,
                                                struct trs_chan_adapt_info *adapt)
 {
-    struct trs_maint_sqcq_mbox mbox_data;
-    u32 cq_irq;
+    struct trs_maint_sqcq_mbox mbox_data = {0};
+    u32 cq_irq = 0;
     int ret;
     u16 cmd;
 
@@ -312,7 +312,7 @@ static int trs_chan_ops_maint_create_mbox_send(struct trs_id_inst *inst, struct 
 static int trs_chan_ops_maint_release_mbox_send(struct trs_id_inst *inst, struct trs_chan_info *chan_info,
                                                 struct trs_chan_adapt_info *adapt)
 {
-    struct trs_maint_sqcq_mbox mbox_data;
+    struct trs_maint_sqcq_mbox mbox_data = {0};
     int ret;
     u16 cmd;
 
@@ -339,7 +339,7 @@ static int trs_chan_ops_hw_ts_mbox_send(struct trs_id_inst *inst, struct trs_cha
                                         struct trs_chan_adapt_info *adapt)
 {
     u32 chip_type = uda_get_chip_type(inst->devid);
-    struct trs_ts_sqcq_mbox mbox_data;
+    struct trs_ts_sqcq_mbox mbox_data = {0};
     u16 cmd;
     int ret;
 
@@ -388,7 +388,7 @@ static int trs_chan_ops_hw_ts_mbox_send(struct trs_id_inst *inst, struct trs_cha
 static int trs_chan_ops_task_sched_create_mbox_send(struct trs_id_inst *inst, struct trs_chan_info *chan_info,
                                                     struct trs_chan_adapt_info *adapt)
 {
-    struct trs_task_sched_sqcq_alloc_mbox mbox_data;
+    struct trs_task_sched_sqcq_alloc_mbox mbox_data = {0};
     u16 cmd;
     int ret;
 
@@ -426,7 +426,7 @@ static int trs_chan_ops_task_sched_create_mbox_send(struct trs_id_inst *inst, st
 static int trs_chan_ops_task_sched_release_mbox_send(struct trs_id_inst *inst, struct trs_chan_info *chan_info,
                                                      struct trs_chan_adapt_info *adapt)
 {
-    struct trs_task_sched_sqcq_free_mbox mbox_data;
+    struct trs_task_sched_sqcq_free_mbox mbox_data = {0};
     u16 cmd;
     int ret;
 

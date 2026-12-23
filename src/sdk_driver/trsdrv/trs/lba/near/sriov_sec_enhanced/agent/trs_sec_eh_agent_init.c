@@ -69,6 +69,11 @@ static int sec_eh_vpc_msg_recv(u32 dev_id, u32 fid, struct vmng_rx_msg_proc_info
     }
 
     head = (struct trs_sec_eh_msg_head *)proc_info->data;
+    if (head->tsid >= TRS_TS_MAX_NUM) {
+        trs_err("Invalid tsid. (tsid=%u; max_num=%u)\n", head->tsid, TRS_TS_MAX_NUM);
+        return -EINVAL;
+    }
+
     if ((head->cmd_type < TRS_SEC_EH_MAX) && (head->cmd_type >= 0) &&
         (trs_sec_eh_get_vpc_func(head->cmd_type) != NULL)) {
         ret = trs_sec_eh_get_vpc_func(head->cmd_type)(dev_id, proc_info);

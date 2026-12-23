@@ -484,6 +484,7 @@ static int trs_logic_cq_non_match_copy(struct trs_core_ts_inst *ts_inst, struct 
     tail = logic_cq->tail;
     start = logic_cq->head;
     report_cnt = (tail > start) ? tail - start : logic_cq->cq_depth - start;
+    report_cnt = ka_base_min(report_cnt, para->cqe_num);
 
     trs_logic_cq_copy_trace("Logic Cq Recv NoMatch", ts_inst, logic_cq, start, report_cnt);
     ret = ka_base_copy_to_user((void __ka_user *)para->cqe_addr,

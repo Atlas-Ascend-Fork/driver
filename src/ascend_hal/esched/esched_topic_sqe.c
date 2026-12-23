@@ -46,7 +46,7 @@ void esched_fill_sqcq_alloc_info(unsigned int sqe_depth, unsigned int cqe_depth,
     in->cqId = 0; /* if flag bit 0 is 0, don't care about it */
     in->sqId = 0; /* if flag bit 1 is 0, don't care about it */
 
-    in->info[0] = 0xffff;                   /* 0 : streamid */
+    in->info[0] = UINT32_MAX;               /* 0 : streamid */
     in->info[1] = TOPIC_SCHED_RTSQ_PRI;     /* 1 : rtsq pri */
     in->info[2] = 0;                        /* 2 : ssid */
     in->info[3] = TOPIC_SCHED_ACPU_POOL_ID; /* 3 : pool_id */
