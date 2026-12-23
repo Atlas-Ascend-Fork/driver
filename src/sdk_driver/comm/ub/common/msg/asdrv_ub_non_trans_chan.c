@@ -258,6 +258,7 @@ void ubdrv_non_trans_recv_prepare_process(struct ascend_ub_jetty_ctrl *cfg, stru
 {
     struct ubdrv_non_trans_chan *chan = (struct ubdrv_non_trans_chan *)cfg->msg_chan;
     u32 max_send_len = chan->msg_jetty.send_jetty.send_msg_len - sizeof(struct ascend_ub_msg_desc);
+    u32 max_recv_len = cfg->recv_msg_len - sizeof(struct ascend_ub_msg_desc);
     struct ubdrv_msg_chan_stat *stat = &chan->chan_stat;
     char dfx_info[UBDRV_DFX_INFO_LEN] = {0};
     u32 dev_id = chan->msg_dev->dev_id;
@@ -265,7 +266,7 @@ void ubdrv_non_trans_recv_prepare_process(struct ascend_ub_jetty_ctrl *cfg, stru
     u32 cost_time;
     int ret = 0;
 
-    if (ka_unlikely(ubdrv_get_device_status(dev_id)) == UBDRV_DEVICE_DEAD) {
+    if (ka_unlikely(ubdrv_get_device_status(dev_id) == UBDRV_DEVICE_DEAD)) {
         desc->status = UB_MSG_RECV_ABORT;
         ubdrv_warn("Device is dead. (dev_id=%u;chan_id=%u;msg_type=%u)\n", dev_id, chan->chan_id, msg_type);
         return;
@@ -278,6 +279,14 @@ void ubdrv_non_trans_recv_prepare_process(struct ascend_ub_jetty_ctrl *cfg, stru
         ubdrv_err("Process func is NULL. (dev_id=%u;chan_id=%u;msg_type=%u)\n", dev_id, chan->chan_id, msg_type);
         desc->status = UB_MSG_NULL_PROCESS;
         stat->rx_null_process++;
+        goto reply_non_trans_msg;
+    }
+    if ((desc->in_data_len > max_recv_len) || (desc->out_data_len > max_recv_len)) {
+        ubdrv_unlock_non_trans_client_by_type(msg_type);
+        desc->status = UB_MSG_PROCESS_FAILED;
+        stat->rx_process_err++;
+        ubdrv_err("Non trans msg len invalid. (dev_id=%u;in_len=%u;out_len=%u;max_len=%u;chan_id=%u;chan_type=%u)\n",
+                  dev_id, desc->in_data_len, desc->out_data_len, max_recv_len, chan->chan_id, chan->msg_type);
         goto reply_non_trans_msg;
     }
     stat->rx_stamp = ka_system_ktime_get_raw_ns();
@@ -442,15 +451,16 @@ STATIC void ubdrv_free_non_trans_chan_msg_desc(struct ubdrv_non_trans_chan *chan
 }
 
 int ubdrv_init_non_trans_chan(struct ubdrv_non_trans_chan *chan, struct ubcore_device *ubc_dev,
-                              struct ubdrv_create_non_trans_cmd *cmd, u32 dev_id, u32 msg_type)
+                              struct ubdrv_create_non_trans_cmd *cmd, u32 cq_size, u32 msg_type)
 {
     struct jetty_exchange_data *s_data = &cmd->s_jetty_data;
     struct jetty_exchange_data *r_data = &cmd->r_jetty_data;
     u32 eid_index = chan->msg_dev->idev->eid_index;
     struct ubcore_target_seg *tseg;
     struct ubcore_tjetty *tjetty;
+    u32 dev_id = chan->dev_id;
 
-    if (ubdrv_alloc_non_trans_chan_msg_desc(chan, cmd->cq_size) != 0) {
+    if (ubdrv_alloc_non_trans_chan_msg_desc(chan, cq_size) != 0) {
         return -ENOMEM;
     }
     tjetty = ascend_import_jfr(ubc_dev, eid_index, s_data);

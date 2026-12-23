@@ -378,7 +378,7 @@ void ubdrv_msg_tx_dfx_info(struct ubdrv_msg_chan_stat *stat)
 
 void ubdrv_record_common_prof_time(u64 *time)
 {
-    if (ka_unlikely(ubdrv_procfs_get_prof_state()) == true) {
+    if (ka_unlikely(ubdrv_procfs_get_prof_state() == true)) {
         *time = ka_system_ktime_get_raw_ns();
     }
 }

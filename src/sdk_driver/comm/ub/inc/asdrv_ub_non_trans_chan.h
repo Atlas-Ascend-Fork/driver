@@ -72,5 +72,5 @@ int ubdrv_create_non_trans_jetty(struct ubcore_device *ubc_dev, struct ubdrv_non
 void ubdrv_delete_non_trans_jetty(struct ubdrv_non_trans_chan *chan);
 void ubdrv_uninit_non_trans_chan(struct ubdrv_non_trans_chan *chan, u32 dev_id);
 int ubdrv_init_non_trans_chan(struct ubdrv_non_trans_chan *chan, struct ubcore_device *ubc_dev,
-                              struct ubdrv_create_non_trans_cmd *cmd, u32 dev_id, u32 msg_type);
+                              struct ubdrv_create_non_trans_cmd *cmd, u32 cq_size, u32 msg_type);
 #endif

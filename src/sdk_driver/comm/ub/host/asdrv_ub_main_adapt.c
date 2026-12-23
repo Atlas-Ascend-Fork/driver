@@ -666,7 +666,7 @@ STATIC int ubdrv_p2p_attr_op(struct devdrv_base_comm_p2p_attr *p2p_attr)
         return -EINVAL;
     }
 
-    if ((p2p_attr->devid >= ASCEND_UB_DEV_MAX_NUM) || (p2p_attr->peer_dev_id >= ASCEND_UB_DEV_MAX_NUM) ||
+    if ((p2p_attr->devid >= UBDRV_P2P_SUPPORT_MAX_DEVICE) || (p2p_attr->peer_dev_id >= UBDRV_P2P_SUPPORT_MAX_DEVICE) ||
         (p2p_attr->devid == p2p_attr->peer_dev_id)) {
         ubdrv_err("Invalid id. (pid=%d; devid=%u; peer_dev_id=%u)\n", ka_task_get_current_tgid(), p2p_attr->devid,
                   p2p_attr->peer_dev_id);

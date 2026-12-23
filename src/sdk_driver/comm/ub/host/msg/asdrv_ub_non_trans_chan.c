@@ -60,7 +60,8 @@ STATIC void ubdrv_put_non_trans_chan(struct ubdrv_non_trans_chan *chan)
 }
 
 STATIC int ubdrv_prepare_non_trans_alloc_data(struct ascend_ub_user_data *user_desc, struct ubdrv_non_trans_chan *chan,
-                                              struct ubdrv_create_non_trans_cmd *cmd, u32 dev_id)
+                                              struct ubdrv_create_non_trans_cmd *cmd,
+                                              struct ubdrv_create_non_trans_cmd *reply, u32 dev_id)
 {
     u32 len = sizeof(struct ubdrv_create_non_trans_cmd);
     int ret;
@@ -74,7 +75,7 @@ STATIC int ubdrv_prepare_non_trans_alloc_data(struct ascend_ub_user_data *user_d
     user_desc->size = len;
     user_desc->reply_size = len;
     user_desc->cmd = cmd;
-    user_desc->reply = cmd;
+    user_desc->reply = reply;
     return 0;
 }
 
@@ -162,6 +163,7 @@ STATIC void ubdrv_prepare_enable_device_chan_data(struct ascend_ub_user_data *us
 int devdrv_ub_msg_alloc_non_trans_queue_process(struct ubdrv_non_trans_chan *chan,
                                                 struct ubdrv_create_non_trans_cmd *cmd)
 {
+    struct ubdrv_create_non_trans_cmd reply = {0};
     struct ascend_ub_user_data user_desc = {0};
     struct ascend_ub_msg_dev *msg_dev;
     u32 dev_id;
@@ -174,7 +176,7 @@ int devdrv_ub_msg_alloc_non_trans_queue_process(struct ubdrv_non_trans_chan *cha
         ubdrv_err("ubdrv_create_non_trans_jetty failed. (ret=%d;dev_id=%u)\n", ret, dev_id);
         return ret;
     }
-    ret = ubdrv_prepare_non_trans_alloc_data(&user_desc, chan, cmd, dev_id);
+    ret = ubdrv_prepare_non_trans_alloc_data(&user_desc, chan, cmd, &reply, dev_id);
     if (ret != 0) {
         ubdrv_err("Prepare non trans jetty info failed. (ret=%d;dev_id=%u)\n", ret, dev_id);
         goto delete_jetty;
@@ -185,7 +187,7 @@ int devdrv_ub_msg_alloc_non_trans_queue_process(struct ubdrv_non_trans_chan *cha
         ubdrv_err("ubdrv_admin_send_msg failed. (ret=%d;dev_id=%u)\n", ret, dev_id);
         goto delete_jetty;
     }
-    ret = ubdrv_init_non_trans_chan(chan, msg_dev->ubc_dev, cmd, dev_id, cmd->msg_type);
+    ret = ubdrv_init_non_trans_chan(chan, msg_dev->ubc_dev, &reply, cmd->cq_size, cmd->msg_type);
     if (ret != 0) {
         ubdrv_err("ubdrv_init_non_trans_chan failed. (ret=%d;dev_id=%u)\n", ret, msg_dev->dev_id);
         goto free_device_msg_chan;

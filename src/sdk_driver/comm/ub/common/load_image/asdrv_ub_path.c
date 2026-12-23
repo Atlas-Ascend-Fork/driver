@@ -164,7 +164,7 @@ STATIC int ubvdrv_read_cfg_file(char *file, char *buf, u32 buf_size)
     ka_file_t *fp = NULL;
     u32 len;
     ssize_t len_integer;
-    int filesize;
+    loff_t filesize;
     loff_t pos = 0;
     static int wait_cnt = 0;
 
@@ -182,15 +182,15 @@ retry:
         return -EIO;
     }
 
-    filesize = (int)ubvdrv_get_i_size_read(fp);
-    if (filesize >= (int)buf_size) {
-        ubdrv_err("File is too large. (file=\"%s\";file_size=%d;max_size=%u)\n", file, filesize, buf_size);
+    filesize = ubvdrv_get_i_size_read(fp);
+    if ((filesize < 0) || (filesize >= (loff_t)buf_size)) {
+        ubdrv_err("File size invalid. (file=\"%s\";file_size=%lld;max_size=%u)\n", file, (long long)filesize, buf_size);
         ka_fs_filp_close(fp, NULL);
         return -EIO;
     }
-    len_integer = ka_fs_kernel_read(fp, buf, (ssize_t)(filesize), &pos);
-    if (len_integer != (ssize_t)(filesize)) {
-        ubdrv_err("Read file fail. (file_size=%d)\n", filesize);
+    len_integer = ka_fs_kernel_read(fp, buf, (size_t)filesize, &pos);
+    if ((len_integer < 0) || (len_integer != (ssize_t)filesize)) {
+        ubdrv_err("Read file failed. (file_size=%lld;ret=%zd)\n", (long long)filesize, len_integer);
         ka_fs_filp_close(fp, NULL);
         return -EIO;
     }
@@ -199,7 +199,7 @@ retry:
     buf[len] = '\0';
     ka_fs_filp_close(fp, NULL);
 
-    return filesize;
+    return (int)filesize;
 }
 
 int ubdrv_get_env_value_from_file(char *file, const char *env_name, char *env_val, u32 env_val_len)

@@ -580,7 +580,7 @@ STATIC void ubdrv_dynamic_del_device(ka_work_struct_t *p_work)
     return;
 }
 
-STATIC int ubdrv_pair_notice_dev_info_check(struct pair_notice_dev_info *data, uint16_t len)
+STATIC int ubdrv_pair_notice_dev_info_check(const struct pair_notice_dev_info *data, uint16_t len)
 {
     u16 expect_data_len;
     u32 version;
@@ -608,37 +608,54 @@ STATIC int ubdrv_pair_notice_dev_info_check(struct pair_notice_dev_info *data, u
 // Serial Callback
 STATIC int ubdrv_pair_info_call_process(struct ubcore_device *dev, void *data, uint16_t len)
 {
-    struct pair_notice_dev_info *new_data = data;
+    struct pair_notice_dev_info local_data = {0};
+    size_t copy_len;
     int ret = -EINVAL;
     u32 dev_id;
     (void)dev;
 
-    ret = ubdrv_pair_notice_dev_info_check(data, len);
+    if ((data == NULL) || (len < sizeof(u32))) {
+        ubdrv_err("Pair notice dev info data is null or len too short. (len=%u)\n", len);
+        return -EINVAL;
+    }
+
+    /* Copy all notice data into a local buffer and never touch the recv buffer again */
+    copy_len = len;
+    if (copy_len > sizeof(struct pair_notice_dev_info)) {
+        copy_len = sizeof(struct pair_notice_dev_info);
+    }
+    ret = memcpy_s(&local_data, sizeof(struct pair_notice_dev_info), data, copy_len);
+    if (ret != 0) {
+        ubdrv_err("Copy pair notice dev info failed. (ret=%d;len=%u;copy_len=%zu)\n", ret, len, copy_len);
+        return -EINVAL;
+    }
+
+    ret = ubdrv_pair_notice_dev_info_check(&local_data, len);
     if (ret != 0) {
         return ret;
     }
 
-    dev_id = new_data->notice_dev_info.module_id;
-    if (ubdrv_check_and_convert_pair_dev_info(dev_id, &new_data->notice_dev_info) != 0) {
+    dev_id = local_data.notice_dev_info.module_id;
+    if (ubdrv_check_and_convert_pair_dev_info(dev_id, &local_data.notice_dev_info) != 0) {
         return -EINVAL;
     }
 
-    ubdrv_set_pair_msg_version(new_data->version);
-    (void)ubdrv_set_detected_phy_dev_num(new_data->total_num);
+    ubdrv_set_pair_msg_version(local_data.version);
+    (void)ubdrv_set_detected_phy_dev_num(local_data.total_num);
 
-    switch (new_data->op) {
+    switch (local_data.op) {
         case UBDRV_PAIR_OP_ADD:
-            ret = ubdrv_pair_info_add_process(&new_data->notice_dev_info);
+            ret = ubdrv_pair_info_add_process(&local_data.notice_dev_info);
             break;
         case UBDRV_PAIR_OP_DEL:
-            ret = ubdrv_pair_info_del_process(&new_data->notice_dev_info, &g_del_work, g_del_device_bitmap);
+            ret = ubdrv_pair_info_del_process(&local_data.notice_dev_info, &g_del_work, g_del_device_bitmap);
             break;
         default:
-            ubdrv_err("Invalid opcode in process of pair info notice. (op=%u)\n", new_data->op);
+            ubdrv_err("Invalid opcode in process of pair info notice. (op=%u)\n", local_data.op);
             ret = -EINVAL;
             break;
     }
-    ubdrv_info("Dev pair info notice info. (dev_id=%u;op=%u;ret=%d;uid=%u)\n", dev_id, new_data->op, ret,
+    ubdrv_info("Dev pair info notice info. (dev_id=%u;op=%u;ret=%d;uid=%u)\n", dev_id, local_data.op, ret,
                ka_task_get_current_cred_uid());
     return ret;
 }
