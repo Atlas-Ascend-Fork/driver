@@ -201,8 +201,9 @@ static int apm_master_domain_perm_check(struct apm_cmd_bind *para)
 {
 #ifdef CFG_SUPORT_GRANDCHILD_TASK
     struct apm_cmd_query_master_info m_info;
-#endif
     int current_pid = ka_task_task_tgid_vnr(ka_task_get_current());
+#endif
+    int tgid, ret;
 
     if (!task_is_current_child_or_current(para->slave_pid)) {
 #ifndef EMU_ST
@@ -210,7 +211,13 @@ static int apm_master_domain_perm_check(struct apm_cmd_bind *para)
 #endif
     }
 
-    if (current_pid == para->master_pid) {
+    ret = task_get_tgid_by_vpid(para->master_pid, &tgid);
+    if (ret != 0) {
+        apm_err("Get tgid by vpid failed. (ret=%d; master_pid=%d)\n", ret, para->master_pid);
+        return ret;
+    }
+
+    if (tgid == ka_task_get_current_tgid()) {
         /* The current process is the master process. */
         return 0;
     }
