@@ -9,7 +9,7 @@
 # See LICENSE in the root of the software repository for the full text of the License.
 # ------------------------------------------------------------------------------------------------------------
 
-CURR_PATH=$(dirname $(readlink -f $0))
+CURR_PATH="$(dirname "$(readlink -f "$0")")"
 
 # error number and description
 FILE_NOT_EXIST="0x0080"
@@ -69,7 +69,11 @@ fi
 
 installed_path="$(cd "${CURR_PATH}/../../"; pwd)"
 cd ~
-sh "${install_shell}" "--aa" "--aa" "--uninstall" "--install-path=${installed_path}" "${quiet_parameter}"
+if [ -n "${quiet_parameter}" ]; then
+    sh "${install_shell}" "--aa" "--aa" "--uninstall" "--install-path=${installed_path}" "${quiet_parameter}"
+else
+    sh "${install_shell}" "--aa" "--aa" "--uninstall" "--install-path=${installed_path}"
+fi
 ret_status="$?"
 if [ "${ret_status}" != "0" ]; then
     exit 1

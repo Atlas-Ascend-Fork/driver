@@ -37,7 +37,7 @@ fi
 # run package's files info, CURR_PATH means current temp path
 RUN_FILE_NAME=$(expr substr "$1" 5 $(expr ${#1} - 4))
 
-CURR_PATH=$(dirname $(readlink -f $0))
+CURR_PATH="$(dirname "$(readlink -f "$0")")"
 . "${CURR_PATH}/common_func.inc"
 
 RUN_PKG_INFO_FILE="${CURR_PATH}/../scene.info"
@@ -159,7 +159,7 @@ clean_before_reinstall() {
 
   if [ "${installed_path}" = "${TARGET_VERSION_DIR}" ]; then
     logandprint "[INFO]: Clean the installed Driver-compat before install."
-    uninstall_shell_file=${TARGET_VERSION_DIR}/${DRIVER_COMPAT_DIR}/script/uninstall.sh
+    uninstall_shell_file="${TARGET_VERSION_DIR}/${DRIVER_COMPAT_DIR}/script/uninstall.sh"
     if [ ! -f "${uninstall_shell_file}" ]; then
       logandprint "[ERROR]: ERR_NO:${FILE_NOT_EXIST};ERR_DES:${FILE_NOT_EXIST_DES}.The file\
  (${uninstall_shell_file}) not exists. Please set the correct install \
