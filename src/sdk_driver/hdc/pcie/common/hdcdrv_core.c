@@ -941,9 +941,16 @@ STATIC void hdcdrv_delay_work_set(struct hdcdrv_session *session, ka_delayed_wor
     (void)ka_task_schedule_delayed_work(work, (unsigned long)delay);
 }
 
-STATIC void hdcdrv_delay_work_cancel(struct hdcdrv_session *session, ka_delayed_work_t *work, unsigned int bit_offset)
+STATIC void hdcdrv_delay_work_cancel(struct hdcdrv_session *session, ka_delayed_work_t *work, unsigned int bit_offset,
+                                     u32 unique_val)
 {
     ka_task_spin_lock_bh(&session->lock);
+    // The slot was recycled before this cancel started: the flag and the work object
+    // belong to a new session generation, do not touch them.
+    if (session->unique_val != unique_val) {
+        ka_task_spin_unlock_bh(&session->lock);
+        return;
+    }
     // Once the session enters the cancel close_unknown_session process, cnt++.
     if (bit_offset == HDCDRV_DELAY_UNKNOWN_SESSION_BIT) {
         session->work_cancel_cnt++;
@@ -4433,7 +4440,7 @@ STATIC long hdcdrv_accept_wait(const struct hdcdrv_dev *dev, struct hdcdrv_servi
             service->wq_conn_avail,
             ((service->conn_list_head != NULL) || (dev->valid != HDCDRV_VALID) ||
              (service->listen_status == HDCDRV_INVALID) || (service->listen_status == HDCDRV_LISTEN_STATUS_IDLE) ||
-             (hdcdrv_get_peer_status() != DEVDRV_PEER_STATUS_NORMAL)));
+             (hdcdrv_get_peer_status() != DEVDRV_PEER_STATUS_NORMAL) || (service->listen_pid != check_pid)));
         hdcdrv_wakeup_record_resq_time(dev->dev_id, service_type, service->service_stat.accept_wait_stamp,
                                        HDCDRV_WAKE_UP_WAIT_TIMEOUT, "hdc accept wait wake up stamp");
 
@@ -4449,14 +4456,14 @@ STATIC long hdcdrv_accept_wait(const struct hdcdrv_dev *dev, struct hdcdrv_servi
             return HDCDRV_PEER_REBOOT;
         }
 
+        ka_task_mutex_lock(&service->mutex);
         if ((dev->valid != HDCDRV_VALID) || (service->listen_status == HDCDRV_INVALID) ||
-            (service->listen_status == HDCDRV_LISTEN_STATUS_IDLE)) {
+            (service->listen_status == HDCDRV_LISTEN_STATUS_IDLE) || (service->listen_pid != check_pid)) {
+            ka_task_mutex_unlock(&service->mutex);
             hdcdrv_info("Accept wait quit. (dev_id=%d;service_type=\"%s\";dev_status=%d;listen_status=%d)\n",
                         dev->dev_id, hdcdrv_sevice_str(service_type), dev->valid, service->listen_status);
             return HDCDRV_DEVICE_RESET;
         }
-
-        ka_task_mutex_lock(&service->mutex);
     }
 
     connect_t = service->conn_list_head;
@@ -4617,7 +4624,8 @@ retry_next:
     if ((ret != HDCDRV_OK) || (len != sizeof(msg)) || (msg.error_code != HDCDRV_OK)) {
         hdcdrv_mod_msg_chan_session_cnt(session->dev_id, session->chan_id, session->fast_chan_id, -1);
         hdcdrv_session_post_free((u32)session->dev_id, fid, cmd->service_type);
-        hdcdrv_delay_work_cancel(session, &session->close_unknow_session, HDCDRV_DELAY_UNKNOWN_SESSION_BIT);
+        hdcdrv_delay_work_cancel(session, &session->close_unknow_session, HDCDRV_DELAY_UNKNOWN_SESSION_BIT,
+                                 session->unique_val);
         session->create_pid = HDCDRV_INVALID_PID;
         ka_wmb();
         hdcdrv_set_session_status(session, HDCDRV_SESSION_STATUS_IDLE);
@@ -5040,12 +5048,13 @@ STATIC void hdcdrv_session_free(struct hdcdrv_session *session, int close_state)
     session->task_start_time = HDCDRV_KERNEL_DEFAULT_START_TIME;
 
     if (close_state != HDCDRV_CLOSE_TYPE_REMOTE_CLOSED_POST) {
-        hdcdrv_delay_work_cancel(session, &session->remote_close, HDCDRV_DELAY_REMOTE_CLOSE_BIT);
+        hdcdrv_delay_work_cancel(session, &session->remote_close, HDCDRV_DELAY_REMOTE_CLOSE_BIT, session->unique_val);
     } else {
         (void)ka_task_cancel_delayed_work(&session->remote_close);
     }
     if (close_state != HDCDRV_CLOSE_TYPE_NOT_SET_OWNER) {
-        hdcdrv_delay_work_cancel(session, &session->close_unknow_session, HDCDRV_DELAY_UNKNOWN_SESSION_BIT);
+        hdcdrv_delay_work_cancel(session, &session->close_unknow_session, HDCDRV_DELAY_UNKNOWN_SESSION_BIT,
+                                 session->unique_val);
     } else {
         (void)ka_task_cancel_delayed_work(&session->close_unknow_session);
     }
@@ -5913,6 +5922,7 @@ STATIC long hdcdrv_set_session_owner(struct hdcdrv_ctx *ctx, struct hdcdrv_cmd_s
     struct hdcdrv_session *session = NULL;
     int session_status;
     long ret;
+    u32 unique_val;
 
     if (ctx == NULL) {
         hdcdrv_err("Input parameter is error. (session_id=%d)\n", cmd->session);
@@ -5934,6 +5944,8 @@ STATIC long hdcdrv_set_session_owner(struct hdcdrv_ctx *ctx, struct hdcdrv_cmd_s
     }
 
     session = &hdc_ctrl->sessions[cmd->session];
+
+    /* Phase 1: validate and snapshot the session generation. */
     ka_task_mutex_lock(&session->mutex);
 
     if ((session->create_pid != cmd->pid) && (session->create_pid != cmd->ppid)) {
@@ -5950,15 +5962,33 @@ STATIC long hdcdrv_set_session_owner(struct hdcdrv_ctx *ctx, struct hdcdrv_cmd_s
         return HDCDRV_ERR;
     }
 
-    if ((session->delay_work_flag & KA_BASE_BIT(HDCDRV_DELAY_UNKNOWN_SESSION_BIT)) == 0) {
-        hdcdrv_limit_exclusive(warn, HDCDRV_LIMIT_LOG_0x0F,
-                               "delay_work_cancel not success. (status=%d, "
-                               "local_close=%d, remote_close=%d, session=%d,service=%d).\n",
-                               hdcdrv_get_session_status(session), session->local_close_state,
-                               session->remote_close_state, cmd->session, session->service_type);
+    unique_val = session->unique_val;
+
+    ka_task_mutex_unlock(&session->mutex);
+
+    /*
+     * Cancel the guard work outside session->mutex: cancel_sync may wait for the work
+     * to finish, while the work itself needs session->mutex to complete its close path.
+     * Holding the mutex across this wait forms a deadlock cycle with the work.
+     */
+    hdcdrv_delay_work_cancel(session, &session->close_unknow_session, HDCDRV_DELAY_UNKNOWN_SESSION_BIT, unique_val);
+
+    /* Phase 2: revalidate the generation, then claim the owner. */
+    ka_task_mutex_lock(&session->mutex);
+
+    if (session->unique_val != unique_val) {
+        ka_task_mutex_unlock(&session->mutex);
+        hdcdrv_warn("Session was recycled when set owner. (session=%d; snapshot_unique_val=%u; unique_val=%u)\n",
+                    cmd->session, unique_val, session->unique_val);
+        return HDCDRV_SESSION_HAS_CLOSED;
     }
 
-    hdcdrv_delay_work_cancel(session, &session->close_unknow_session, HDCDRV_DELAY_UNKNOWN_SESSION_BIT);
+    if (session->pid_flag != 0) {
+        ka_task_mutex_unlock(&session->mutex);
+        hdcdrv_err("Current pid is invalid. (Current_pid=%llu; session_id=%d; owner_pid=%llu)\n", cmd->pid,
+                   cmd->session, session->owner_pid);
+        return HDCDRV_ERR;
+    }
 
     session_status = hdcdrv_get_session_status(session);
     if ((session_status == HDCDRV_SESSION_STATUS_IDLE) || (session_status == HDCDRV_SESSION_STATUS_CLOSING)) {
