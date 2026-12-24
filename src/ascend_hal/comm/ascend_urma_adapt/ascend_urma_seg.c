@@ -279,9 +279,10 @@ static struct ascend_urma_seg *_ascend_urma_seg_register(struct ascend_urma_seg_
     if (seg == NULL) {
         int saved_errno = errno;
 
-        ascend_urma_token_release(token);
         /* Retry with a new unique token on ERANGE, unless already unique. */
         if ((saved_errno == ERANGE) && ((token_flag & ASCEND_URMA_TOKEN_FLAG_UNIQUE) == 0)) {
+            ascend_urma_token_release(token);
+
             token_flag |= ASCEND_URMA_TOKEN_FLAG_UNIQUE;
             token = ascend_urma_token_acquire(seg_mng->token_pool, token_flag);
             if (token == NULL) {
