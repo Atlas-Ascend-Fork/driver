@@ -2032,7 +2032,7 @@ STATIC int tool_show_dump_optical_page_info(struct ds_optical_register_info *inf
             return ret;
         }
         for (int col = 0; col < SHOW_ONE_ROW; col++) {
-            ret = sprintf_s(value + strlen(value), TOOL_DUMP_REG_MARGIN + strlen(value), " %02x",
+            ret = sprintf_s(value + strlen(value), DUMP_PAGE_LEN - strlen(value), " %02x",
                             info->page_info[value_index]);
             if (ret < 0) {
                 roce_err("sprintf_s cmd fail. ret[%d]", ret);

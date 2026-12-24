@@ -275,7 +275,7 @@ static int diagnostic_sprintf_xsfp_i2c_access_col(int index, struct i2c_access_p
 
     off = strlen((const char *)value);
     for (col = 0; col < SHOW_ONE_ROW && (index + col) < params->xsfp.reg_size; col++) {
-        ret = sprintf_s((char *)value + off, TOOL_DUMP_REG_MARGIN + off, " %02x", params->xsfp.reg_value[*value_index]);
+        ret = sprintf_s((char *)value + off, DUMP_PAGE_LEN - off, " %02x", params->xsfp.reg_value[*value_index]);
         if (ret < 0) {
             roce_err("sprintf_s cmd fail. ret[%d]", ret);
             return ret;
