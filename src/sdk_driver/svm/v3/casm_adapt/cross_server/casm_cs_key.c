@@ -11,6 +11,7 @@
  * GNU General Public License for more details.
  */
 #include "ka_base_pub.h"
+#include "ka_task_pub.h"
 #include "ka_compiler_pub.h"
 #include "ka_ioctl_pub.h"
 
@@ -65,6 +66,16 @@ static int casm_cs_query_src_info(u64 key, struct svm_global_va *src_va, int *ow
     if (ret != 0) {
         svm_err("Get src info failed. (key=0x%llx)\n", key);
         return ret;
+    }
+
+    /* Same permission model as casm_destroy_permission_check() and svm_mwl_op_trusted_task():
+     * only the key creator may query src info. svm_casm_get_src_va_ex() (SVM_CASM_GET_SRC_VA)
+     * is the dst-side query and is guarded by svm_mwl_task_is_trusted(); this ioctl serves
+     * the src side only (svm_ipc_format_name / svm_fill_share_handle, both run in the owner
+     * process), so an untrusted caller must not read owner_tgid or the src va/size. */
+    if (ka_unlikely(ka_task_get_current_tgid() != src_ex.owner_tgid)) {
+        svm_err("Non-creator has no permission to query src. (key=0x%llx; owner_tgid=%d)\n", key, src_ex.owner_tgid);
+        return -EPERM;
     }
 
     casm_try_to_update_src_va(src_va, src_ex.updated_va);

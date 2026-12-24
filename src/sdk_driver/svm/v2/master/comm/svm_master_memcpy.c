@@ -363,10 +363,15 @@ STATIC int devmm_ioctl_p2p_memcpy_process(struct devmm_svm_process *svm_proc, st
     struct devmm_memory_attributes dst_owner_attr;
     struct devmm_svm_process *src_proc = svm_proc;
     struct devmm_svm_process *dst_proc = svm_proc;
-    struct devmm_svm_heap *heap = NULL;
+    /* Owner heap of each side. devmm_ipc_get_owner_proc_attr takes heap->occupy_cnt and
+     * owner_proc->other_proc_occupying refs; the paired put must release the SAME heap.
+     * Sharing one variable between src and dst loses the src heap pointer when both sides
+     * are ipc open, leaking src_heap->occupy_cnt and double-decrementing dst_heap->occupy_cnt. */
+    struct devmm_svm_heap *src_heap = NULL;
+    struct devmm_svm_heap *dst_heap = NULL;
 
     if (src_attr->is_ipc_open) {
-        ret = devmm_ipc_get_owner_proc_attr(svm_proc, src_attr, &src_proc, &heap, &src_owner_attr);
+        ret = devmm_ipc_get_owner_proc_attr(svm_proc, src_attr, &src_proc, &src_heap, &src_owner_attr);
         if (ret != 0) {
             devmm_drv_err("Src va get ipc owner attr failed. (src=0x%llx)\n", para->src);
             return ret;
@@ -379,13 +384,11 @@ STATIC int devmm_ioctl_p2p_memcpy_process(struct devmm_svm_process *svm_proc, st
     }
 
     if (dst_attr->is_ipc_open) {
-        ret = devmm_ipc_get_owner_proc_attr(svm_proc, dst_attr, &dst_proc, &heap, &dst_owner_attr);
+        ret = devmm_ipc_get_owner_proc_attr(svm_proc, dst_attr, &dst_proc, &dst_heap, &dst_owner_attr);
         if (ret != 0) {
-#ifndef EMU_ST
             if (src_proc != svm_proc) {
-                devmm_ipc_put_owner_proc_attr(src_proc, heap);
+                devmm_ipc_put_owner_proc_attr(src_proc, src_heap);
             }
-#endif
             devmm_drv_err("Dst va get ipc owner attr failed. (dst=0x%llx)\n", para->dst);
             return ret;
         }
@@ -396,39 +399,42 @@ STATIC int devmm_ioctl_p2p_memcpy_process(struct devmm_svm_process *svm_proc, st
         dst_owner_attr = *dst_attr;
     }
 
-#ifndef EMU_ST
     if (((src_attr->is_mem_import) || (dst_attr->is_mem_import)) &&
         devmm_is_same_dev(src_owner_attr.devid, dst_owner_attr.devid)) {
         devmm_drv_run_info(
             "Vmm mem export does not support same dev d2d drvMemcpy. (src=0x%llx; dst=0x%llx; src_is_import=%d; "
             "dst_is_import=%d)\n",
             src_attr->va, dst_attr->va, src_attr->is_mem_import, dst_attr->is_mem_import);
+        /* Release ipc owner refs taken above; returning without put leaks
+         * heap->occupy_cnt and owner_proc->other_proc_occupying. */
+        if (src_proc != svm_proc) {
+            devmm_ipc_put_owner_proc_attr(src_proc, src_heap);
+        }
+
+        if (dst_proc != svm_proc) {
+            devmm_ipc_put_owner_proc_attr(dst_proc, dst_heap);
+        }
         return -EOPNOTSUPP;
     }
-#endif
 
     if (devmm_is_same_dev(src_owner_attr.devid, dst_owner_attr.devid)) {
         /* later we use pcie dma local copy */
         ret = devmm_memcpy_d2d_process(src_proc, &src_owner_attr, dst_proc, &dst_owner_attr, para);
-#ifndef EMU_ST
         if (src_proc != svm_proc) {
-            devmm_ipc_put_owner_proc_attr(src_proc, heap);
+            devmm_ipc_put_owner_proc_attr(src_proc, src_heap);
         }
 
         if (dst_proc != svm_proc) {
-            devmm_ipc_put_owner_proc_attr(dst_proc, heap);
+            devmm_ipc_put_owner_proc_attr(dst_proc, dst_heap);
         }
-#endif
     } else {
-#ifndef EMU_ST
         if (src_proc != svm_proc) {
-            devmm_ipc_put_owner_proc_attr(src_proc, heap);
+            devmm_ipc_put_owner_proc_attr(src_proc, src_heap);
         }
 
         if (dst_proc != svm_proc) {
-            devmm_ipc_put_owner_proc_attr(dst_proc, heap);
+            devmm_ipc_put_owner_proc_attr(dst_proc, dst_heap);
         }
-#endif
         /* use h2d or d2h copy two diff device */
         ret = devmm_ioctl_memcpy_process_frame(svm_proc, para, src_attr, dst_attr, task_para);
     }
