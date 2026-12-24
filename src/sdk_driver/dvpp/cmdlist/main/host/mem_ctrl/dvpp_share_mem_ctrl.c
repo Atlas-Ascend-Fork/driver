@@ -19,6 +19,10 @@
 
 ka_spinlock_t g_share_mem_pool_lock[DVPP_VMNG_DEVICE_NUM_MAX];
 dvpp_share_mem_pool *g_share_mem_pool[DVPP_VMNG_DEVICE_NUM_MAX] = {[0 ... DVPP_VMNG_DEVICE_NUM_MAX - 1U] = NULL};
+/* Set on VM offline (UDA_UNINIT) and cleared on VM online (UDA_INIT): the cached mapping
+ * is owned by the vdavinci lifecycle and freed on vdev destroy, so refills must be
+ * blocked between the two events. Guarded by g_share_mem_pool_lock. */
+bool g_share_mem_pool_offline[DVPP_VMNG_DEVICE_NUM_MAX] = {[0 ... DVPP_VMNG_DEVICE_NUM_MAX - 1U] = false};
 static ka_mutex_t g_normal_blks_mutex[MOD_NUM];
 static ka_mutex_t g_super_blks_mutex;
 

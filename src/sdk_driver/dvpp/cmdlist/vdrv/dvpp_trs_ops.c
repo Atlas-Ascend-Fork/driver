@@ -126,7 +126,7 @@ static int32_t dvpp_trs_sqe_update(uint32_t devid, uint32_t tsid, int32_t pid, v
 
     if (sqe_args->args_size > blk->size) {
         DVPP_CMDLIST_LOG_ERROR("args size %u is bigger than blk size %llu.\n", sqe_args->args_size, blk->size);
-        return -1;
+        goto FAIL;
     }
 
     // args内存拷贝到共享内存中
@@ -134,20 +134,25 @@ static int32_t dvpp_trs_sqe_update(uint32_t devid, uint32_t tsid, int32_t pid, v
     if (n != 0) {
         DVPP_CMDLIST_LOG_ERROR("copy args from user fail, need copy size is %u, remain %llu is not copied.\n",
                                sqe_args->args_size, n);
-        return -1;
+        goto FAIL;
     }
     sqe_args->args_addr = blk->addr;
 
     // cmdlist内存转成pa地址后拷贝到共享内存中
     if (get_svm_pa_list(pid, sqe_args, blk) != 0) {
         DVPP_CMDLIST_LOG_ERROR("get svm pa list fail.\n");
-        return -1;
+        goto FAIL;
     }
 
     // 这里保存offset，因为在物理机上基地址不一样
     sqe_args->args_addr = (uintptr_t)(blk) - (uintptr_t)(pool);
 
     return 0;
+
+FAIL:
+    // 失败时内存块未被发送到物理机侧，必须释放回池，否则该块会一直处于busy状态
+    dvpp_put_share_mem_blk_to_pool(blk);
+    return -1;
 }
 
 static int32_t dvpp_send_sqe_to_phy(uint32_t devid, int pid, struct dvpp_sqe *sqe)

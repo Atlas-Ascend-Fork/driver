@@ -58,6 +58,32 @@ static int32_t get_pf_vf_id(uint32_t dev_id, uint32_t *pf_id, uint32_t *vf_id)
     return 0;
 }
 
+static bool get_blk_slot_info(uint64_t offset, uint64_t *slot_data_off, uint64_t *slot_blk_size)
+{
+    uint64_t entry_size = sizeof(dvpp_share_blk);
+    uint64_t normal_base = (uint64_t)ka_offsetof(dvpp_share_mem_pool, normal_blks);
+    uint64_t super_base = (uint64_t)ka_offsetof(dvpp_share_mem_pool, super_blks);
+
+    if ((offset >= normal_base) && (offset < normal_base + (uint64_t)MOD_NUM * MAX_BLKS_NUM * entry_size)) {
+        if (((offset - normal_base) % entry_size) != 0) {
+            return false;
+        }
+        *slot_data_off = ((offset - normal_base) / entry_size) * BLK_SIZE;
+        *slot_blk_size = BLK_SIZE;
+        return true;
+    }
+    if ((offset >= super_base) && (offset < super_base + (uint64_t)MAX_SUPER_BLKS_NUM * entry_size)) {
+        if (((offset - super_base) % entry_size) != 0) {
+            return false;
+        }
+        *slot_data_off = (uint64_t)MOD_NUM * MAX_BLKS_NUM * BLK_SIZE +
+                         ((offset - super_base) / entry_size) * SUPER_BLK_SIZE;
+        *slot_blk_size = SUPER_BLK_SIZE;
+        return true;
+    }
+    return false;
+}
+
 static int32_t dvpp_drv_ready(dvpp_sqe_args *sqe_args, dvpp_comm_para *para, uint32_t devid)
 {
     int32_t ret = 0;
@@ -69,20 +95,34 @@ static int32_t dvpp_drv_ready(dvpp_sqe_args *sqe_args, dvpp_comm_para *para, uin
     uint64_t cmdbuf_size_used = 0;
     uint64_t blk_addr = 0;
     uint64_t cache_blk_addr = 0;
+    uint64_t slot_data_off = 0;
+    uint64_t slot_blk_size = 0;
     // 虚拟机下把相对于共享内存起始地址的偏移存放在args_addr中
     uint64_t offset = sqe_args->args_addr;
-    if (offset >= g_share_mem_pool[devid]->size) {
-        DVPP_CMDLIST_LOG_ERROR("blk offset %llu beyond max value %llu.\n", offset, g_share_mem_pool[devid]->size);
+    // 获取blk的槽位信息
+    if (!get_blk_slot_info(offset, &slot_data_off, &slot_blk_size)) {
+        DVPP_CMDLIST_LOG_ERROR("blk offset %llu is not a valid blk slot.\n", (unsigned long long)offset);
+        return -1;
+    }
+    // 检测blk->size
+    blk = (dvpp_share_blk *)(offset + (uintptr_t)(g_share_mem_pool[devid]));
+    if (blk->size != slot_blk_size) {
+        DVPP_CMDLIST_LOG_ERROR("blk size %llu mismatch slot size %llu.\n", (unsigned long long)blk->size,
+                               (unsigned long long)slot_blk_size);
         goto FAIL0;
     }
-    blk = (dvpp_share_blk *)(offset + (uintptr_t)(g_share_mem_pool[devid]));
+    // 检测blk->addr
+    blk_addr = (uint64_t)(uintptr_t)(g_share_mem_pool[devid]) + sizeof(dvpp_share_mem_pool) + slot_data_off;
+    if (transfer_to_pm_share_mem_addr(blk->addr, devid) != blk_addr) {
+        DVPP_CMDLIST_LOG_ERROR("blk addr %llu mismatch its slot.\n", (unsigned long long)blk->addr);
+        goto FAIL0;
+    }
 
     tlv_stru_addr = (uint64_t)ka_mm_vmalloc(sizeof(dvpp_tlv_type_struct) + blk->size);
     if (tlv_stru_addr == 0) {
         DVPP_CMDLIST_LOG_ERROR("alloc tlv struct addr fail.\n");
         goto FAIL0;
     }
-    blk_addr = transfer_to_pm_share_mem_addr(blk->addr, devid);
     cache_blk_addr = tlv_stru_addr + sizeof(dvpp_tlv_type_struct);
     ret = memcpy_s((void *)(cache_blk_addr), blk->size, (void *)(blk_addr), blk->size);
     if (ret != EOK) {
@@ -171,6 +211,13 @@ int32_t dvpp_sqe_update_vir_mach(uint32_t devid, int pid, void *sqe)
     if (g_share_mem_pool[devid] == NULL) {
         ka_task_spin_lock(&g_share_mem_pool_lock[devid]);
         if (g_share_mem_pool[devid] == NULL) {
+            if (g_share_mem_pool_offline[devid]) {
+                /* VM teardown in progress: the mapping is about to be freed by vascend,
+                 * refuse to cache it again. */
+                ka_task_spin_unlock(&g_share_mem_pool_lock[devid]);
+                DVPP_CMDLIST_LOG_ERROR("share mem pool is offline. (devid=%u)\n", devid);
+                return -1;
+            }
             g_share_mem_pool[devid] = dvpp_get_share_mem_pool(comm_para.pf_id, comm_para.vf_id, sqe_args);
         }
         ka_task_spin_unlock(&g_share_mem_pool_lock[devid]);

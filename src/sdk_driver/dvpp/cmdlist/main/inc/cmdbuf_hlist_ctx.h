@@ -26,7 +26,7 @@ typedef struct {
     uint64_t kva;
 } cmdbuf_context;
 
-uint64_t search_cmdbuf_hlist(ka_pid_t pid, uint32_t chn, uint64_t uva, dvpp_cmdlist_private_data *data);
+uint64_t search_cmdbuf_hlist(ka_pid_t pid, uint32_t chn, uint64_t uva, uint32_t size, dvpp_cmdlist_private_data *data);
 int32_t add_cmdbuf_hlist(cmdbuf_context *ctx, dvpp_cmdlist_private_data *data);
 void del_cmdbuf_hlist(ka_pid_t pid, dvpp_cmdlist_private_data *data);
 void del_chn_cmdbuf_hlist(ka_pid_t pid, uint32_t chn, dvpp_cmdlist_private_data *data);

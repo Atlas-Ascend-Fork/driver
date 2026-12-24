@@ -190,9 +190,10 @@ static int32_t dvpp_tlv_decode_args(void *decoder)
         return -1;
     }
     for (i = 0; i < dec->head->batch_cnt; i++) {
-        if (dec->head->node_cnt_of_batch[i] > DVPP_MAX_NODE_NUM) {
-            DVPP_CMDLIST_LOG_ERROR("node cnt of batch[%u] (%u) must <= %u\n", i, dec->head->node_cnt_of_batch[i],
-                                   DVPP_MAX_NODE_NUM);
+        if (dec->head->node_cnt_of_batch[i] < DVPP_MIN_NODE_NUM ||
+            dec->head->node_cnt_of_batch[i] > DVPP_MAX_NODE_NUM) {
+            DVPP_CMDLIST_LOG_ERROR("node cnt of batch[%u] (%u) must be between [%u, %u]\n", i,
+                                   dec->head->node_cnt_of_batch[i], DVPP_MIN_NODE_NUM, DVPP_MAX_NODE_NUM);
             return -1;
         }
         total_cnt += dec->head->node_cnt_of_batch[i];

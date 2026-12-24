@@ -39,12 +39,12 @@ int32_t add_cmdbuf_hlist(cmdbuf_context *ctx, dvpp_cmdlist_private_data *data)
     KA_INIT_HLIST_NODE(&(hlist_ctx->node));
     ka_hlist_add_head(&(hlist_ctx->node), head);
     up_write(&(data->rw_sem));
-    DVPP_CMDLIST_LOG_DEBUG("add hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n",
-        ctx->pid, ctx->chn, (uint32_t)GET_LOW_ADDR(ctx->uva), (uint32_t)GET_LOW_ADDR(ctx->kva), ctx->size);
+    DVPP_CMDLIST_LOG_DEBUG("add hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n", ctx->pid, ctx->chn,
+                           (uint32_t)GET_LOW_ADDR(ctx->uva), (uint32_t)GET_LOW_ADDR(ctx->kva), ctx->size);
     return 0;
 }
 
-uint64_t search_cmdbuf_hlist(pid_t pid, uint32_t chn, uint64_t uva, dvpp_cmdlist_private_data *data)
+uint64_t search_cmdbuf_hlist(pid_t pid, uint32_t chn, uint64_t uva, uint32_t size, dvpp_cmdlist_private_data *data)
 {
     cmdbuf_hlist_ctx *hlist_ctx = NULL;
     uint64_t kva = 0;
@@ -52,8 +52,11 @@ uint64_t search_cmdbuf_hlist(pid_t pid, uint32_t chn, uint64_t uva, dvpp_cmdlist
 
     down_read(&(data->rw_sem));
 
-    ka_hlist_for_each_entry(hlist_ctx, head, node) {
-        if ((hlist_ctx->ctx.pid == pid) && (hlist_ctx->ctx.chn == chn) && (hlist_ctx->ctx.uva == uva)) {
+    ka_hlist_for_each_entry(hlist_ctx, head, node)
+    {
+        // Only reuse the cached kva when the cached mapping covers the requested size
+        if ((hlist_ctx->ctx.pid == pid) && (hlist_ctx->ctx.chn == chn) && (hlist_ctx->ctx.uva == uva) &&
+            (hlist_ctx->ctx.size >= size)) {
             break;
         }
     }
@@ -77,16 +80,18 @@ void del_cmdbuf_hlist(pid_t pid, dvpp_cmdlist_private_data *data)
     ka_hlist_node_t *n = NULL;
 
     down_write(&(data->rw_sem));
-    ka_hlist_for_each_entry_safe(hlist_ctx, n, head, node) {
+    ka_hlist_for_each_entry_safe(hlist_ctx, n, head, node)
+    {
         if (hlist_ctx->ctx.pid == pid) {
-            DVPP_CMDLIST_LOG_DEBUG("del hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n",
-                hlist_ctx->ctx.pid, hlist_ctx->ctx.chn, (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
-                (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
+            DVPP_CMDLIST_LOG_DEBUG("del hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n", hlist_ctx->ctx.pid,
+                                   hlist_ctx->ctx.chn, (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
+                                   (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
             ret = ka_mg_sp_unshare(hlist_ctx->ctx.kva, hlist_ctx->ctx.size, spg_id);
             if (ret != 0) {
                 DVPP_CMDLIST_LOG_ERROR("unshare kva failed, ret %d, hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n",
-                    ret, hlist_ctx->ctx.pid, hlist_ctx->ctx.chn, (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
-                    (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
+                                       ret, hlist_ctx->ctx.pid, hlist_ctx->ctx.chn,
+                                       (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
+                                       (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
             }
             ka_hlist_del(&(hlist_ctx->node));
             kfree(hlist_ctx);
@@ -105,17 +110,19 @@ void del_chn_cmdbuf_hlist(pid_t pid, uint32_t chn, dvpp_cmdlist_private_data *da
     ka_hlist_node_t *n = NULL;
 
     down_write(&(data->rw_sem));
-    ka_hlist_for_each_entry_safe(hlist_ctx, n, head, node) {
+    ka_hlist_for_each_entry_safe(hlist_ctx, n, head, node)
+    {
         if ((hlist_ctx->ctx.pid == pid) && (hlist_ctx->ctx.chn == chn)) {
-            DVPP_CMDLIST_LOG_DEBUG("del hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n",
-                hlist_ctx->ctx.pid, hlist_ctx->ctx.chn, (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
-                (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
+            DVPP_CMDLIST_LOG_DEBUG("del hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n", hlist_ctx->ctx.pid,
+                                   hlist_ctx->ctx.chn, (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
+                                   (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
 
             ret = ka_mg_sp_unshare(hlist_ctx->ctx.kva, hlist_ctx->ctx.size, spg_id);
             if (ret != 0) {
                 DVPP_CMDLIST_LOG_ERROR("unshare kva failed, ret %d, hlist pid %d, chn %u, uva %#x, kva %#x, size %u\n",
-                    ret, hlist_ctx->ctx.pid, hlist_ctx->ctx.chn, (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
-                    (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
+                                       ret, hlist_ctx->ctx.pid, hlist_ctx->ctx.chn,
+                                       (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.uva),
+                                       (uint32_t)GET_LOW_ADDR(hlist_ctx->ctx.kva), hlist_ctx->ctx.size);
             }
             ka_hlist_del(&(hlist_ctx->node));
             kfree(hlist_ctx);

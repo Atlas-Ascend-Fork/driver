@@ -29,12 +29,12 @@ static inline int32_t check_addr_read_only(uint64_t addr, uint64_t len)
 {
     // 对cmdbuf地址判断是否在只读地址段内
     return (int32_t)((addr >= KA_MMAP_SHARE_POOL_RO_START) && (addr <= KA_MMAP_SHARE_POOL_RO_END) &&
-        ((addr + len) <= KA_MMAP_SHARE_POOL_RO_END) &&
-        (len <= (KA_MMAP_SHARE_POOL_RO_END - KA_MMAP_SHARE_POOL_RO_START)));
+                     ((addr + len) <= KA_MMAP_SHARE_POOL_RO_END) &&
+                     (len <= (KA_MMAP_SHARE_POOL_RO_END - KA_MMAP_SHARE_POOL_RO_START)));
 }
 
-static int32_t map_cmdbuf_to_kva(dvpp_comm_para *para, dvpp_sqe_args* sqe_args, dvpp_save_para *save_para,
-    dvpp_cmdlist_private_data *data)
+static int32_t map_cmdbuf_to_kva(dvpp_comm_para *para, dvpp_sqe_args *sqe_args, dvpp_save_para *save_para,
+                                 dvpp_cmdlist_private_data *data)
 {
     dvpp_cmdlist_context *ctx = get_dvpp_cmdlist_ctx();
     cmdbuf_context cmdbuf_ctx;
@@ -43,18 +43,19 @@ static int32_t map_cmdbuf_to_kva(dvpp_comm_para *para, dvpp_sqe_args* sqe_args, 
     BEGIN_TIME_STAMP(ctx, sqe_args->streamid, sqe_args->taskid, time_cost_u2k_map);
 
     if (save_para->is_cmdbuf_pool) {
-        sqe_args->cmdbuf_kva = search_cmdbuf_hlist(para->pid, save_para->chn_id, sqe_args->cmdbuf_uva, data);
+        sqe_args->cmdbuf_kva = search_cmdbuf_hlist(para->pid, save_para->chn_id, sqe_args->cmdbuf_uva,
+                                                   sqe_args->cmdbuf_size, data);
         if (sqe_args->cmdbuf_kva != 0) {
             CALC_TIME_COST(ctx, sqe_args->streamid, sqe_args->taskid, time_cost_u2k_map);
             return 0;
         }
     }
 
-    sqe_args->cmdbuf_kva = (uint64_t)(uintptr_t)ka_mg_sp_make_share_u2k(
-        sqe_args->cmdbuf_uva, sqe_args->cmdbuf_size, para->pid);
+    sqe_args->cmdbuf_kva = (uint64_t)(uintptr_t)ka_mg_sp_make_share_u2k(sqe_args->cmdbuf_uva, sqe_args->cmdbuf_size,
+                                                                        para->pid);
     if (IS_ERR_VALUE(sqe_args->cmdbuf_kva)) {
-        DVPP_CMDLIST_LOG_ERROR("cmdbuf addr k2u fail. ret:%ld, len:%u, pid:%d\n", \
-            PTR_ERR((const void*)(sqe_args->cmdbuf_kva)), sqe_args->cmdbuf_size, para->pid);
+        DVPP_CMDLIST_LOG_ERROR("cmdbuf addr k2u fail. ret:%ld, len:%u, pid:%d\n",
+                               PTR_ERR((const void *)(sqe_args->cmdbuf_kva)), sqe_args->cmdbuf_size, para->pid);
         CALC_TIME_COST(ctx, sqe_args->streamid, sqe_args->taskid, time_cost_u2k_map);
         return -1;
     }
@@ -85,8 +86,8 @@ void resource_destroy(uint32_t pool_id, dvpp_save_para *save_para, dvpp_sqe_args
         if (ret != 0) {
             DVPP_CMDLIST_LOG_ERROR("unshare cmdbuf_size %llu, fail, ret = %d\n", save_para->cmdbuf_size, ret);
         }
-        DVPP_CMDLIST_LOG_DEBUG("pid %d unshare cmdbuf_size %llu, ret = %d\n",
-            current->tgid, save_para->cmdbuf_size, ret);
+        DVPP_CMDLIST_LOG_DEBUG("pid %d unshare cmdbuf_size %llu, ret = %d\n", current->tgid, save_para->cmdbuf_size,
+                               ret);
     }
     save_para->cmdbuf_kva = 0;
 }
@@ -95,7 +96,7 @@ static void dvpp_save_cmdbuf_info(dvpp_sqe_args *sqe_args, dvpp_save_para *save_
 {
     save_para->chn_id = sqe_args->chn_id;
     save_para->is_cmdbuf_pool = sqe_args->is_cmdbuf_pool;
-    sqe_args->chn_id = 0; // reset to default value
+    sqe_args->chn_id = 0;         // reset to default value
     sqe_args->is_cmdbuf_pool = 0; // reset to default value
 }
 
@@ -145,9 +146,11 @@ static int32_t dvpp_drv_ready(dvpp_sqe_args *sqe_args, dvpp_comm_para *para, dvp
     resource_destroy(pool_id, &save_para, sqe_args);
     return 0;
 FAIL2:
-    ret = mg_sp_unshare(save_para.cmdbuf_kva, save_para.cmdbuf_size, spg_id);
-    if (ret != 0) {
-        DVPP_CMDLIST_LOG_ERROR("unshare cmdbuf_size %llu, fail, ret = %d\n", save_para.cmdbuf_size, ret);
+    if (save_para.is_cmdbuf_pool == 0) {
+        ret = mg_sp_unshare(save_para.cmdbuf_kva, save_para.cmdbuf_size, spg_id);
+        if (ret != 0) {
+            DVPP_CMDLIST_LOG_ERROR("unshare cmdbuf_size %llu, fail, ret = %d\n", save_para.cmdbuf_size, ret);
+        }
     }
 FAIL1:
     sqe_args->is_use_mem_pool = save_para.is_use_mem_pool; // 生成sqe的时候被修改
@@ -168,7 +171,7 @@ static int32_t dvpp_sqe_update(uint32_t devid, int pid, struct dvpp_sqe *sqe, dv
         DVPP_CMDLIST_LOG_ERROR("sqe passed from outside is null.\n");
         return -1;
     }
-    sqe_args = (dvpp_sqe_args*)sqe;
+    sqe_args = (dvpp_sqe_args *)sqe;
 
     if (check_dvpp_sqe_args(sqe_args) != 0) {
         DVPP_CMDLIST_LOG_ERROR("check dvpp sqe args fail.\n");
@@ -188,7 +191,7 @@ static int32_t dvpp_sqe_update(uint32_t devid, int pid, struct dvpp_sqe *sqe, dv
     }
 
     comm_para.devid = 0;
-    comm_para.pid   = current->tgid;
+    comm_para.pid = current->tgid;
     if (dvpp_drv_ready(sqe_args, &comm_para, data) != 0) {
         DVPP_CMDLIST_LOG_ERROR("dvpp drv ready fail.\n");
         return -1;
@@ -197,9 +200,9 @@ static int32_t dvpp_sqe_update(uint32_t devid, int pid, struct dvpp_sqe *sqe, dv
     return 0;
 }
 
-static int32_t dvpp_sqe_update_ts_check(uint32_t devid, uint32_t tsid, int pid, void* sqe)
+static int32_t dvpp_sqe_update_ts_check(uint32_t devid, uint32_t tsid, int pid, void *sqe)
 {
-    dvpp_sqe_args *sqe_args = (dvpp_sqe_args*)sqe;
+    dvpp_sqe_args *sqe_args = (dvpp_sqe_args *)sqe;
     if (sqe == NULL) {
         DVPP_CMDLIST_LOG_ERROR("sqe passed from outside is null.\n");
         return -1;

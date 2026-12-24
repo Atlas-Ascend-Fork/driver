@@ -17,6 +17,7 @@
 #include "dvpp_vcm_host.h"
 #include "dvpp_cmdlist_log.h"
 #include "dvpp_mem_allocater_comm.h"
+#include "dvpp_share_mem_ctrl.h"
 
 #include "pbl_kernel_interface.h"
 
@@ -30,6 +31,15 @@ static int32_t dvpp_vmng_init_instance(uint32_t udevid)
     int32_t ret;
 
     DVPP_CMDLIST_LOG_INFO("dvpp vmng vm online dev_id=%u, fid=%u", dev_id, fid);
+
+    /* Re-arm the share mem pool cache for the new VM lifecycle before enabling message
+     * delivery: the previous lifecycle left the slot offline and the cached pointer
+     * dropped. Clearing first avoids rejecting the first message of the new VM. */
+    ka_task_spin_lock(&g_share_mem_pool_lock[dev_id]);
+    g_share_mem_pool[dev_id] = NULL;
+    g_share_mem_pool_offline[dev_id] = false;
+    ka_task_spin_unlock(&g_share_mem_pool_lock[dev_id]);
+
     // 虚拟机上线时，注册vpc通讯客户端，用于接收来自虚拟机的vpc通讯消息
     ret = dvpp_vcm_vpc_register_client(dev_id, fid);
     return ret;
@@ -42,6 +52,15 @@ static int32_t dvpp_vmng_uninit_instance(uint32_t udevid)
 
     DVPP_CMDLIST_LOG_INFO("dvpp vmng vm offline dev_id=%u, fid=%u", dev_id, fid);
     (void)dvpp_vcm_vpc_unregister_client(dev_id, fid);
+
+    /* The cached mapping is owned by the vdavinci lifecycle and is freed by vascend on
+     * vdev destroy: drop the cache and block refills until the next VM online, so a
+     * straggler message cannot re-cache the mapping that is about to be freed. */
+    ka_task_spin_lock(&g_share_mem_pool_lock[dev_id]);
+    g_share_mem_pool[dev_id] = NULL;
+    g_share_mem_pool_offline[dev_id] = true;
+    ka_task_spin_unlock(&g_share_mem_pool_lock[dev_id]);
+
     return 0;
 }
 
