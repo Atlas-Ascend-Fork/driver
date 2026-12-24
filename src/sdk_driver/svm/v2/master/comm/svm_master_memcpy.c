@@ -1012,6 +1012,7 @@ static int devmm_uvm_memcpy_h2d_process(struct devmm_svm_process *svm_proc, stru
             devmm_drv_err("devmm_pa_to_page failed in devmm_uvm_memcpy_h2d_process. (va=0x%llx, pa=0x%llx;)\n",
                           memcpy_msg->src_addr[i], page_info.page_map->pa_addr);
 #ifndef EMU_ST
+            ret = -EINVAL;
             goto unmap_dma;
 #endif
         }
@@ -1071,14 +1072,15 @@ static int devmm_uvm_memcpy_d2h_process(struct devmm_svm_process *svm_proc, stru
         ret = uvm_get_page_info_by_va(svm_proc->uvm_heap, memcpy_msg->dst_addr[i], &page_info);
         if (ret != 0) {
             devmm_drv_err("uvm_get_page_info_by_va failed. (va=0x%llx;)\n", memcpy_msg->dst_addr[i]);
-            return ret;
+            goto unmap_dma;
         }
 
         dst_pg = devmm_pa_to_page(page_info.page_map->pa_addr);
         if (dst_pg == NULL) {
             devmm_drv_err("devmm_pa_to_page failed. (va=0x%llx, pa=0x%llx;)\n", memcpy_msg->dst_addr[i],
                           page_info.page_map->pa_addr);
-            return -EINVAL;
+            ret = -EINVAL;
+            goto unmap_dma;
         }
 
         offset = memcpy_msg->dst_addr[i] - ka_base_round_down(memcpy_msg->dst_addr[i], DEVMM_UVM_PAGE_SIZE);
