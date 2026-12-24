@@ -688,7 +688,7 @@ static int get_or_create_event_ns_stu(DMS_EVENT_STRU_T **event_ns_stu)
     ret = dms_get_cur_ns_id(&ns_id);
     if (ret != 0 || ns_id > UDA_NS_NUM) {
         dms_err("Get ns id failed. (ns_id=%u; ret=%d)\n", ns_id, ret);
-        return ret;
+        return (ret != 0) ? ret : DRV_ERROR_PARA_ERROR;
     }
 
     if (g_dms_event_ns_stu[ns_id] == NULL) {
