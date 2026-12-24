@@ -99,6 +99,11 @@ static int kmc_d2h_recv(u32 udevid, void *msg, u32 in_len, u32 out_len, u32 *rea
         return -EINVAL;
     }
 
+    if (head->extend_num > g_max_msg_len) {
+        svm_err("Extend num larger than max_len may cause value inversion. (extend_num=%llu)\n", head->extend_num);
+        return -EINVAL;
+    }
+
     data_len = ka_base_max_t(u32, in_len, out_len);
     actual_len = handle->raw_msg_size + head->extend_num * handle->extend_gran_size;
     if (data_len < actual_len) {
