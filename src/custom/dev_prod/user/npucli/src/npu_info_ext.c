@@ -23,6 +23,7 @@
 #include "dcmi_product_judge.h"
 #include "dcmi_inner_info_get.h"
 #include "npu_info.h"
+#include "npu_parallel.h"
 
 #define DECIMAL_BASE 10
 
@@ -258,3 +259,120 @@ void npu_nic_topo_matrix(struct topo_info *topo_operate_info)
         npu_nic_topo_matrix_non_pod(topo_operate_info, nic_list, nic_iface_cnt, nic_num);
     }
 }
+
+#ifdef NPU_SMI_V2
+/*
+ * 并发采集线程安全说明（采集线程只调用 query_card_chip_total_info）：
+ * 1. 无共享写：每个 die 独占一个 npu_parallel_task 与一份 npu_collect_args，线程只写
+ *    args->card_info 指向的结果槽位，主线程在 pthread_join 之后才读取，线程之间不存在共享写。
+ * 2. 全局只读：g_mainboard_info / g_board_details / g_run_env 及 chip_attrs 静态表均在
+ *    dcmi_init 阶段完成初始化，采集期只读；主板 ID 由主线程派发前快照进 args->mainboard_id，
+ *    线程内不直接读全局。
+ * 3. 被调接口：dcmiv2_* 为无状态封装（只读属性表 + ioctl 到驱动，输出缓冲由调用方传入），
+ *    npu_get_chip_common_info / get_pid_name 只使用入参和栈上缓冲；库内已有同类并发先例
+ *    dcmiv2_query_topo_device_port_status_thread（dcmiv2_npu_link_intf.c）。
+ * 4. 日志：采集线程内只调用 gplog，不调用 printf；失败提示由主线程在 join 后统一打印。
+ * 结论：采集线程无需额外加锁。若后续在采集路径引入共享状态，必须在此处补充互斥保护。
+ */
+
+/* 单个 die 采集的业务入参：与通用并行任务对象分离，任务对象保持通用 */
+struct npu_collect_args {
+    struct npu_card_total_info *card_info; /* 该 die 的结果槽位，线程只写这里 */
+    unsigned int mainboard_id;             /* 派发前快照的主板 ID，线程内代替全局 g_mainboard_info */
+};
+
+/* 采集任务入口：适配通用并行任务框架 */
+STATIC int npu_collect_entry(void *arg)
+{
+    struct npu_collect_args *args = (struct npu_collect_args *)arg;
+
+    return query_card_chip_total_info(args->card_info, args->mainboard_id);
+}
+
+/* 初始化一条采集任务：准备通用并行字段、业务入参与 card 标识信息 */
+STATIC int npu_init_card_total_info(struct npu_parallel_task *task, struct npu_collect_args *args,
+                                    struct npu_card_total_info *card_info, unsigned int mainboard_id, int card_id)
+{
+    enum dcmi_unit_type device_type = INVALID_TYPE;
+    int ret;
+
+    task->func = npu_collect_entry;
+    task->arg = args;
+    args->card_info = card_info;
+    args->mainboard_id = mainboard_id;
+
+    card_info->card_id = card_id;
+    ret = npu_get_card_device_id(card_id, &card_info->chip_count, &card_info->mcu_id, &card_info->cpu_id);
+    if (ret != NPU_OK) {
+        printf("npu_get_card_device_id failed. err is %d\n", ret);
+        return ret;
+    }
+
+    ret = dcmiv2_get_device_type(card_id, &device_type);
+    if ((ret == DCMI_OK) || (ret == DCMI_ERR_CODE_NOT_SUPPORT)) {
+        return NPU_OK;
+    }
+
+    /* 与串行版本保持一致：device type 异常时仅打印首行提示 */
+    printf("Failed to get device type.\n");
+    return NPU_ERR_CODE_DCMI_FUN_FAIL;
+}
+
+DCMIDLL_HIDDEN int query_card_total_info_v2(struct npu_total_info *npu_total_info, int *card_id_list, int card_count)
+{
+    struct npu_parallel_task *tasks = NULL;
+    struct npu_collect_args *args = NULL;
+    int card_index, ret;
+
+    if (card_count <= 0) {
+        return NPU_OK;
+    }
+
+    tasks = (struct npu_parallel_task *)calloc((size_t)card_count, sizeof(struct npu_parallel_task));
+    args = (struct npu_collect_args *)calloc((size_t)card_count, sizeof(struct npu_collect_args));
+    if ((tasks == NULL) || (args == NULL)) {
+        gplog(LOG_ERR, "calloc collect tasks failed. (card_count=%d)", card_count);
+        free(args);
+        free(tasks);
+        return NPU_ERR_CODE_MEM_OPERATE_FAIL;
+    }
+
+    /* 1. 串行完成采集任务初始化（并行字段、业务入参、card 标识）与 device type 预检 */
+    for (card_index = 0; card_index < card_count; card_index++) {
+        /* 主板 ID 在 dcmi_init 后不再变化，派发前统一快照，采集线程内不再读全局 */
+        ret = npu_init_card_total_info(&tasks[card_index], &args[card_index], &npu_total_info->card_info[card_index],
+                                       g_mainboard_info.mainboard_id, card_id_list[card_index]);
+        if (ret != NPU_OK) {
+            free(args);
+            free(tasks);
+            return ret;
+        }
+    }
+
+    /* 2. 分批并发采集：每批最多 NPU_PARALLEL_BATCH_NUM 个 die；批内并发、批间串行，
+     *    单 die、Windows 不创建线程，由主线程直接采集 */
+#ifndef _WIN32
+    if (card_count > 1) {
+        npu_parallel_execute(tasks, card_count);
+    }
+#endif
+
+    /* 3. 未建线程的任务由主线程补做：单 die、Windows、创建失败的 die 共用这一条路径 */
+    npu_tasks_serial(tasks, card_count);
+
+    /* 4. 汇总任务处理结果：任一 die 采集失败时输出与串行版本一致的提示 */
+    for (card_index = 0; card_index < card_count; card_index++) {
+        if (tasks[card_index].result != NPU_OK) {
+            printf("Failed to query card chip total info.\n");
+            ret = tasks[card_index].result;
+            free(args);
+            free(tasks);
+            return ret;
+        }
+    }
+
+    free(args);
+    free(tasks);
+    return NPU_OK;
+}
+#endif /* NPU_SMI_V2 */

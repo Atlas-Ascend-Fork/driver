@@ -535,7 +535,6 @@ void dcmi_log_record(const char *log_file, const char *log_file_bak, const char 
 #endif
         int ret = dcmi_file_realpath_allow_nonexist(log_file, path, sizeof(path));
         if (ret != DCMI_OK) {
-            gplog(LOG_ERR, "file path is illegal errno(%d).\n", errno);
             return;
         }
 

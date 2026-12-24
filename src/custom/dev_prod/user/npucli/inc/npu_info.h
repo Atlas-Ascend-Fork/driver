@@ -195,6 +195,18 @@ int get_nic_list_from_sys(nic_info_t nic_list[], int *nic_count);
 int match_npu_to_nic(struct topo_info *topo_operate_info, int nic_idx, int *matched_npu_indices);
 void set_nic_npu_topo(struct topo_info *topo_operate_info, int nic_idx, const int *npu_indices, int npu_count);
 void npu_nic_topo_matrix(struct topo_info *topo_operate_info);
+#ifdef NPU_SMI_V2
+/*
+ * 总览信息采集：V2 下一条 card 记录即一颗 die，对应一个通用并行任务。
+ * 单 die 采集实现在 npu_info.c，总览编排在 npu_info_ext.c，通用线程调度在 npu_parallel.c。
+ *
+ * 并发契约：一个任务只属于一个采集线程（或主线程串行兜底），线程只写自己的
+ * card_info 槽位；主板 ID 等全局信息由主线程在派发前快照后随业务入参传入，
+ * 线程内不再读取全局变量，因此采集线程之间无需加锁。
+ */
+int query_card_chip_total_info(struct npu_card_total_info *card_info, unsigned int mainboard_id);
+int query_card_total_info_v2(struct npu_total_info *npu_total_info, int *card_id_list, int card_count);
+#endif /* NPU_SMI_V2 */
 
 #ifdef __cplusplus
 #if __cplusplus

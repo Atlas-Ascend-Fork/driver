@@ -373,6 +373,7 @@ int dcmiv2_get_device_chip_info(int dev_id, struct dcmi_chip_info_v2 *chip_info)
 int dcmiv2_get_driver_version(char *driver_ver, unsigned int len)
 {
     int err;
+    int ret;
     int device_id_list[MAX_DEVICE_NUM] = {0};
     unsigned int length = 0;
     int device_index, device_count = 0;
@@ -416,8 +417,16 @@ int dcmiv2_get_driver_version(char *driver_ver, unsigned int len)
         return dcmi_convert_error_code(err);
     }
 
+    err = DSMI_ERR_NO_DEVICE;
     for (device_index = 0; device_index < device_count; device_index++) {
-        if (dcmi_get_boot_status(mode, device_id_list[device_index]) != DCMI_OK) {
+        ret = dcmi_get_boot_status(mode, device_id_list[device_index]);
+        if (ret != DCMI_OK) {
+            continue;
+        }
+
+        /* 跳过丢心跳的设备 */
+        ret = dcmiv2_check_device_heartbeat_state(device_id_list[device_index]);
+        if (ret != DCMI_OK) {
             continue;
         }
 
@@ -427,6 +436,7 @@ int dcmiv2_get_driver_version(char *driver_ver, unsigned int len)
             continue;
         }
 
+        /* 假定所有NPU的版本号都相同，成功获取到第一个NPU版本号就可以返回 */
         break;
     }
 

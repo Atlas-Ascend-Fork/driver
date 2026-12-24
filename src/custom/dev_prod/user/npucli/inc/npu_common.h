@@ -31,7 +31,9 @@ extern "C" {
 #define NPU_HEALTH_STATE_MAX_LEN 16
 #define NPU_ERROR_CODE_MAX_NUM 128
 #define NPU_MAX_CHIP_NUM_IN_CARD 16
-#define MAX_PROC_NUM 32
+/* 进程信息缓冲区必须覆盖库接口上限(MAX_PROC_NUM_IN_DEVICE)：
+ * dcmi_get_npu_proc_mem_info 无容量参数，固定按该上限写入，容量偏小会越界。 */
+#define MAX_PROC_NUM MAX_PROC_NUM_IN_DEVICE
 #define MAX_CHIP_PROCESS_NUM 8
 #define MAX_PROCESS_NAME_LEN 16
 #define NPU_LANE_ID (-1)

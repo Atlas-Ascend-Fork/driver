@@ -221,17 +221,29 @@ int get_chip_info_v2_as_old(int dev_id, struct dcmi_chip_info *old_info)
 
     return NPU_OK;
 }
-STATIC int query_card_chip_total_info(struct npu_card_total_info *card_info)
+
+/*
+ * 单个 die 的采集（V2 版，入参为结果槽位与主板 ID 快照；V1 同名函数在 #else 段保持原签名）：
+ * 本函数自身不 printf；失败日志直接 gplog，采集线程内不输出提示信息，
+ * 失败提示由主线程在 join 后统一打印。
+ *
+ * 线程安全：本函数既在采集线程中执行，也在主线程串行兜底时执行，线程间无共享写——
+ * 每个任务独占自己的 card_info 结果槽位；主板 ID 由主线程派发前快照后作为入参传入，
+ * 芯片类型等全局信息在 dcmi_init 完成后只读；被调的 dcmiv2_*
+ * 接口均为无状态封装（只读属性表 + ioctl 到驱动），npu_get_chip_common_info /
+ * get_pid_name 只使用入参和栈上缓冲。因此本函数无需额外加锁；如后续在采集路径
+ * 新增共享状态，必须在此处补充互斥保护，并禁止在函数内 printf 或写全局变量。
+ */
+DCMIDLL_HIDDEN int query_card_chip_total_info(struct npu_card_total_info *card_info, unsigned int mainboard_id)
 {
     int chip_index, ret;
-    enum dcmi_unit_type device_type = INVALID_TYPE;
+
+    if (card_info == NULL) {
+        gplog(LOG_ERR, "Invalid collect task, card_info is NULL.");
+        return NPU_ERR_CODE_INVALID_PARAMETER;
+    }
 
     for (chip_index = 0; chip_index < card_info->chip_count; chip_index++) {
-        ret = dcmiv2_get_device_type(card_info->card_id, &device_type);
-        if ((ret != DCMI_OK) && (ret != DCMI_ERR_CODE_NOT_SUPPORT)) {
-            printf("Failed to get device type.\n");
-            return NPU_ERR_CODE_DCMI_FUN_FAIL;
-        }
         ret = dcmiv2_get_device_health(card_info->card_id, &card_info->chip_health[chip_index]);
         if (ret != DCMI_OK) {
             gplog(LOG_ERR, "dcmiv2_get_device_health failed. err is %d", ret);
@@ -248,7 +260,7 @@ STATIC int query_card_chip_total_info(struct npu_card_total_info *card_info)
             continue;
         }
 
-        if (!dcmi_mainboard_is_a900_a5_ub(g_mainboard_info.mainboard_id)) {
+        if (!dcmi_mainboard_is_a900_a5_ub(mainboard_id)) {
             ret = dcmiv2_get_device_pcie_info(card_info->card_id, &card_info->device_pcie_info[chip_index]);
             if (ret != DCMI_OK && ret != DCMI_ERR_CODE_NOT_SUPPORT) {
                 gplog(LOG_ERR, "dcmiv2_get_device_pcie_info failed. err is %d", ret);
@@ -356,6 +368,9 @@ STATIC int query_card_chip_total_info(struct npu_card_total_info *card_info)
 
 STATIC int query_card_total_info(struct npu_total_info *npu_total_info, int *card_id_list, int card_count)
 {
+#ifdef NPU_SMI_V2
+    return query_card_total_info_v2(npu_total_info, card_id_list, card_count);
+#else
     int card_index, ret;
     struct npu_card_total_info *card_info = NULL;
 
@@ -377,6 +392,7 @@ STATIC int query_card_total_info(struct npu_total_info *npu_total_info, int *car
         }
     }
     return NPU_OK;
+#endif
 }
 
 // 获取驱动版本（封装 NPU_SMI_V2 差异）

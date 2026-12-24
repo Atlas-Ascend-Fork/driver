@@ -43,6 +43,7 @@ set(SRC_LIST
     ${BASE_DIR}/src/npu_set.c
     ${BASE_DIR}/src/npu_smi.c
     ${BASE_DIR}/src/npu_upgrade.c
+    ${BASE_DIR}/src/npu_parallel.c
 )
 
 set(NPUSMI_INC_DIRS
