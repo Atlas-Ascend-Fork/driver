@@ -119,6 +119,7 @@ int dma_desc_ctx_create(u32 udevid, int tgid)
         return -EINVAL;
     }
 
+    ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, dma_desc_feature_id, "dma_desc", (void *)ctx, dma_desc_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
@@ -126,7 +127,6 @@ int dma_desc_ctx_create(u32 udevid, int tgid)
         return ret;
     }
 
-    ctx->task_ctx = task_ctx;
     return 0;
 }
 

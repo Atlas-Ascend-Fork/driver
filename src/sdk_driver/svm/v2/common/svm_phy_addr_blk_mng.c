@@ -121,7 +121,7 @@ static void devmm_phy_addr_blk_info_init(struct devmm_phy_addr_blk *blk, struct 
     ka_task_init_rwsem(&blk->rw_sem);
     ka_base_atomic64_set(&blk->occupied_num, 0);
     blk->type = SVM_PYH_ADDR_BLK_NORMAL_TYPE;
-    blk->init_state = SVM_PHY_ADDR_BLK_IS_INITING;
+    blk->init_state = SVM_PHY_ADDR_BLK_IS_CREATED;
     blk->attr = *attr;
     blk->pg_num = pg_num;
     blk->pa_pg_size = pa_pg_size;
@@ -299,6 +299,14 @@ int devmm_phy_addr_blk_uninit(struct devmm_svm_process *svm_proc, struct devmm_p
         return -EBUSY;
     }
 
+    if (blk->init_state == SVM_PHY_ADDR_BLK_IS_CREATED) {
+#ifndef EMU_ST
+        devmm_drv_err("Blk init has not started. (blk_id=%d)\n", blk->id);
+        ka_task_up_write(&blk->rw_sem);
+        return -EBUSY;
+#endif
+    }
+
     if (blk->init_state == SVM_PHY_ADDR_BLK_IS_UNINITED) {
         devmm_drv_err("Is already uninited. (blk_id=%d)\n", blk->id);
         ka_task_up_write(&blk->rw_sem);
@@ -376,18 +384,28 @@ int devmm_phy_addr_blk_init(struct devmm_svm_process *svm_proc, struct devmm_phy
                             struct devmm_blk_pg_range *range)
 {
     bool is_finish = false;
+    bool is_first_init;
     int ret;
 
     ka_task_down_write(&blk->rw_sem);
-    if (range->page_off == DEVMM_PG_OFF_TAIL && blk->init_state != SVM_PHY_ADDR_BLK_IS_INITING) {
+    is_first_init = (blk->init_state == SVM_PHY_ADDR_BLK_IS_CREATED);
+    if ((range->page_off == DEVMM_PG_OFF_TAIL) && !is_first_init && (blk->init_state != SVM_PHY_ADDR_BLK_IS_INITING)) {
         devmm_drv_err("Err state. (state=%u; blk_id=%d)\n", blk->init_state, blk->id);
         ka_task_up_write(&blk->rw_sem);
         return -EBUSY;
     }
 
+    if (is_first_init) {
+        blk->init_state = SVM_PHY_ADDR_BLK_IS_INITING;
+    }
     ret = _devmm_phy_addr_blk_init(svm_proc, blk, range, &is_finish);
-    blk->init_state = ((ret == 0) && (range->page_off != DEVMM_PG_OFF_TAIL || is_finish)) ? SVM_PHY_ADDR_BLK_IS_INITED :
-                                                                                            SVM_PHY_ADDR_BLK_IS_INITING;
+    if ((ret != 0) && is_first_init) {
+        blk->init_state = SVM_PHY_ADDR_BLK_IS_CREATED;
+    } else {
+        blk->init_state = ((ret == 0) && (range->page_off != DEVMM_PG_OFF_TAIL || is_finish)) ?
+                              SVM_PHY_ADDR_BLK_IS_INITED :
+                              SVM_PHY_ADDR_BLK_IS_INITING;
+    }
     ka_task_up_write(&blk->rw_sem);
     return ret;
 }

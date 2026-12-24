@@ -23,11 +23,11 @@
 static int pmq_agent_query_pa(u32 udevid, void *msg, u32 *reply_len)
 {
     struct pmq_query_pa_msg *msg_info = (struct pmq_query_pa_msg *)msg;
-    int ret;
 
-    ret = svm_pmq_pa_query(msg_info->tgid, msg_info->va, msg_info->size, msg_info->seg, &msg_info->head.extend_num);
-    *reply_len = sizeof(struct pmq_query_pa_msg) + sizeof(struct svm_pa_seg) * msg_info->head.extend_num;
-    return ret;
+    (void)udevid;
+    msg_info->head.extend_num = 0;
+    *reply_len = sizeof(struct pmq_query_pa_msg);
+    return -EOPNOTSUPP;
 }
 
 static struct svm_kmc_d2h_recv_handle g_d2h_query_pa_handle = {.func = pmq_agent_query_pa,

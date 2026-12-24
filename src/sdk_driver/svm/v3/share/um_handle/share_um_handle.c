@@ -30,6 +30,7 @@
 #endif
 #include "svm_dev_topology.h"
 #include "k2umc.h"
+#include "smm_source_owner.h"
 #include "share_um_handle.h"
 
 static bool svm_is_master_addr(struct svm_global_va *src_info, int master_tgid)
@@ -64,7 +65,11 @@ static int um_smm_mmap_pre_handle(u32 udevid, int master_tgid, int slave_tgid, v
             return ret;
         }
     } else {
-        /* in single app map */
+        ret = svm_smm_source_owner_check(master_tgid, src_info);
+        if (ret != 0) {
+            return ret;
+        }
+
         if (svm_is_master_addr(src_info, master_tgid)) {
             ret = svm_get_current_task_va_type(src_info->va, src_info->size, &va_type);
             if (ret != 0) {
@@ -203,6 +208,11 @@ static int um_smm_munmap_pre_handle(u32 udevid, int master_tgid, int slave_tgid,
             return ret;
         }
     } else {
+        ret = svm_smm_source_owner_check(master_tgid, src_info);
+        if (ret != 0) {
+            return ret;
+        }
+
         if (svm_is_master_addr(src_info, master_tgid)) {
             int va_type;
             ret = svm_get_current_task_va_type(src_info->va, src_info->size, &va_type);
@@ -266,6 +276,12 @@ static int um_smm_munmap_post_handle(u32 udevid, int master_tgid, int slave_tgid
 
     if (svm_smm_get_src_valid_flag(unmap_msg->flag) != 0) {
         int ret;
+
+        ret = svm_smm_source_owner_check(master_tgid, src_info);
+        if (ret != 0) {
+            return ret;
+        }
+
         if (svm_dev_is_ub_connect(udevid, src_info->server_id, src_info->udevid)) {
             ret = ubmem_unmap_client(src_info->udevid, src_info);
             if (ret != 0) {

@@ -88,14 +88,13 @@ int ksvmm_init_task(u32 udevid, int tgid, void *start_time)
         return -EINVAL;
     }
 
+    ksvmm_ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, ksvmm_feature_id, "ksvmm", (void *)ksvmm_ctx, ksvmm_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
         svm_kvfree(ksvmm_ctx);
         return ret;
     }
-
-    ksvmm_ctx->task_ctx = task_ctx;
 
     svm_inst_trace("Init task. (udevid=%u; tgid=%d)\n", udevid, tgid);
 

@@ -71,9 +71,20 @@ static struct svm_copy_task *dma_desc_copy_task_convert_2d(struct dma_desc_ctx *
 {
     unsigned long stamp = (unsigned long)ka_jiffies;
     struct svm_copy_task *copy_task = NULL;
-    struct copy_va_info sub_info;
+    struct copy_va_info sub_info = {
+        .src_va = info->src_va,
+        .dst_va = info->dst_va,
+        .size = info->width,
+        .src_udevid = info->src_udevid,
+        .dst_udevid = info->dst_udevid,
+    };
     u32 i;
     int ret;
+
+    ret = copy_va_info_check(ctx->udevid, &sub_info);
+    if (ret != 0) {
+        return NULL;
+    }
 
     copy_task = svm_copy_task_create(ctx->udevid);
     if (copy_task == NULL) {
@@ -83,17 +94,6 @@ static struct svm_copy_task *dma_desc_copy_task_convert_2d(struct dma_desc_ctx *
     for (i = 0; i < info->height; i++) {
         sub_info.src_va = info->src_va + i * info->spitch;
         sub_info.dst_va = info->dst_va + i * info->dpitch;
-        sub_info.size = info->width;
-        sub_info.src_udevid = info->src_udevid;
-        sub_info.dst_udevid = info->dst_udevid;
-        sub_info.src_host_tgid = 0;
-        sub_info.dst_host_tgid = 0;
-
-        ret = copy_va_info_check(ctx->udevid, &sub_info);
-        if (ret != 0) {
-            svm_copy_task_destroy(copy_task);
-            return NULL;
-        }
 
         ret = dma_desc_copy_subtask_convert(copy_task, &sub_info);
         if (ret != 0) {

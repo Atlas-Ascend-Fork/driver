@@ -184,7 +184,7 @@ int devmm_share_phy_addr_blk_init(struct devmm_phy_addr_blk *to_blk, struct devm
     bool is_finish = false;
 
     ka_task_down_write(&to_blk->rw_sem);
-    if (to_blk->init_state != SVM_PHY_ADDR_BLK_IS_INITING) {
+    if ((to_blk->init_state != SVM_PHY_ADDR_BLK_IS_CREATED) && (to_blk->init_state != SVM_PHY_ADDR_BLK_IS_INITING)) {
         devmm_drv_err("Err state. (state=%u; blk_id=%d)\n", to_blk->init_state, to_blk->id);
         ka_task_up_write(&to_blk->rw_sem);
         return -EBUSY;

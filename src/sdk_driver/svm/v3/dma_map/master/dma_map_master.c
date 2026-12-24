@@ -118,17 +118,38 @@ static int svm_dma_map_pin_host_pa(struct dma_map_node *map_node)
         return -ENOMEM;
     }
 
-    gup_flag |= map_node->is_write ? SVM_GUP_FLAG_ACCESS_WRITE : 0;
-    gup_flag |= map_node->is_svm_va ? 0 : SVM_GUP_FLAG_CHECK_PA_LOCAL; /* svm va will check local by smp, ksvmm */
-    ret = svm_pin_uva_npages(dst_va->va, page_num, gup_flag, map_node->pages, &map_node->is_pfn_map);
-    if (ret != 0) {
-        svm_err("Pin host addr failed. (ret=%d; va=0x%llx; size=0x%llx)\n", ret, dst_va->va, dst_va->size);
-        svm_kvfree(map_node->pages);
-        map_node->pages = NULL;
-        return ret;
+    if (map_node->tgid == ka_task_get_current_tgid()) {
+        gup_flag |= map_node->is_write ? SVM_GUP_FLAG_ACCESS_WRITE : 0;
+        gup_flag |= map_node->is_svm_va ? 0 : SVM_GUP_FLAG_CHECK_PA_LOCAL; /* svm va will check local by smp, ksvmm */
+        ret = svm_pin_uva_npages(dst_va->va, page_num, gup_flag, map_node->pages, &map_node->is_pfn_map);
+    } else {
+        ka_mm_struct_t *mm = svm_mm_get(map_node->tgid, false);
+        ka_vm_area_struct_t *vma = NULL;
+
+        if (mm == NULL) {
+            ret = -ESRCH;
+            goto free_pages;
+        }
+        vma = ka_mm_find_vma(mm, dst_va->va);
+        ret = (vma == NULL) ? -EINVAL : svm_check_vma(vma, dst_va->va, dst_va->size);
+        if (ret == 0) {
+            map_node->is_pfn_map = true;
+            ret = svm_pin_svm_npages(vma, dst_va->va, page_num, true, map_node->pages);
+            if (ret != 0) {
+                svm_unpin_svm_range_uva_npages(map_node->pages, page_num, page_num);
+            }
+        }
+        svm_mm_put(mm, false);
+    }
+    if (ret == 0) {
+        return 0;
     }
 
-    return 0;
+free_pages:
+    svm_err("Pin host addr failed. (ret=%d; va=0x%llx; size=%llu)\n", ret, dst_va->va, dst_va->size);
+    svm_kvfree(map_node->pages);
+    map_node->pages = NULL;
+    return ret;
 }
 
 static void svm_dma_map_unpin_host_pa(struct dma_map_node *map_node)
@@ -323,7 +344,8 @@ static int svm_dma_map_pin_pa(struct dma_map_node *map_node)
     int va_type = VA_TYPE_SVM;
     int ret;
 
-    if (dst_va->udevid == uda_get_host_id()) {
+    /* A foreign Host address is validated in the owner's mm when pinning its SVM pages. */
+    if (svm_is_host_va(dst_va) && (map_node->tgid == ka_task_get_current_tgid())) {
         ret = svm_get_current_task_va_type(dst_va->va, dst_va->size, &va_type);
         if (ret != 0) {
             svm_err("Invalid addr. (udevid=%u; va=0x%llx; size=%llu)\n", dst_va->udevid, dst_va->va, dst_va->size);
@@ -359,8 +381,8 @@ static void svm_dma_map_query_host_pa(struct dma_map_node *map_node, struct svm_
     }
 }
 
-static int svm_dma_map_query_host_bar_from_pa_cache(struct svm_global_va *dst_va, struct svm_pa_seg *pa_seg,
-                                                    u64 *seg_num)
+static int svm_dma_map_query_host_bar_from_pa_cache(int host_tgid, struct svm_global_va *dst_va,
+                                                    struct svm_pa_seg *pa_seg, u64 *seg_num)
 {
     struct uda_mia_dev_para mia_para = {0};
     u64 tmp_seg_num = *seg_num;
@@ -368,11 +390,10 @@ static int svm_dma_map_query_host_bar_from_pa_cache(struct svm_global_va *dst_va
     int ret;
     u64 i;
 
-    ret = svm_smp_query_mem_pa(dst_va->udevid, ka_task_get_current_tgid(), dst_va->va, dst_va->size, pa_seg,
-                               &tmp_seg_num);
+    ret = svm_smp_query_mem_pa(dst_va->udevid, host_tgid, dst_va->va, dst_va->size, pa_seg, &tmp_seg_num);
     if (ret != 0) {
         svm_warn("Pa cache not exist. (ret=%d; udevid=%u; tgid=%d; va=0x%llx; size=0x%llx)\n", ret, dst_va->udevid,
-                 ka_task_get_current_tgid(), dst_va->va, dst_va->size);
+                 host_tgid, dst_va->va, dst_va->size);
         return ret;
     }
 
@@ -405,11 +426,12 @@ out:
     return ret;
 }
 
-static int svm_dma_map_query_host_bar(struct svm_global_va *dst_va, struct svm_pa_seg *pa_seg, u64 *seg_num)
+static int svm_dma_map_query_host_bar(int host_tgid, struct svm_global_va *dst_va, struct svm_pa_seg *pa_seg,
+                                      u64 *seg_num)
 {
     int ret;
 
-    ret = svm_dma_map_query_host_bar_from_pa_cache(dst_va, pa_seg, seg_num);
+    ret = svm_dma_map_query_host_bar_from_pa_cache(host_tgid, dst_va, pa_seg, seg_num);
     if ((ret == 0) || (ret == -EOWNERDEAD)) { /* ret = -EOWNERDEAD : va is free, not send msg retry */
         return ret;
     }
@@ -417,8 +439,8 @@ static int svm_dma_map_query_host_bar(struct svm_global_va *dst_va, struct svm_p
     return svm_pmq_client_host_bar_query(uda_get_host_id(), dst_va, pa_seg, seg_num);
 }
 
-static int svm_dma_map_query_device_pa(u32 udevid, struct svm_global_va *dst_va, struct svm_pa_seg *pa_seg,
-                                       u64 *seg_num)
+static int svm_dma_map_query_device_pa(u32 udevid, int host_tgid, struct svm_global_va *dst_va,
+                                       struct svm_pa_seg *pa_seg, u64 *seg_num)
 {
     if (dst_va->udevid == udevid) {
         enum svm_smmu_mode smmu_mode;
@@ -438,7 +460,7 @@ static int svm_dma_map_query_device_pa(u32 udevid, struct svm_global_va *dst_va,
         return svm_pmq_client_pa_query(uda_get_host_id(), dst_va, pa_seg, seg_num);
     }
 
-    return svm_dma_map_query_host_bar(dst_va, pa_seg, seg_num);
+    return svm_dma_map_query_host_bar(host_tgid, dst_va, pa_seg, seg_num);
 }
 
 static int svm_dma_map_query_svm_pa(u32 udevid, struct dma_map_node *map_node, struct svm_pa_seg *pa_seg, u64 *seg_num)
@@ -449,7 +471,7 @@ static int svm_dma_map_query_svm_pa(u32 udevid, struct dma_map_node *map_node, s
     if (svm_is_host_va(dst_va)) {
         svm_dma_map_query_host_pa(map_node, pa_seg, seg_num);
     } else {
-        ret = svm_dma_map_query_device_pa(udevid, dst_va, pa_seg, seg_num);
+        ret = svm_dma_map_query_device_pa(udevid, map_node->tgid, dst_va, pa_seg, seg_num);
     }
     if (ret != 0) {
         svm_err("Query pa failed. (start=0x%llx; size=0x%llx)\n", dst_va->va, dst_va->size);
@@ -683,7 +705,7 @@ static int svm_dma_map_master_do_remap(u32 udevid, struct dma_map_node *map_node
     }
 
     seg_num = remap_seg_num;
-    ret = svm_dma_map_query_device_pa(udevid, remap_info, pa_seg, &seg_num);
+    ret = svm_dma_map_query_device_pa(udevid, map_node->tgid, remap_info, pa_seg, &seg_num);
     if (ret != 0) {
         svm_err("Query remap pa failed. (ret=%d; va=0x%llx; size=0x%llx)\n", ret, remap_info->va, remap_info->size);
         goto out;

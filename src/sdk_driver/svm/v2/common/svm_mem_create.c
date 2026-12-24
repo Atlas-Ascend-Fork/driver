@@ -28,10 +28,7 @@ int devmm_mem_create_to_new_blk(struct devmm_svm_process *svm_proc, struct devmm
         return -ENOMEM;
     }
 
-    /*
-     * Attention, the blk can be destroyed in security scenarios, when blk_state is set inited.
-     * So call blk before blk_init.
-     */
+    /* The block is visible after creation; CREATED prevents concurrent release before the first initialization. */
     range.pg_num = to_create_pg_num;
     range.page_off = DEVMM_PG_OFF_TAIL;
     range.dma_off = DEVMM_PG_OFF_TAIL;

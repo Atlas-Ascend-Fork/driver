@@ -317,6 +317,13 @@ static int _svm_dma_remap_addr(struct dma_map_ctx *ctx, struct svm_global_va *ds
         return -EINVAL;
     }
 
+    /* A handle may still be reading the segment array outside the tree lock. */
+    if ((ka_base_atomic_read(&map_node->refcnt) > 0) || map_node->is_remapping ||
+        (ka_base_kref_read(&map_node->kref) > 1)) {
+        ka_task_write_unlock_bh(&ctx->lock);
+        return -EBUSY;
+    }
+
     ret = svm_dma_map_get_remap_seg_range(map_node, dst_va->va, dst_va->size, &start_seg_idx, &remap_seg_num);
     if (ret != 0) {
         ka_task_write_unlock_bh(&ctx->lock);
@@ -326,10 +333,7 @@ static int _svm_dma_remap_addr(struct dma_map_ctx *ctx, struct svm_global_va *ds
         return ret;
     }
 
-    if ((ka_base_atomic_read(&map_node->refcnt) > 0) || map_node->is_remapping) {
-        ka_task_write_unlock_bh(&ctx->lock);
-        return -EBUSY;
-    }
+    ka_base_kref_get(&map_node->kref);
     map_node->is_remapping = true;
     ka_task_write_unlock_bh(&ctx->lock);
 
@@ -338,6 +342,7 @@ static int _svm_dma_remap_addr(struct dma_map_ctx *ctx, struct svm_global_va *ds
     ka_task_write_lock_bh(&ctx->lock);
     map_node->is_remapping = false;
     ka_task_write_unlock_bh(&ctx->lock);
+    svm_dma_kref_put(map_node);
 
     return ret;
 }
@@ -408,7 +413,7 @@ int svm_dma_addr_query_by_handle(void *handle, struct svm_global_va *dst_va, str
 }
 
 static int _svm_dma_addr_get(struct dma_map_ctx *ctx, struct svm_global_va *dst_va, struct svm_dma_addr_info *dma_info,
-                             void **handle)
+                             void **handle, u32 flag)
 {
     struct dma_map_node *map_node = NULL;
     int refcnt;
@@ -428,10 +433,7 @@ static int _svm_dma_addr_get(struct dma_map_ctx *ctx, struct svm_global_va *dst_
         return -EBUSY;
     }
 
-    if (handle != NULL) {
-        ka_base_kref_get(&map_node->kref);
-        *handle = (void *)map_node;
-    } else {
+    if ((handle == NULL) || ((flag & SVM_DMA_ADDR_GET_PIN) != 0)) {
         refcnt = ka_base_atomic_inc_return(&map_node->refcnt);
         if (refcnt < 0) {
             ka_base_atomic_dec(&map_node->refcnt);
@@ -442,15 +444,20 @@ static int _svm_dma_addr_get(struct dma_map_ctx *ctx, struct svm_global_va *dst_
         }
     }
 
+    ka_base_kref_get(&map_node->kref);
     ka_task_read_unlock_bh(&ctx->lock);
 
     svm_fill_dma_addr_info(map_node, dst_va, dma_info);
-
+    if (handle != NULL) {
+        *handle = map_node;
+    } else {
+        svm_dma_kref_put(map_node);
+    }
     return 0;
 }
 
 int svm_dma_addr_get(u32 udevid, int tgid, struct svm_global_va *dst_va, struct svm_dma_addr_info *dma_info,
-                     void **handle)
+                     void **handle, u32 flag)
 {
     struct dma_map_ctx *ctx = NULL;
     int ret;
@@ -461,7 +468,7 @@ int svm_dma_addr_get(u32 udevid, int tgid, struct svm_global_va *dst_va, struct 
         return -EINVAL;
     }
 
-    ret = _svm_dma_addr_get(ctx, dst_va, dma_info, handle);
+    ret = _svm_dma_addr_get(ctx, dst_va, dma_info, handle, flag);
     dma_map_ctx_put(ctx);
 
     return ret;
@@ -586,8 +593,7 @@ static int _dma_map_addr_recycle(struct dma_map_ctx *ctx)
         range_rbtree_erase(&ctx->range_tree, range_node);
         ka_task_write_unlock_bh(&ctx->lock);
 
-        (void)g_dma_map_ops->do_dma_unmap(map_node);
-        dma_map_node_destroy(map_node);
+        svm_dma_kref_put(map_node);
         ka_try_cond_resched(&stamp);
     } while (1);
 

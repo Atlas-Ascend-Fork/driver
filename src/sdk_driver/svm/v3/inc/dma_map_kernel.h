@@ -43,8 +43,12 @@ int svm_dma_remap_addr(u32 udevid, int tgid, struct svm_global_va *dst_va);
 void svm_dma_addr_put_by_handle(void *handle);
 int svm_dma_addr_query_by_handle(void *handle, struct svm_global_va *dst_va, struct svm_dma_addr_info *dma_info);
 
+/* Hold an address pin in addition to the local handle until a matching address put. */
+#define SVM_DMA_ADDR_GET_PIN (1U << 31U)
+
+/* Only a handle keeps the borrowed segment array alive after get returns. */
 int svm_dma_addr_get(u32 udevid, int tgid, struct svm_global_va *dst_va, struct svm_dma_addr_info *dma_info,
-                     void **handle);
+                     void **handle, u32 flag);
 void svm_dma_addr_put(u32 udevid, int tgid, struct svm_global_va *dst_va);
 
 void svm_dma_addr_sync_for_device(u32 udevid, const struct svm_dma_addr_info *dma_info);
@@ -53,7 +57,7 @@ void svm_dma_addr_sync_for_cpu(u32 udevid, const struct svm_dma_addr_info *dma_i
 static inline int svm_dma_addr_query(u32 udevid, int tgid, struct svm_global_va *dst_va,
                                      struct svm_dma_addr_info *dma_info)
 {
-    int ret = svm_dma_addr_get(udevid, tgid, dst_va, dma_info, NULL);
+    int ret = svm_dma_addr_get(udevid, tgid, dst_va, dma_info, NULL, 0);
     if (ret == 0) {
         svm_dma_addr_put(udevid, tgid, dst_va);
     }

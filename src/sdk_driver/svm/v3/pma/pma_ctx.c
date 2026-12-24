@@ -118,14 +118,13 @@ int pma_init_task(u32 udevid, int tgid, void *start_time)
         return -EINVAL;
     }
 
+    pma_ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, pma_feature_id, "pma", (void *)pma_ctx, pma_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
         svm_kvfree(pma_ctx);
         return ret;
     }
-
-    pma_ctx->task_ctx = task_ctx;
 
     svm_inst_trace("Init task. (udevid=%u; tgid=%d)\n", udevid, tgid);
 

@@ -87,14 +87,13 @@ int casm_init_task(u32 udevid, int tgid, void *start_time)
         return -EINVAL;
     }
 
+    ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, casm_task_feature_id, "casm", (void *)ctx, casm_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
         svm_kfree(ctx);
         return ret;
     }
-
-    ctx->task_ctx = task_ctx;
 
     svm_inst_trace("Init task. (udevid=%u; tgid=%d)\n", udevid, tgid);
 

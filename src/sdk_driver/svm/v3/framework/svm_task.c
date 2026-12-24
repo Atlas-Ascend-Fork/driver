@@ -154,9 +154,10 @@ int svm_task_set_feature_priv(void *task_ctx, u32 feature_id, const char *featur
     }
 
     t_ctx->feature[feature_id].name = feature_name;
-    t_ctx->feature[feature_id].valid = true;
     t_ctx->feature[feature_id].priv = priv;
     t_ctx->feature[feature_id].release = release;
+    /* Publish the feature only after all data visible to readers is initialized. */
+    ka_smp_store_release(&t_ctx->feature[feature_id].valid, true);
     return 0;
 }
 
@@ -164,7 +165,7 @@ void *svm_task_get_feature_priv(void *task_ctx, u32 feature_id)
 {
     struct svm_task_ctx *t_ctx = (struct svm_task_ctx *)task_ctx;
 
-    if ((feature_id >= task_feature_num) || (!t_ctx->feature[feature_id].valid)) {
+    if ((feature_id >= task_feature_num) || (!ka_smp_load_acquire(&t_ctx->feature[feature_id].valid))) {
         return NULL;
     }
 

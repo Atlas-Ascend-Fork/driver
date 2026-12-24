@@ -70,9 +70,17 @@ static inline u32 copy_va_info_get_exec_udevid(const struct copy_va_info *info)
                                                                                          info->src_udevid;
 }
 
+static inline bool copy_host_tgid_can_access_udevid(int tgid, u32 udevid)
+{
+    return (tgid == 0) || ((tgid > 0) && uda_proc_can_access_udevid(tgid, udevid));
+}
+
 static inline int copy_va_info_check(u32 udevid, struct copy_va_info *info)
 {
     enum svm_cpy_dir dir = copy_dir_get_by_udevid(info->src_udevid, info->dst_udevid);
+    u32 src_access_udevid;
+    u32 dst_access_udevid;
+
     if (dir == SVM_MAX_CPY_DIR) {
         svm_err("Invalid cpy dir. (src_udevid=%u; dst_udevid=%u)\n", info->src_udevid, info->dst_udevid);
         return -EINVAL;
@@ -94,6 +102,16 @@ static inline int copy_va_info_check(u32 udevid, struct copy_va_info *info)
         svm_err("Invalid d2d addr. (src_va=0x%llx; dst_va=0x%llx; size=%llu)\n", info->src_va, info->dst_va,
                 info->size);
         return -EINVAL;
+    }
+
+    /* Check a Host endpoint against the Device executing the copy. */
+    src_access_udevid = (dir == SVM_H2D_CPY) ? udevid : info->src_udevid;
+    dst_access_udevid = (dir == SVM_D2H_CPY) ? udevid : info->dst_udevid;
+    if (!copy_host_tgid_can_access_udevid(info->src_host_tgid, src_access_udevid) ||
+        !copy_host_tgid_can_access_udevid(info->dst_host_tgid, dst_access_udevid)) {
+        svm_err("Copy owner cannot access device. (src_tgid=%d; src_udevid=%u; dst_tgid=%d; dst_udevid=%u)\n",
+                info->src_host_tgid, src_access_udevid, info->dst_host_tgid, dst_access_udevid);
+        return -EPERM;
     }
 
     return 0;

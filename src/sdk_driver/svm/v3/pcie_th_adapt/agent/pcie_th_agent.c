@@ -25,7 +25,9 @@ static int pcie_th_agent_dma_addr_get(u32 udevid, void *msg, u32 *reply_len)
 {
     struct pcie_th_dma_addr_get_msg *msg_info = (struct pcie_th_dma_addr_get_msg *)msg;
     struct svm_dma_addr_info dma_info;
+    void *handle = NULL;
     struct svm_global_va dst_va;
+    u32 dma_flag = (msg_info->pin_flag != 0) ? SVM_DMA_ADDR_GET_PIN : 0;
     u64 i;
     int ret;
 
@@ -36,7 +38,7 @@ static int pcie_th_agent_dma_addr_get(u32 udevid, void *msg, u32 *reply_len)
     }
 
     svm_global_va_pack(uda_get_host_id(), msg_info->tgid, msg_info->va, msg_info->size, &dst_va);
-    ret = svm_dma_addr_get(udevid, msg_info->tgid, &dst_va, &dma_info, NULL);
+    ret = svm_dma_addr_get(udevid, msg_info->tgid, &dst_va, &dma_info, &handle, dma_flag);
     if (ret != 0) {
         svm_err("Get dma addr failed. (udevid=%u; tgid=%u; va=0x%llx; size=0x%llx)\n", udevid, msg_info->tgid,
                 msg_info->va, msg_info->size);
@@ -59,9 +61,8 @@ static int pcie_th_agent_dma_addr_get(u32 udevid, void *msg, u32 *reply_len)
 
     *reply_len = sizeof(struct pcie_th_dma_addr_get_msg) + sizeof(struct svm_dma_addr_seg) * msg_info->head.extend_num;
 
-    if (msg_info->pin_flag == 0) {
-        svm_dma_addr_put(udevid, msg_info->tgid, &dst_va);
-    }
+    /* The reply owns its segment values. Only an explicit remote pin survives this call. */
+    svm_dma_addr_put_by_handle(handle);
 
     return 0;
 }

@@ -340,6 +340,7 @@ int casm_cs_dst_init_task(u32 udevid, int tgid, void *start_time)
         return -EINVAL;
     }
 
+    cs_ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, casm_cs_dst_feature_id, "casm_cs_dst", (void *)cs_ctx,
                                     casm_cs_dst_ctx_release);
     if (ret != 0) {
@@ -347,8 +348,6 @@ int casm_cs_dst_init_task(u32 udevid, int tgid, void *start_time)
         svm_kfree(cs_ctx);
         return ret;
     }
-
-    cs_ctx->task_ctx = task_ctx;
 
     return 0;
 }

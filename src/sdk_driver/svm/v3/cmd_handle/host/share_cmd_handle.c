@@ -11,6 +11,7 @@
  * GNU General Public License for more details.
  */
 #include "ka_ioctl_pub.h"
+#include "ka_task_pub.h"
 
 #include "pbl_uda.h"
 
@@ -24,6 +25,7 @@
 #include "casm_kernel.h"
 #include "ubmem_client.h"
 #include "svm_dev_topology.h"
+#include "smm_source_owner.h"
 #include "share_cmd_handle.h"
 
 static int cmd_smm_mmap_pre_handle(u32 udevid, u32 cmd, void *para)
@@ -46,6 +48,11 @@ static int cmd_smm_mmap_pre_handle(u32 udevid, u32 cmd, void *para)
             return ret;
         }
     } else {
+        ret = svm_smm_source_owner_check(ka_task_get_current_tgid(), src_info);
+        if (ret != 0) {
+            return ret;
+        }
+
         ret = svm_smp_pin_mem(src_info->udevid, ka_task_get_current_tgid(), src_info->va, src_info->size, false);
         if (ret != 0) {
             svm_err("Smp pin mem failed. (ret=%d; udevid=%u; dst_va=0x%llx; dst_size=%llu)\n", ret, udevid,

@@ -87,14 +87,13 @@ int smp_init_task(u32 udevid, int tgid, void *start_time)
         return -EINVAL;
     }
 
+    smp_ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, smp_feature_id, "smp", (void *)smp_ctx, smp_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
         svm_kfree(smp_ctx);
         return ret;
     }
-
-    smp_ctx->task_ctx = task_ctx;
 
     svm_inst_trace("Init task. (udevid=%u; tgid=%d)\n", udevid, tgid);
 

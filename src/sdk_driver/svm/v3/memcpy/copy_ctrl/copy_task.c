@@ -92,7 +92,7 @@ static int _svm_copy_res_dma_addr_init(u32 udevid, struct svm_copy_res *res)
     }
 
     res->dma_handle = NULL;
-    ret = svm_dma_addr_get(udevid, res->host_tgid, &res->va_info, &res->dma_info, &res->dma_handle);
+    ret = svm_dma_addr_get(udevid, res->host_tgid, &res->va_info, &res->dma_info, &res->dma_handle, 0);
     if (ret == 0) {
         if ((res->dma_info.is_write == false) && (res->is_src == false)) {
             svm_dma_addr_put_by_handle(res->dma_handle);

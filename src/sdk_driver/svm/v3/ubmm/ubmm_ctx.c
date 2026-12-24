@@ -146,6 +146,7 @@ static int ubmm_ctx_create(u32 udevid, int tgid)
         return -EINVAL;
     }
 
+    ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, ubmm_task_feature_id, "ubmm", (void *)ctx, ubmm_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
@@ -153,7 +154,6 @@ static int ubmm_ctx_create(u32 udevid, int tgid)
         return ret;
     }
 
-    ctx->task_ctx = task_ctx;
     return 0;
 }
 

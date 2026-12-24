@@ -102,14 +102,13 @@ int mms_init_task(u32 udevid, int tgid, void *start_time)
         return -EINVAL;
     }
 
+    mms_ctx->task_ctx = task_ctx;
     ret = svm_task_set_feature_priv(task_ctx, mms_feature_id, "mms", (void *)mms_ctx, mms_ctx_release);
     if (ret != 0) {
         svm_task_ctx_put(task_ctx);
         svm_kvfree(mms_ctx);
         return ret;
     }
-
-    mms_ctx->task_ctx = task_ctx;
 
     svm_inst_trace("Init task. (udevid=%u; tgid=%d)\n", udevid, tgid);
 
