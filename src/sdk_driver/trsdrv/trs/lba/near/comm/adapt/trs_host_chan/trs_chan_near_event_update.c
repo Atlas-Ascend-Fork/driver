@@ -194,6 +194,8 @@ DECLAER_FEATURE_AUTO_UNINIT_DEV(trs_sqcq_event_dev_uninit, FEATURE_LOADER_STAGE_
 /* only host need */
 int trs_sqcq_event_init(void)
 {
+    int ret;
+
     sq_pid_lists = (u32 **)ka_mm_vzalloc(sizeof(u32 *) * TRS_DEV_MAX_NUM);
     if (sq_pid_lists == NULL) {
         return -ENOMEM;
@@ -205,8 +207,15 @@ int trs_sqcq_event_init(void)
         return -ENOMEM;
     }
 
-    return hal_kernel_sched_register_event_pre_proc_handle(EVENT_DRV_MSG, SCHED_PRE_PROC_POS_REMOTE,
-                                                           trs_sqcq_event_update);
+    ret = hal_kernel_sched_register_event_pre_proc_handle(EVENT_DRV_MSG, SCHED_PRE_PROC_POS_REMOTE,
+                                                          trs_sqcq_event_update);
+    if (ret != 0) {
+        ka_mm_vfree(cq_pid_lists);
+        cq_pid_lists = NULL;
+        ka_mm_vfree(sq_pid_lists);
+        sq_pid_lists = NULL;
+    }
+    return ret;
 }
 DECLAER_FEATURE_AUTO_INIT(trs_sqcq_event_init, FEATURE_LOADER_STAGE_2);
 
