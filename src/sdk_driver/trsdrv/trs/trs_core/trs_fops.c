@@ -1236,9 +1236,7 @@ static long trs_ioctl(ka_file_t *file, unsigned int cmd, unsigned long arg)
     }
 
     if ((void *)arg == NULL) {
-#ifndef EMU_ST
         trs_err("Invalid para. (cmd_nr=%d)\n", cmd_nr);
-#endif
         return -EINVAL;
     }
 
@@ -1254,6 +1252,12 @@ static long trs_ioctl(ka_file_t *file, unsigned int cmd, unsigned long arg)
     }
 
     if (trs_proc_support_cmd_check(task_info, cmd) == false) {
+        return -EACCES;
+    }
+
+    if ((proc_ctx->pid != ka_task_get_current_tgid()) && (proc_ctx->cp2_pid != ka_task_get_current_tgid())) {
+        trs_err("Proc tgid mismatch. (pid=%d; cp2_pid=%d; tgid=%d)\n", proc_ctx->pid, proc_ctx->cp2_pid,
+                ka_task_get_current_tgid());
         return -EACCES;
     }
 

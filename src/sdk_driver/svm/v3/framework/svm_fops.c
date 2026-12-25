@@ -181,12 +181,21 @@ int svm_call_ioctl_post_handler(u32 udevid, u32 cmd, void *para)
 
 static long svm_ioctl(ka_file_t *file, u32 cmd, unsigned long arg)
 {
+    struct task_id_entity *task_id = NULL;
     u32 cmd_nr = _KA_IOC_NR(cmd);
     u32 udevid;
 
     if ((file == NULL) || (arg == 0)) {
         svm_err("The file or arg is null.\n");
         return -EINVAL;
+    }
+
+    task_id = (struct task_id_entity *)ka_fs_get_file_private_data(file);
+    if ((task_id == NULL) || (task_id->tgid != ka_task_get_current_tgid()) ||
+        dbl_task_is_dead(task_id->tgid, &task_id->start_time)) {
+        svm_err("Proc tgid mismatch or already exited. (pid=%d; tgid=%d)\n", (task_id == NULL) ? -1 : task_id->tgid,
+                ka_task_get_current_tgid());
+        return -EACCES;
     }
 
     if (cmd_nr >= SVM_MAX_CMD) {

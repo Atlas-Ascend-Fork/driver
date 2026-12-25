@@ -65,9 +65,20 @@ void rmo_register_ioctl_cmd_func(int nr, int (*fn)(u32 cmd, unsigned long arg))
 
 static long rmo_ioctl(ka_file_t *file, u32 cmd, unsigned long arg)
 {
+    struct task_id_entity *task = NULL;
+
     if (arg == 0) {
         return -EINVAL;
     }
+
+    task = (struct task_id_entity *)ka_fs_get_file_private_data(file);
+    if ((task == NULL) || (task->tgid != ka_task_get_current_tgid()) ||
+        dbl_task_is_dead(task->tgid, &task->start_time)) {
+        rmo_err("Proc tgid mismatch or already exited. (pid=%d; tgid=%d)\n", (task == NULL) ? -1 : task->tgid,
+                ka_task_get_current_tgid());
+        return -EACCES;
+    }
+
     if (_KA_IOC_NR(cmd) >= RMO_MAX_CMD) {
         rmo_err("The command is invalid, out of range. (cmd=%u; valid range=[0, %u])\n", _KA_IOC_NR(cmd),
                 (u32)(RMO_MAX_CMD - 1));
