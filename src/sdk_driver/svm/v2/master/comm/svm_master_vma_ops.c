@@ -213,9 +213,13 @@ static int devmm_mremap(ka_vm_area_struct_t *area)
 {
     return -EACCES;
 }
-#endif
 
-#ifndef EMU_ST
+int devmm_may_split(ka_vm_area_struct_t *vma, unsigned long addr);
+int devmm_may_split(ka_vm_area_struct_t *vma, unsigned long addr)
+{
+    return -EPERM;
+}
+
 static int devmm_mk_write(ka_vm_area_struct_t *vma, ka_vm_fault_struct_t *vmf)
 {
     u64 start = ka_mm_get_vm_start(vma) + (vmf->pgoff << KA_MM_PAGE_SHIFT);
@@ -233,6 +237,7 @@ static ka_vm_operations_struct_t svm_master_vma_ops = {
     ka_vm_ops_init_fault(devmm_svm_vm_fault_host)
 #ifndef EMU_ST
         ka_vm_ops_init_pfn_mkwrite(devmm_mk_write) ka_vm_ops_init_mremap(devmm_mremap)
+            ka_vm_ops_init_may_split(devmm_may_split) ka_vm_ops_init_split(devmm_may_split)
 #endif
 };
 

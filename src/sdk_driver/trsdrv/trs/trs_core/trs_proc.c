@@ -513,22 +513,6 @@ static int trs_check_va_map(ka_vm_area_struct_t *vma, unsigned long addr, unsign
     return 0;
 }
 
-static int trs_check_va_unmap(ka_vm_area_struct_t *vma, unsigned long addr, unsigned long size)
-{
-    unsigned long end = addr + KA_MM_PAGE_ALIGN(size);
-    unsigned long va_check, pfn;
-
-    for (va_check = addr; va_check < end; va_check += KA_MM_PAGE_SIZE) {
-        if (ka_mm_follow_pfn(vma, va_check, &pfn) != 0) {
-            trs_err("Check va is unmap. (addr=0x%pK; size=0x%lx; va_check=0x%pK)\n", (void *)(uintptr_t)addr, size,
-                    (void *)(uintptr_t)va_check);
-            return -EINVAL;
-        }
-    }
-
-    return 0;
-}
-
 static int trs_get_remap_prot(int type, bool cc_shared, ka_mm_pgprot_t vm_page_prot, ka_mm_pgprot_t *prot)
 {
     if ((type == TRS_MAP_TYPE_REG) || (type == TRS_MAP_TYPE_RO_REG)) {
@@ -662,11 +646,6 @@ int trs_unmap_sq_mem(struct trs_proc_ctx *proc_ctx, ka_vm_area_struct_t *vma, st
         return ret;
     }
 
-    ret = trs_check_va_unmap(vma, para->va, para->len);
-    if (ret != 0) {
-        return ret;
-    }
-
     trs_zap_vma_ptes(vma, para->va, para->len);
 
     return 0;
@@ -674,20 +653,36 @@ int trs_unmap_sq_mem(struct trs_proc_ctx *proc_ctx, ka_vm_area_struct_t *vma, st
 
 int trs_unmap_sq(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst, struct trs_mem_unmap_para *para)
 {
+    ka_task_struct_t *tsk = NULL;
     ka_vm_area_struct_t *vma = NULL;
+    ka_mm_struct_t *tsk_mm = NULL;
     int ret;
 
-    ka_task_down_write(get_mmap_sem(ka_task_get_current_mm()));
+    tsk = task_get_by_tgid(proc_ctx->pid);
+    if (tsk == NULL) {
+        return -EINVAL;
+    }
 
-    vma = ka_mm_find_vma(ka_task_get_current_mm(), para->va);
+    tsk_mm = ka_task_get_task_mm(tsk);
+    if (tsk_mm == NULL) {
+        ka_task_put_task_struct(tsk);
+        return -EINVAL;
+    }
+
+    ka_task_down_write(get_mmap_sem(tsk_mm));
+    vma = ka_mm_find_vma(tsk_mm, para->va);
     if (vma == NULL) {
-        ka_task_up_write(get_mmap_sem(ka_task_get_current_mm()));
-        trs_err("Find vma failed. (va=0x%pK)\n", (void *)(uintptr_t)para->va);
+        ka_task_up_write(get_mmap_sem(tsk_mm));
+        ka_mm_mmput(tsk_mm);
+        ka_task_put_task_struct(tsk);
+        trs_err("Find vma fail. (pid=%d; va=0x%pK)\n", proc_ctx->pid, (void *)(uintptr_t)para->va);
         return -EINVAL;
     }
 
     ret = trs_unmap_sq_mem(proc_ctx, vma, para);
-    ka_task_up_write(get_mmap_sem(ka_task_get_current_mm()));
+    ka_task_up_write(get_mmap_sem(tsk_mm));
+    ka_mm_mmput(tsk_mm);
+    ka_task_put_task_struct(tsk);
 
     return ret;
 }
