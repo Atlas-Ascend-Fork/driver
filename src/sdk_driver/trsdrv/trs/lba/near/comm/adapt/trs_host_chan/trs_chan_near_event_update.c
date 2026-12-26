@@ -27,6 +27,7 @@
 
 static u32 **sq_pid_lists = NULL;
 static u32 **cq_pid_lists = NULL;
+static KA_TASK_DECLARE_RWSEM(sqcq_pid_lists_sem);
 
 static u32 *trs_speicified_sqcq_id_pid_get(struct trs_id_inst *inst, int type, u32 id)
 {
@@ -63,23 +64,35 @@ static u32 *trs_speicified_sqcq_id_pid_get(struct trs_id_inst *inst, int type, u
 
 int trs_stars_v2_chan_ops_sqcq_speicified_id_alloc(struct trs_id_inst *inst, int type, u32 *id)
 {
-    u32 *sqcq_pid = trs_speicified_sqcq_id_pid_get(inst, type, *id);
+    u32 *sqcq_pid = NULL;
+    int ret;
+
+    ka_task_down_read(&sqcq_pid_lists_sem);
+    sqcq_pid = trs_speicified_sqcq_id_pid_get(inst, type, *id);
     if (sqcq_pid == NULL) {
+        ka_task_up_read(&sqcq_pid_lists_sem);
         return -EINVAL;
     }
 
     trs_debug("Check sqcq. (id=%u; type=%d; host_pid=%u)\n", *id, type, *sqcq_pid);
-    return (ka_task_get_current_tgid() == *sqcq_pid) ? 0 : -EPERM;
+    ret = (ka_task_get_current_tgid() == *sqcq_pid) ? 0 : -EPERM;
+    ka_task_up_read(&sqcq_pid_lists_sem);
+    return ret;
 }
 
 int trs_stars_v2_chan_ops_sqcq_speicified_id_free(struct trs_id_inst *inst, int type, u32 id)
 {
-    u32 *sqcq_pid = trs_speicified_sqcq_id_pid_get(inst, type, id);
+    u32 *sqcq_pid = NULL;
+
+    ka_task_down_read(&sqcq_pid_lists_sem);
+    sqcq_pid = trs_speicified_sqcq_id_pid_get(inst, type, id);
     if (sqcq_pid == NULL) {
+        ka_task_up_read(&sqcq_pid_lists_sem);
         return -EINVAL;
     }
 
     *sqcq_pid = 0;
+    ka_task_up_read(&sqcq_pid_lists_sem);
     return 0;
 }
 
@@ -109,9 +122,11 @@ int _trs_sqcq_event_update(u32 devid, struct sched_published_event_info *event_i
     host_pid = *(u32 *)(event_info->msg + sizeof(int) + sizeof(struct halSqCqOutputInfo));
 
     trs_id_inst_pack(&inst, devid, 0);
+    ka_task_down_read(&sqcq_pid_lists_sem);
     sq_pid = trs_speicified_sqcq_id_pid_get(&inst, TRS_HW_SQ_ID, info->sqId);
     cq_pid = trs_speicified_sqcq_id_pid_get(&inst, TRS_HW_CQ_ID, info->cqId);
     if ((sq_pid == NULL) || (cq_pid == NULL)) {
+        ka_task_up_read(&sqcq_pid_lists_sem);
         trs_err("Failed to get pid. (devid=%u; sqid=%u; cqid=%u; hostpid=%u)\n", devid, info->sqId, info->cqId,
                 host_pid);
         return 0;
@@ -119,6 +134,7 @@ int _trs_sqcq_event_update(u32 devid, struct sched_published_event_info *event_i
 
     *sq_pid = host_pid;
     *cq_pid = host_pid;
+    ka_task_up_read(&sqcq_pid_lists_sem);
 
     trs_debug("Add remote sq and cq to pid_list. (sqid=%u; cqid=%u; host_pid=%u)\n", info->sqId, info->cqId, host_pid);
     return 0;
@@ -135,6 +151,8 @@ int trs_sqcq_event_dev_init(u32 ts_inst_id)
 {
     struct trs_id_inst inst;
     u32 sq_max, cq_max;
+    u32 *sq_pid_list = NULL;
+    u32 *cq_pid_list = NULL;
     int ret, connection_type;
 
     trs_ts_inst_to_id_inst(ts_inst_id, &inst);
@@ -151,19 +169,23 @@ int trs_sqcq_event_dev_init(u32 ts_inst_id)
         return ret;
     }
 
-    sq_pid_lists[inst.devid] = (u32 *)ka_mm_vzalloc(sizeof(u32) * sq_max);
-    if (sq_pid_lists[inst.devid] == NULL) {
+    sq_pid_list = (u32 *)ka_mm_vzalloc(sizeof(u32) * sq_max);
+    if (sq_pid_list == NULL) {
         trs_err("Failed to alloc sq_pid_lists. (devid=%u; sq_max=%u)\n", inst.devid, sq_max);
         return -ENOMEM;
     }
 
-    cq_pid_lists[inst.devid] = (u32 *)ka_mm_vzalloc(sizeof(u32) * cq_max);
-    if (cq_pid_lists[inst.devid] == NULL) {
-        ka_mm_vfree(sq_pid_lists[inst.devid]);
-        sq_pid_lists[inst.devid] = NULL;
+    cq_pid_list = (u32 *)ka_mm_vzalloc(sizeof(u32) * cq_max);
+    if (cq_pid_list == NULL) {
+        ka_mm_vfree(sq_pid_list);
         trs_err("Failed to alloc cq_pid_lists. (devid=%u; cq_max=%u)\n", inst.devid, cq_max);
         return -ENOMEM;
     }
+
+    ka_task_down_write(&sqcq_pid_lists_sem);
+    sq_pid_lists[inst.devid] = sq_pid_list;
+    cq_pid_lists[inst.devid] = cq_pid_list;
+    ka_task_up_write(&sqcq_pid_lists_sem);
 
     trs_info("Alloc sqcq pid_list success. (devid=%u; sq_max=%u; cq_max=%u)\n", inst.devid, sq_max, cq_max);
     return 0;
@@ -173,6 +195,8 @@ DECLAER_FEATURE_AUTO_INIT_DEV(trs_sqcq_event_dev_init, FEATURE_LOADER_STAGE_6);
 void trs_sqcq_event_dev_uninit(u32 ts_inst_id)
 {
     struct trs_id_inst inst;
+    u32 *sq_pid_list = NULL;
+    u32 *cq_pid_list = NULL;
 
     trs_ts_inst_to_id_inst(ts_inst_id, &inst);
     if (sq_pid_lists == NULL) {
@@ -180,13 +204,23 @@ void trs_sqcq_event_dev_uninit(u32 ts_inst_id)
         return;
 #endif
     }
-    if (sq_pid_lists[inst.devid] != NULL) {
-        ka_mm_vfree(sq_pid_lists[inst.devid]);
+
+    ka_task_down_write(&sqcq_pid_lists_sem);
+    if (sq_pid_lists != NULL) {
+        sq_pid_list = sq_pid_lists[inst.devid];
         sq_pid_lists[inst.devid] = NULL;
     }
-    if (cq_pid_lists[inst.devid] != NULL) {
-        ka_mm_vfree(cq_pid_lists[inst.devid]);
+    if (cq_pid_lists != NULL) {
+        cq_pid_list = cq_pid_lists[inst.devid];
         cq_pid_lists[inst.devid] = NULL;
+    }
+    ka_task_up_write(&sqcq_pid_lists_sem);
+
+    if (sq_pid_list != NULL) {
+        ka_mm_vfree(sq_pid_list);
+    }
+    if (cq_pid_list != NULL) {
+        ka_mm_vfree(cq_pid_list);
     }
 }
 DECLAER_FEATURE_AUTO_UNINIT_DEV(trs_sqcq_event_dev_uninit, FEATURE_LOADER_STAGE_6);
@@ -221,16 +255,23 @@ DECLAER_FEATURE_AUTO_INIT(trs_sqcq_event_init, FEATURE_LOADER_STAGE_2);
 
 void trs_sqcq_event_uninit(void)
 {
+    u32 **sq_lists = NULL;
+    u32 **cq_lists = NULL;
+
     hal_kernel_sched_unregister_event_pre_proc_handle(EVENT_DRV_MSG, SCHED_PRE_PROC_POS_REMOTE, trs_sqcq_event_update);
 
-    if (sq_pid_lists != NULL) {
-        ka_mm_vfree(sq_pid_lists);
-        sq_pid_lists = NULL;
-    }
+    ka_task_down_write(&sqcq_pid_lists_sem);
+    sq_lists = sq_pid_lists;
+    cq_lists = cq_pid_lists;
+    sq_pid_lists = NULL;
+    cq_pid_lists = NULL;
+    ka_task_up_write(&sqcq_pid_lists_sem);
 
-    if (cq_pid_lists != NULL) {
-        ka_mm_vfree(cq_pid_lists);
-        cq_pid_lists = NULL;
+    if (sq_lists != NULL) {
+        ka_mm_vfree(sq_lists);
+    }
+    if (cq_lists != NULL) {
+        ka_mm_vfree(cq_lists);
     }
 }
 DECLAER_FEATURE_AUTO_UNINIT(trs_sqcq_event_uninit, FEATURE_LOADER_STAGE_2);
