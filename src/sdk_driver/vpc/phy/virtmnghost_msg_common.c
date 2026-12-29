@@ -80,7 +80,7 @@ STATIC int vmngh_msg_cluster_recv_common(void *msg_chan_in, struct vmng_msg_chan
     struct vmng_msg_chan_rx *msg_chan = (struct vmng_msg_chan_rx *)msg_chan_in;
     struct vmng_msg_dev *msg_dev = (struct vmng_msg_dev *)msg_chan->msg_dev;
     struct vmng_rx_msg_proc_info client_proc_info;
-    u32 common_msg_type, dev_id, fid;
+    u32 common_msg_type, dev_id, fid, real_out_len;
     int ret;
 
     dev_id = msg_dev->dev_id;
@@ -119,13 +119,13 @@ STATIC int vmngh_msg_cluster_recv_common(void *msg_chan_in, struct vmng_msg_chan
                  ret);
         return ret;
     }
-    if (*client_proc_info.real_out_len > client_proc_info.out_data_len) {
+    real_out_len = *(client_proc_info.real_out_len);
+    if (real_out_len > client_proc_info.out_data_len) {
         vmng_err("Real out len check failed. (dev_id=%u; fid=%u; common_type=%u; real_out_len=%u; out_data_len=%u)\n",
-                 dev_id, fid, common_msg_type, *client_proc_info.real_out_len, client_proc_info.out_data_len);
+                 dev_id, fid, common_msg_type, real_out_len, client_proc_info.out_data_len);
         return -EINVAL;
     }
-    ret = memcpy_s(proc_info->data, *client_proc_info.real_out_len, client_proc_info.data,
-                   *client_proc_info.real_out_len);
+    ret = memcpy_s(proc_info->data, real_out_len, client_proc_info.data, real_out_len);
     if (ret != 0) {
         vmng_err("Memcpy_s failed. (dev_id=%u; fid=%u; common_type=%u; ret=%d)\n", dev_id, fid, common_msg_type, ret);
         return ret;

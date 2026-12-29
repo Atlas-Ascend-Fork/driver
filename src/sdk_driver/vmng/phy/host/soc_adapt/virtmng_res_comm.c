@@ -232,7 +232,7 @@ int vmngh_container_client_offline_comm(u32 dev_id, u32 vfid)
 
 int vmngh_res_disable_sriov_comm(u32 dev_id, u32 boot_mode)
 {
-    struct vmng_ctrl_msg_info info;
+    struct vmng_ctrl_msg_info info = {0};
     struct vmngh_pci_dev *pdev = NULL;
     int ret;
 
@@ -271,7 +271,7 @@ int vmngh_res_disable_sriov_comm(u32 dev_id, u32 boot_mode)
 
 int vmngh_res_enable_sriov_comm(u32 dev_id, u32 boot_mode)
 {
-    struct vmng_ctrl_msg_info info;
+    struct vmng_ctrl_msg_info info = {0};
     struct vmngh_pci_dev *pdev = NULL;
     int ret;
 

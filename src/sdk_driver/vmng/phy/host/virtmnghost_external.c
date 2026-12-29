@@ -201,7 +201,7 @@ int vmngh_trigger_remote_msix(u32 dev_id, u32 fid, u32 msix_index)
     u32 msix_offset;
     int ret;
 
-    if ((msix_index >= VMNG_MSIX_BASE_EXTERNAL_MAX) || (msix_index < VMNG_DB_BASE_EXTERNAL_MIN)) {
+    if ((msix_index >= VMNG_MSIX_BASE_EXTERNAL_MAX) || (msix_index < VMNG_MSIX_BASE_EXTERNAL_MIN)) {
         vmng_err("Input parameter is error. (dev_id=%u; fid=%u; msix_index=%u)\n", dev_id, fid, msix_index);
         return -EINVAL;
     }

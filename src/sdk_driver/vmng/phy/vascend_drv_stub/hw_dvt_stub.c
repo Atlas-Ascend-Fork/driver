@@ -43,7 +43,9 @@ static const ka_pci_device_id_t g_vmngh_tbl[] = {
     {}};
 KA_MODULE_DEVICE_TABLE(pci, g_vmngh_tbl);
 
-struct vdavinci_mode_info g_vdev_mode = {0};
+struct vdavinci_mode_info g_vdev_mode = {
+    .rw_sem = __RWSEM_INITIALIZER(g_vdev_mode.rw_sem),
+};
 struct vdavinci_drv_ops vasd_virt_ops = {0};
 
 int register_vdavinci_virtual_ops(struct vdavinci_drv_ops *ops)

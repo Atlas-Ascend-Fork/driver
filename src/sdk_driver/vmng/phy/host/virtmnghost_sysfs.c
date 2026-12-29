@@ -70,12 +70,12 @@ STATIC ssize_t vmngh_sysfs_mdev_info(ka_device_t *dev, ka_device_attribute_t *at
                 buf + offset, KA_MM_PAGE_SIZE - offset, KA_MM_PAGE_SIZE - offset - 1,
                 "[chip] 19e5:0x%04x %02x:%02x.%u id %2u: "
                 "[vd] uuid %02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x fid %2u dtype "
-                "d%u: ",
+                "d%d: ",
                 vmngh_pdev->ep_devic_id, ka_pci_get_bus_number(vmngh_pdev->pdev),
                 KA_PCI_SLOT(ka_pci_get_devfn(vmngh_pdev->pdev)), KA_PCI_FUNC(ka_pci_get_devfn(vmngh_pdev->pdev)),
                 dev_id, uuid.b[3], uuid.b[2], uuid.b[1], uuid.b[0], uuid.b[5], uuid.b[4], uuid.b[7], uuid.b[6],
                 uuid.b[8], uuid.b[9], uuid.b[10], uuid.b[11], uuid.b[12], uuid.b[13], uuid.b[14], uuid.b[15],
-                vd_dev->fid, vd_dev->dtype);
+                vd_dev->fid, vd_dev->dtype.type);
             if (ret != -1) {
                 offset += ret;
             }
