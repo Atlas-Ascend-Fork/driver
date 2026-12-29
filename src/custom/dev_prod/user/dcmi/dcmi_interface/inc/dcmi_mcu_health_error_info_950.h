@@ -14,7 +14,6 @@
 #include "dcmi_mcu_health_error_info.h"
 
 struct dcmi_health_info g_950_health_error_info[] = {
-    {0x8F181E00, "node type=AO, sensor type=AoState, event state=AO Zone Watchdog Timeout"},
     {0x8F180E00, "node type=AO, sensor type=NoAoState, event state=caterror"},
     {0x8F180215, "node type=AO, sensor type=NoAoState, event state=thermal_trip Alarm"},
     {0x8F181020, "node type=AO, sensor type=Vrd, event state=vrd and vdm upgrade alarm"},
@@ -100,7 +99,6 @@ struct dcmi_health_info g_950_health_error_info[] = {
     {0x8F19A04C, "node type=AO, sensor type=Power, event state=0V8_DVDD_SIO_CURRENT_120 data conversion failure"},
     {0x8F19A04D, "node type=AO, sensor type=Power, event state=0V4_DVDD_HBM_23_CURRENT_120 data conversion failure"},
     {0x8F19A04E, "node type=AO, sensor type=Power, event state=0V4_DVDD_HBM_01_CURRENT data conversion failure"},
-    {0x8F184C00, "node type=AO, sensor type=I2C, event state=I2C Access Error on CPLD Path"},
     {0x8F184C01, "node type=AO, sensor type=I2C, event state=I2C Access Error on LM75 Path"},
     {0x8F184C02, "node type=AO, sensor type=I2C, event state=I2C Access Error on CLOCK Path"},
     {0x8F184C03, "node type=AO, sensor type=I2C, event state=I2C Access Error on LM75 Path at the Air Outlet"},
@@ -266,7 +264,7 @@ struct dcmi_health_info g_950_health_error_info[] = {
     {0x8F180473, "node type=AO, sensor type=Power, event state=6V_0 Under-voltage Critical Alarm"},
     {0x8F180200, "node type=AO, sensor type=Power, event state=V_0V8_DVDD_AIC_D0 Over-temperature Critical Alarm"},
     {0x8F180206, "node type=AO, sensor type=Power, event state=V_0V8_DVDD_SIO Over-temperature Critical Alarm"},
-    {0x8f180234, "node type=AO, sensor type=Power, event state=V_0V8_DVDD_SIO_120 Over-temperature Critical Alarm"},
+    {0x8F180234, "node type=AO, sensor type=Power, event state=V_0V8_DVDD_SIO_120 Over-temperature Critical Alarm"},
     {0x8F180202, "node type=AO, sensor type=Power, event state=V_0V8_DVDD_AIC_D1 Over-temperature Critical Alarm"},
     {0x8F180208, "node type=AO, sensor type=Power, event state=V_0V5_DVDD_PFM_0_3 Over-temperature Critical Alarm"},
     {0x8F18020A, "node type=AO, sensor type=Power, event state=V_0V5_DVDD_PFM_4_7 Over-temperature Critical Alarm"},

@@ -18,7 +18,6 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
-#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"

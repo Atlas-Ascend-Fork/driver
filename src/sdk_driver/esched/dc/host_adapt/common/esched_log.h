@@ -93,4 +93,18 @@ static inline u32 sched_get_cur_processor_id(void)
     })
 #endif
 
+#if (defined EMU_ST)
+#define sched_warn_printk_ratelimited(fmt, ...) sched_warn(fmt, ##__VA_ARGS__)
+#else
+#define sched_warn_printk_ratelimited(fmt, ...)                                                \
+    ({                                                                                         \
+        static KA_BASE_DEFINE_RATELIMIT_STATE(sched_rate_limit, KA_DEFAULT_RATELIMIT_INTERVAL, \
+                                              KA_DEFAULT_RATELIMIT_BURST);                     \
+                                                                                               \
+        if (__ka_base_ratelimit(&sched_rate_limit)) {                                          \
+            sched_warn(fmt, ##__VA_ARGS__);                                                    \
+        }                                                                                      \
+    })
+#endif
+
 #endif

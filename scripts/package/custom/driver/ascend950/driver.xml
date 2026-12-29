@@ -129,6 +129,7 @@
         <file value="libmbedcrypto.so.16" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
         <file value="libmbedtls.so.21" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
         <file value="libmbedx509.so.7" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
+        <file value="libtls_product.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel"/>
     </file_info>
     <file_info value="lib64" copy_type="delivery" src_path="lib/lib64/driver" dst_path="driver/lib64_ub/driver" install_path="driver/lib64_ub/common"
         install_mod="400" install_own="$username:$usergroup" install_type="run">
@@ -141,5 +142,6 @@
         <file value="libmbedcrypto.so.16" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
         <file value="libmbedtls.so.21" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
         <file value="libmbedx509.so.7" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
+        <file value="libtls_product.so" file_type="shared" install_mod="444" install_own="root:root" install_type="run;docker;devel" pkg_feature="ub"/>
     </file_info>
 </config>

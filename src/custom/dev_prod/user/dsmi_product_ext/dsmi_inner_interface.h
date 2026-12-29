@@ -11,8 +11,6 @@
 #ifndef __DSMI_INNER_INTERFACE_H__
 #define __DSMI_INNER_INTERFACE_H__
 
-#include "dsmi_common_interface_custom.h"
-
 #define UDEV_STATUS_OFFLINE 0
 #define UDEV_STATUS_ONLINE 1
 

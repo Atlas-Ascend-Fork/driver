@@ -417,7 +417,7 @@ STATIC ka_device_t *ubdrv_ub_get_device(u32 devid, u32 vfid, u32 udevid)
     if (ubdrv_query_h2d_pair_chan_info(udevid, &local_eid, &remote_eid) != 0) {
         return NULL;
     }
-    idev = ubdrv_get_idev_by_eid(&local_eid, UBDRV_INFO_LEVEL);
+    idev = ubdrv_get_idev_by_eid(&local_eid, UBDRV_NONE_LEVEL);
     if ((idev == NULL) || (idev->ubc_dev == NULL)) {
         ubdrv_err("Find idev fail. (dev_id=%u)\n", udevid);
         return NULL;

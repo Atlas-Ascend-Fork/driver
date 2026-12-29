@@ -1592,7 +1592,7 @@ int32_t sched_wait_event(u32 chip_id, int32_t pid, u32 gid, u32 tid, int32_t tim
     proc_ctx = esched_proc_get(node, pid);
     if (proc_ctx == NULL) {
 #ifndef EMU_ST
-        sched_err_printk_ratelimited("Failed to get proc_ctx. (chip_id=%u; pid=%d)\n", chip_id, pid);
+        sched_warn_printk_ratelimited("proc_ctx is null. (chip_id=%u; pid=%d)\n", chip_id, pid);
 #endif
         return DRV_ERROR_NO_PROCESS;
     }

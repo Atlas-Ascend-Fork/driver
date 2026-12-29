@@ -19,7 +19,6 @@
 #endif
 #include "securec.h"
 #include "dsmi_common_interface.h"
-#include "dsmi_common_interface_custom.h"
 
 #ifndef _WIN32
 #include "ascend_hal.h"

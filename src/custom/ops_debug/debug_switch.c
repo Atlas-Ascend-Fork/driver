@@ -34,6 +34,7 @@ static ka_proc_dir_entry_t *ent;
 
 static ssize_t debug_proc_write(ka_file_t *file, const char __user *ubuf, size_t count, loff_t *ppos)
 {
+    int ret;
     char kernel_buf[BUFFER_SIZE] = {0};
     if (*ppos < 0) {
         TD_PRINT_ERR("ppos's initial value error,ppos's value can't be negative\n");
@@ -50,7 +51,7 @@ static ssize_t debug_proc_write(ka_file_t *file, const char __user *ubuf, size_t
         TD_PRINT_ERR("size of write content must less than 50\n");
         return -EFAULT;
     }
-    int ret = ka_base_copy_from_user(kernel_buf, ubuf, count);
+    ret = ka_base_copy_from_user(kernel_buf, ubuf, count);
     if (ret != 0) {
         TD_PRINT_ERR("kernel copy from user failed\n");
         return -EFAULT;

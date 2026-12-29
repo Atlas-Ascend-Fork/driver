@@ -184,6 +184,7 @@ static int fill_sg_entry(ka_sg_table_t *sgt, struct p2p_page_table *pt, struct d
 {
     ka_scatterlist_t *sg;
     int i;
+    ka_dma_addr_t dma_addr;
 
     if (!pt || pt->page_num == 0) {
         ndr_err("fill_sg_entry p2p_page_table parameter is null\n");
@@ -212,7 +213,7 @@ static int fill_sg_entry(ka_sg_table_t *sgt, struct p2p_page_table *pt, struct d
             goto err;
         }
 
-        ka_dma_addr_t dma_addr = ka_mm_dma_map_resource(dev, npu_pa, ctx->page_size, DMA_BIDIRECTIONAL, 0);
+        dma_addr = ka_mm_dma_map_resource(dev, npu_pa, ctx->page_size, DMA_BIDIRECTIONAL, 0);
         if (ka_mm_dma_mapping_error(dev, dma_addr)) {
             ndr_err("fill_sg_entry dma_map_resource failed for npu_pa=0x%llx\n", npu_pa);
             goto err;
@@ -340,6 +341,8 @@ static __attribute__((unused)) void npu_put_pages(ka_sg_table_t *sg_head, void *
     struct npu_mem_context *npu_mem_context = (struct npu_mem_context *)client_context;
     struct p2p_page_table *local_page_table = NULL;
     unsigned long flags;
+    int ret;
+
     if (!npu_mem_context_valid(npu_mem_context)) {
         ndr_err("npu_put_pages Invalid context\n");
         return;
@@ -364,7 +367,7 @@ static __attribute__((unused)) void npu_put_pages(ka_sg_table_t *sg_head, void *
         return;
     }
 
-    int ret = hal_kernel_p2p_put_pages(local_page_table);
+    ret = hal_kernel_p2p_put_pages(local_page_table);
     if (ret) {
         ndr_err("npu_put_pages: hal_kernel_p2p_put_pages failed: %d\n", ret);
     }

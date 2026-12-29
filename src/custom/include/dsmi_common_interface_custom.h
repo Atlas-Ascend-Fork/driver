@@ -11,8 +11,6 @@
 #ifndef DSMI_COMMON_INTERFACE_CUSTOM_H
 #define DSMI_COMMON_INTERFACE_CUSTOM_H
 
-#include "dsmi_common_interface.h"
-
 #ifdef __cplusplus
 #if __cplusplus
 extern "C" {
@@ -46,15 +44,20 @@ typedef enum {
     DSMI_CERT_SUB_CMD_MAX,
 } DSMI_EX_CERT_SUB_CMD;
 
+#ifndef MAX_CERT_COUNT
 #define MAX_CERT_COUNT (15U)
+#endif
+#ifndef NPU_CERT_MAX_SIZE
 #define NPU_CERT_MAX_SIZE 2048
+#endif
 typedef struct _certs_chain_data {
     unsigned int count;
     unsigned int data_len[MAX_CERT_COUNT];
     unsigned char data[0];
 } CERTS_CHAIN_DATA;
-
+#ifndef CERT_COMMON_NAME_LEN
 #define CERT_COMMON_NAME_LEN 64
+#endif
 #define CERT_ITEM_NAME_LEN 16
 #define CERT_TIME_LEN 32
 typedef struct _cert_info {

@@ -15,6 +15,7 @@
 #include "ka_compiler_pub.h"
 #include "ka_dfx_pub.h"
 #include "ka_ioctl_pub.h"
+#include "ka_errno_pub.h"
 
 #include "apm_auto_init.h"
 #include "pbl/pbl_uda.h"
@@ -170,7 +171,10 @@ int apm_res_addr_unmap(u32 udevid, struct res_map_info_in *res_info, unsigned lo
     para.va = 0;
     ret = apm_res_map_query_node(res_map_domain, tgid, &para);
     if (ret == 0) {
-        (void)apm_res_map_del_node(res_map_domain, tgid, &para);
+        void *del_ret = apm_res_map_del_node(res_map_domain, tgid, &para);
+        if (!KA_IS_ERR_OR_NULL(del_ret)) {
+            apm_res_map_node_release((struct apm_res_map_node *)del_ret);
+        }
     }
 
     ret = task_res_ops->res_unmap(&para);

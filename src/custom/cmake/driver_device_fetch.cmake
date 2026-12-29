@@ -21,6 +21,7 @@ if (PRODUCT STREQUAL "ascend910B")
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/cert/ca/RSA_Equipment_Root_CA_2071.pem ${CMAKE_BINARY_DIR}/lib/cert/ca/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/cert/ca/RSA-PSS_Equipment_Root_CA_2099.pem ${CMAKE_BINARY_DIR}/lib/cert/ca/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/cert/ca/IT_Product_CA_2041.pem ${CMAKE_BINARY_DIR}/lib/cert/ca/
+        COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/common/libascend_kms.so ${CMAKE_BINARY_DIR}/lib/lib64/common/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libsecurec.so ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libkmc.so.25 ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libsdp.so.25 ${CMAKE_BINARY_DIR}/lib/lib64/driver/
@@ -59,7 +60,7 @@ elseif (PRODUCT STREQUAL "ascend950")
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libaivaulttee.so ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libcmscbb.so ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libkmc.so.25 ${CMAKE_BINARY_DIR}/lib/lib64/driver/
-        COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libhccntls.so ${CMAKE_BINARY_DIR}/lib/lib64/driver/
+        COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libtls_product.so ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libmbedcrypto.so.16 ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libmbedtls.so.21 ${CMAKE_BINARY_DIR}/lib/lib64/driver/
         COMMAND ${CMAKE_COMMAND} -E copy ${DRV_DEV_ARCHIVE_PREFIX}/lib64/driver/libmbedx509.so.7 ${CMAKE_BINARY_DIR}/lib/lib64/driver/

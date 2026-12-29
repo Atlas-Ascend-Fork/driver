@@ -918,7 +918,7 @@ STATIC int ubdrv_get_urma_info_by_eid(struct ubcore_eid_info *local_eid, u32 ude
         return -EINVAL;
     }
 
-    idev = ubdrv_get_idev_by_eid(local_eid, UBDRV_INFO_LEVEL);
+    idev = ubdrv_get_idev_by_eid(local_eid, UBDRV_NONE_LEVEL);
     if (idev == NULL) {
         ubdrv_err("Get idev by eid fail. (dev_id=%u;vnpu_id=%u;ret=%d)\n", phy_id, vnpu_id, ret);
         return -EINVAL;

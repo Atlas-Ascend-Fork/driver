@@ -23,7 +23,6 @@
 #include "securec.h"
 #include "dcmi_log.h"
 #include "dsmi_common_interface.h"
-#include "dsmi_common_interface_custom.h"
 #include "dsmi_network_interface.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_common.h"

@@ -11,7 +11,6 @@
 #include <stdio.h>
 #include "securec.h"
 #include "dsmi_common_interface.h"
-#include "dsmi_common_interface_custom.h"
 #include "dcmi_product_judge.h"
 #include "dcmi_fault_manage_intf.h"
 #include "dcmi_log.h"
@@ -1431,7 +1430,8 @@ int dcmi_check_is_init_in_950(const int *device_logic_id, int device_count)
     }
 
     for (i = 0; i < device_count; i++) {
-        if (dcmi_get_boot_status(mode, device_logic_id[i]) != DCMI_OK) {
+        ret = dcmi_get_boot_status(mode, device_logic_id[i]);
+        if (ret != DCMI_OK) {
             continue;
         }
 
@@ -1442,7 +1442,7 @@ int dcmi_check_is_init_in_950(const int *device_logic_id, int device_count)
     }
 
     if (ret != DCMI_OK) {
-        gplog(LOG_ERR, "dsmi_get_board_info failed. ret is %d", ret);
+        gplog(LOG_ERR, "dsmi_get_board_info failed. (i=%d, device_count=%d, ret=%d)", i, device_count, ret);
         return ret; // 此处返回false为不处理 到正常后续流程中再返回相应报错，该接口仅为判断是否是A5
     }
 

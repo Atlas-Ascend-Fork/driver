@@ -1118,11 +1118,15 @@ typedef void (*dcmi_fault_event_callback)(struct dcmi_event *event);
 #define CERT_NAME_MAX_LEN 16
 #define CERT_CN_NAME_LEN 2
 #define TIME_LEN 32
+#ifndef CERT_COMMON_NAME_LEN
 #define CERT_COMMON_NAME_LEN 64
+#endif
 #ifndef MAX_CERT_COUNT
 #define MAX_CERT_COUNT 15
 #endif
+#ifndef NPU_CERT_MAX_SIZE
 #define NPU_CERT_MAX_SIZE 2048
+#endif
 #define DCMI_CERT_SUB_CMD_INIT_TLS_PUB_KEY 0
 #define DCMI_CERT_SUB_CMD_TLS_CERT_INFO 2
 #define CERT_PERIOD_MIN 7

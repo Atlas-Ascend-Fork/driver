@@ -29,10 +29,20 @@ STATIC int queue_release(ka_inode_t *inode, ka_file_t *file)
 
 STATIC long queue_ioctl(ka_file_t *filep, unsigned int cmd, unsigned long arg)
 {
-    if (filep->private_data == NULL) {
+    struct queue_context *context = filep->private_data;
+
+    if (context == NULL) {
         queue_err("The filep private_data is NULL.\n");
         return -EINVAL;
     }
+
+#ifndef EMU_ST
+    if (context->pid != (int)ka_task_get_current()->tgid) {
+        queue_warn("Fork thread is not allowed. (cur_pid=%d; file_pid=%d)\n", ka_task_get_current()->tgid,
+                   context->pid);
+        return -ECHILD;
+    }
+#endif
 
     if (_KA_IOC_TYPE(cmd) != QUEUE_IOC_MAGIC || (unsigned int)_KA_IOC_NR(cmd) >= (unsigned int)QUEUE_CMD_MAX) {
         return -EINVAL;

@@ -37,9 +37,10 @@ struct apm_res_map_ctx {
 int apm_res_map_ctx_create(struct task_ctx_domain *domain, int tgid);
 void apm_res_map_ctx_destroy(struct task_ctx_domain *domain, int tgid);
 int apm_res_map_add_node(struct task_ctx_domain *domain, int tgid, struct apm_res_map_info *para);
-int apm_res_map_del_node(struct task_ctx_domain *domain, int tgid, struct apm_res_map_info *para);
+void *apm_res_map_del_node(struct task_ctx_domain *domain, int tgid, struct apm_res_map_info *para);
 int apm_res_map_query_node(struct task_ctx_domain *domain, int tgid, struct apm_res_map_info *para);
 void apm_res_map_ctx_show(struct task_ctx_domain *domain, int tgid, ka_seq_file_t *seq);
 void apm_res_map_free_node_pa_array(struct apm_res_map_info *res_map_info);
+void apm_res_map_node_release(struct apm_res_map_node *node);
 
 #endif

@@ -1669,9 +1669,7 @@ int uda_setup_ns_node(u32 dev_num)
             return ret;
         }
     }
-    if (ka_feature_is_enable()) {
-        uda_recycle_idle_ns_node();
-    }
+    uda_recycle_idle_ns_node();
 
     ka_task_mutex_lock(&access_ns_mutex);
     ret = _uda_setup_ns_node(ns, root_tgid, tgid_time, dev_num);

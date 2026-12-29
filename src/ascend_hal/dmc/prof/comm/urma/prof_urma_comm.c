@@ -8,6 +8,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  */
 #ifndef UT_TEST
+#include <errno.h>
+
 #include "dms_user_interface.h"
 #include "comm_user_interface.h"
 #include "prof_communication.h"
@@ -312,6 +314,49 @@ STATIC void prof_urma_local_seg_pack(uint64_t data_buff, uint64_t data_buff_len,
     seg_cfg->token_id = urma_info->token_id;
 }
 
+/* check if extend ummu table fails, retry register segment with per-channel token id */
+STATIC drvError_t prof_urma_register_seg_with_retry(urma_context_t *urma_ctx, urma_seg_cfg_t *seg_cfg,
+                                                    urma_token_id_t **chan_token_id, urma_target_seg_t **tseg,
+                                                    uint32_t dev_id, uint32_t chan_id)
+{
+    int register_errno = 0;
+
+    *tseg = urma_register_seg(urma_ctx, seg_cfg);
+    if (*tseg != NULL) {
+        return DRV_ERROR_NONE;
+    }
+
+    /* save errno immediately before any other call that may modify it (e.g. PROF_ERR helpers) */
+    register_errno = errno;
+
+    /* check if extend ummu table fails, use per-channel token id */
+    if (register_errno == ERANGE) {
+        if (*chan_token_id == NULL) {
+            *chan_token_id = urma_alloc_token_id(urma_ctx);
+            if (*chan_token_id == NULL) {
+                PROF_ERR("Failed to alloc token id. (dev_id=%u, chan_id=%u)\n", dev_id, chan_id);
+                return DRV_ERROR_INNER_ERR;
+            }
+            PROF_INFO("Alloc per channel token id. (dev_id=%u, chan_id=%u)\n", dev_id, chan_id);
+        }
+        seg_cfg->token_id = *chan_token_id;
+        *tseg = urma_register_seg(urma_ctx, seg_cfg);
+    }
+
+    if (*tseg == NULL) {
+        /* free per-channel token id allocated in this retry to avoid relying on outer unregister */
+        if (*chan_token_id != NULL) {
+            (void)urma_free_token_id(*chan_token_id);
+            *chan_token_id = NULL;
+        }
+        PROF_ERR("Failed to register segment. (dev_id=%u, chan_id=%u, register_errno=%d, errno=%d)\n", dev_id, chan_id,
+                 register_errno, errno);
+        return DRV_ERROR_INNER_ERR;
+    }
+
+    return DRV_ERROR_NONE;
+}
+
 drvError_t prof_urma_local_seg_register(struct prof_urma_start_para *urma_start_para, struct prof_urma_info *urma_info,
                                         struct prof_urma_chan_info *urma_chan_info)
 {
@@ -319,23 +364,26 @@ drvError_t prof_urma_local_seg_register(struct prof_urma_start_para *urma_start_
     int ret;
 
     prof_urma_local_seg_pack(urma_start_para->data_buff_addr, urma_start_para->data_buff_len, &seg_cfg, urma_info);
-    urma_chan_info->user_buff_tseg = urma_register_seg(urma_info->urma_ctx, &seg_cfg);
-    if (urma_chan_info->user_buff_tseg == NULL) {
-#ifndef PROF_UNIT_TEST
-        PROF_ERR("Failed to register data buff segment.\n");
-        return DRV_ERROR_INNER_ERR;
-#endif
+    ret = prof_urma_register_seg_with_retry(urma_info->urma_ctx, &seg_cfg, &urma_chan_info->token_id,
+                                            &urma_chan_info->user_buff_tseg, urma_chan_info->dev_id,
+                                            urma_chan_info->chan_id);
+    if (ret != DRV_ERROR_NONE) {
+        prof_urma_local_seg_unregister(urma_chan_info);
+        return ret;
     }
 
     seg_cfg.va = urma_start_para->rptr_addr;
     seg_cfg.len = urma_start_para->rptr_size;
-    urma_chan_info->local_r_ptr_tseg = urma_register_seg(urma_info->urma_ctx, &seg_cfg);
-    if (urma_chan_info->local_r_ptr_tseg == NULL) {
-#ifndef PROF_UNIT_TEST
-        urma_unregister_seg(urma_chan_info->user_buff_tseg);
-        PROF_ERR("Failed to register read ptr addr segment. (rptr_addr=%pK)\n", urma_start_para->rptr_addr);
-        return DRV_ERROR_INNER_ERR;
-#endif
+    /* if per-channel token id was allocated, use it for subsequent segments */
+    if (urma_chan_info->token_id != NULL) {
+        seg_cfg.token_id = urma_chan_info->token_id;
+    }
+    ret = prof_urma_register_seg_with_retry(urma_info->urma_ctx, &seg_cfg, &urma_chan_info->token_id,
+                                            &urma_chan_info->local_r_ptr_tseg, urma_chan_info->dev_id,
+                                            urma_chan_info->chan_id);
+    if (ret != DRV_ERROR_NONE) {
+        prof_urma_local_seg_unregister(urma_chan_info);
+        return ret;
     }
 
     urma_chan_info->user_buff = (char *)urma_start_para->data_buff_addr;
@@ -345,8 +393,7 @@ drvError_t prof_urma_local_seg_register(struct prof_urma_start_para *urma_start_
     ret = prof_urma_post_recv(urma_chan_info, urma_chan_info->jfr_cfg.depth);
     if (ret != DRV_ERROR_NONE) {
 #ifndef PROF_UNIT_TEST
-        urma_unregister_seg(urma_chan_info->local_r_ptr_tseg);
-        urma_unregister_seg(urma_chan_info->user_buff_tseg);
+        prof_urma_local_seg_unregister(urma_chan_info);
         PROF_ERR("Failed to post jetty. (jetty_id=%u, segment_len=%u)\n", urma_chan_info->jetty->jetty_id.id,
                  urma_chan_info->user_buff_len);
         return ret;
@@ -358,8 +405,20 @@ drvError_t prof_urma_local_seg_register(struct prof_urma_start_para *urma_start_
 
 void prof_urma_local_seg_unregister(struct prof_urma_chan_info *urma_chan_info)
 {
-    urma_unregister_seg(urma_chan_info->local_r_ptr_tseg);
-    urma_unregister_seg(urma_chan_info->user_buff_tseg);
+    if (urma_chan_info->local_r_ptr_tseg != NULL) {
+        (void)urma_unregister_seg(urma_chan_info->local_r_ptr_tseg);
+        urma_chan_info->local_r_ptr_tseg = NULL;
+    }
+
+    if (urma_chan_info->user_buff_tseg != NULL) {
+        (void)urma_unregister_seg(urma_chan_info->user_buff_tseg);
+        urma_chan_info->user_buff_tseg = NULL;
+    }
+
+    if (urma_chan_info->token_id != NULL) {
+        (void)urma_free_token_id(urma_chan_info->token_id);
+        urma_chan_info->token_id = NULL;
+    }
 }
 
 drvError_t prof_urma_remote_info_import(struct prof_urma_info *urma_info, struct prof_urma_chan_info *urma_chan_info,

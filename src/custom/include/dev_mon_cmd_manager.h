@@ -651,6 +651,11 @@ void dev_mon_board_passthru_mcu(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *ms
 void dev_mon_get_vrd_temperature(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
 #endif
 
+/* 这个函数会在其他头文件中重复声明一次，抑制此类告警 */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wredundant-decls"
+void dev_mon_api_get_mini2mcu_status(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
+#pragma GCC diagnostic pop
 void dev_mon_get_cdr_info(SYSTEM_CB_T *cb, DM_INTF_S *intf, DM_RECV_ST *msg);
 
 #if defined(CFG_SOC_PLATFORM_CLOUD) || defined(CFG_SOC_PLATFORM_CLOUD_V4)

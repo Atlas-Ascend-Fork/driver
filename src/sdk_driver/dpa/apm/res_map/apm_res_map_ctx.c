@@ -14,6 +14,7 @@
 #include "ka_common_pub.h"
 #include "ka_fs_pub.h"
 #include "ka_task_pub.h"
+#include "ka_errno_pub.h"
 
 #include "apm_task_group_def.h"
 #include "apm_res_map_ctx.h"
@@ -21,6 +22,11 @@
 #include "apm_res_map_ops.h"
 #include "apm_sched.h"
 #include "apm_res_map.h"
+
+struct apm_res_map_del_para {
+    struct apm_res_map_info info;
+    struct apm_res_map_node *node;
+};
 
 #define APM_RES_MAP_CMP(a, b) (((a) > (b)) - ((a) < (b)))
 
@@ -81,6 +87,14 @@ void apm_res_map_free_node_pa_array(struct apm_res_map_info *res_map_info)
     }
 }
 
+void apm_res_map_node_release(struct apm_res_map_node *node)
+{
+    apm_debug("Release node. (res_type=%d; res_id=%u; va=0x%lx)\n", node->ctx.res_info.res_type,
+              node->ctx.res_info.res_id, node->ctx.va);
+    apm_res_map_free_node_pa_array(&node->ctx);
+    apm_kvfree(node);
+}
+
 static void apm_res_map_ctx_try_recycle_node(struct apm_res_map_ctx *map_ctx)
 {
     ka_rb_node_t *rb_node = ka_base_rb_first(&map_ctx->rb_root);
@@ -101,8 +115,7 @@ static void apm_res_map_ctx_try_recycle_node(struct apm_res_map_ctx *map_ctx)
         apm_debug("Recycle map node. (udevid=%u; proc_type=%d(%s); res_type=%d; res_id=%u; va=0x%lx; len=%u\n",
                   node->ctx.udevid, proc_type, apm_proc_type_to_name(proc_type), node->ctx.res_info.res_type,
                   node->ctx.res_info.res_id, node->ctx.va, node->ctx.len);
-        apm_res_map_free_node_pa_array(&node->ctx);
-        apm_kvfree(node);
+        apm_res_map_node_release(node);
 
         apm_try_cond_resched(&stamp);
         rb_node = ka_base_rb_first(&map_ctx->rb_root);
@@ -240,9 +253,9 @@ int apm_res_map_add_node(struct task_ctx_domain *domain, int tgid, struct apm_re
 static int apm_res_map_ctx_del_node(struct task_ctx *ctx, void *priv)
 {
     struct apm_res_map_ctx *map_ctx = (struct apm_res_map_ctx *)ctx->priv;
-    struct apm_res_map_info *para = (struct apm_res_map_info *)priv;
+    struct apm_res_map_del_para *del_para = (struct apm_res_map_del_para *)priv;
+    struct apm_res_map_info *para = &del_para->info;
     struct apm_res_map_node *node = apm_res_map_ctx_find_node(map_ctx, para);
-    int ref;
 
     if (node == NULL) {
 #ifndef EMU_ST
@@ -252,23 +265,29 @@ static int apm_res_map_ctx_del_node(struct task_ctx *ctx, void *priv)
     }
 
     if (ka_base_atomic_dec_and_test(&node->ctx.ref)) {
+        (void)pbl_rb_erase(&map_ctx->rb_root, &node->rb_node); /* Won't fail. */
         apm_debug("Del success. (res_type=%d; res_id=%u; va=0x%lx; ref=%d)\n", para->res_info.res_type,
                   para->res_info.res_id, node->ctx.va, ka_base_atomic_read(&node->ctx.ref));
-        ref = (int)ka_base_atomic_read(&node->ctx.ref);
-        (void)pbl_rb_erase(&map_ctx->rb_root, &node->rb_node); /* Won't fail. */
-        apm_res_map_free_node_pa_array(&node->ctx);
-        apm_kvfree(node);
-    } else {
-        ref = (int)ka_base_atomic_read(&node->ctx.ref);
-        apm_debug("Not del for ref. (res_type=%d; res_id=%u; va=0x%lx; ref=%d)\n", para->res_info.res_type,
-                  para->res_info.res_id, node->ctx.va, ka_base_atomic_read(&node->ctx.ref));
+        del_para->node = node;
+        return 0;
     }
-    return (ref == 0) ? 0 : -EBUSY;
+
+    apm_debug("Not del for ref. (res_type=%d; res_id=%u; va=0x%lx; ref=%d)\n", para->res_info.res_type,
+              para->res_info.res_id, node->ctx.va, ka_base_atomic_read(&node->ctx.ref));
+    return -EBUSY;
 }
 
-int apm_res_map_del_node(struct task_ctx_domain *domain, int tgid, struct apm_res_map_info *para)
+void *apm_res_map_del_node(struct task_ctx_domain *domain, int tgid, struct apm_res_map_info *para)
 {
-    return task_ctx_lock_call_func(domain, tgid, apm_res_map_ctx_del_node, (void *)para);
+    struct apm_res_map_del_para del_para = {.info = *para, .node = NULL};
+    int ret;
+
+    ret = task_ctx_lock_call_func(domain, tgid, apm_res_map_ctx_del_node, (void *)&del_para);
+    if (ret != 0) {
+        return KA_ERR_PTR(ret);
+    }
+
+    return del_para.node;
 }
 
 static int apm_res_map_ctx_query_node(struct task_ctx *ctx, void *priv)

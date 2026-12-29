@@ -406,11 +406,11 @@ static int copy_cq_out(u32 devid, struct debug_cq_report *recv_info)
 
 static int sqcq_chn_create(u32 devid, u32 tsid)
 {
-    TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
     struct trs_id_inst id_inst = {.devid = devid, .tsid = tsid};
     struct trs_chan_para para = {0};
     int ret;
 
+    TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
     if (devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid devid=%u\n", devid);
         return ERR_DEV_ID;
@@ -431,9 +431,9 @@ static int sqcq_chn_create(u32 devid, u32 tsid)
 #ifndef CFG_SOC_PLATFORM_CLOUD
 static int sqcq_chn_create_for_310P(u32 devid, u32 tsid)
 {
-    TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
     int ret;
 
+    TD_PRINT_INFO("enter sqcq_chn_create devid=%u, tsid=%u\n", devid, tsid);
     if (devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid devid=%u\n", devid);
         return ERR_DEV_ID;
@@ -478,9 +478,9 @@ static int chan_destroy(void)
 
 static void sqcq_chn_destroy(u32 devid, u32 tsid)
 {
-    TD_PRINT_INFO("enter sqcq_chn_destroy devid=%u, tsid=%u\n", devid, tsid);
     struct trs_id_inst id_inst = {.devid = devid, .tsid = tsid};
 
+    TD_PRINT_INFO("enter sqcq_chn_destroy devid=%u, tsid=%u\n", devid, tsid);
     if (devid >= DEVICE_NUM_MAX) {
         TD_PRINT_ERR("invalid devid=%u\n", devid);
         return;

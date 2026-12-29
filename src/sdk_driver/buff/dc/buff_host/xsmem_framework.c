@@ -2256,6 +2256,13 @@ STATIC long xsmem_ioctl(ka_file_t *file, unsigned int cmd, unsigned long arg)
 #endif
     }
 
+#ifndef EMU_ST
+    if (task->pid != (int)ka_task_get_current()->tgid) {
+        xsmem_warn("Fork thread is not allowed. (cur_pid=%d; file_pid=%d)\n", ka_task_get_current()->tgid, task->pid);
+        return -ECHILD;
+    }
+#endif
+
     return xsmem_ioctl_handles[cmd_nr](task, cmd, arg);
 }
 

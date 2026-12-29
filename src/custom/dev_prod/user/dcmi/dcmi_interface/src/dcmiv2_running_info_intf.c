@@ -19,7 +19,6 @@
 
 #include "securec.h"
 #include "dsmi_common_interface.h"
-#include "dsmi_common_interface_custom.h"
 #include "dcmi_interface_api.h"
 #include "dcmi_init_basic.h"
 #include "dcmi_fault_manage_intf.h"
@@ -659,7 +658,8 @@ int dcmiv2_get_device_network_health(int dev_id, enum dcmi_rdfx_detect_result *r
         gplog(LOG_ERR, "result is NULL");
         return DCMI_ERR_CODE_INVALID_PARAMETER;
     }
-    if (dcmi_board_chip_type_is_ascend_950_card()) {
+    // 该接口已废弃，不再使用
+    if (dcmi_get_attribute_set()->dcmi_version == DCMI_V2) {
         gplog(LOG_OP, "This device does not support get device network health.");
         return DCMI_ERR_CODE_NOT_SUPPORT;
     }

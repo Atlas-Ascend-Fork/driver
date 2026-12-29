@@ -66,4 +66,6 @@ void dcmi_card_info_sort(void);
 
 bool dcmi_scene_is_950_uboe(int device_id);
 
+int dcmi_check_is_init_in_950(const int *device_logic_id, int device_count);
+
 #endif /* __DCMI_INIT_BASIC_H__ */

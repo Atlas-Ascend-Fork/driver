@@ -190,6 +190,9 @@ prepare_src()
   pushd $BASE_PATH
   # rpepare source for dsmi
   cp -rf ./src/custom/dev_prod/user/dsmi_product_ext ./src/ascend_hal/dmc/dsmi/
+  cp -f ./pkg_inc/dsmi_common_interface.h ./pkg_inc/dsmi_common_interface.h.org
+  cp -f ./src/custom/include/dsmi_common_interface_custom.h ./pkg_inc
+  sed -i '$a #include "dsmi_common_interface_custom.h"' ./pkg_inc/dsmi_common_interface.h
 
   #prepare source for asdrv_dms.ko
   mv ./src/sdk_driver/dms/devmng/product/dms_product.c ./src/sdk_driver/dms/devmng/product/dms_product.c.org
@@ -267,6 +270,8 @@ clean_src()
   mv scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf.org scripts/package/driver/ascend950/scripts/sys_version/sys_version.conf
   mv scripts/package/driver/common/conf/itf_ver.conf.org scripts/package/driver/common/conf/itf_ver.conf
   rm -f scripts/package/custom/version.info
+  mv ./pkg_inc/dsmi_common_interface.h.org ./pkg_inc/dsmi_common_interface.h
+  rm -f ./pkg_inc/dsmi_common_interface_custom.h
   popd
 }
 

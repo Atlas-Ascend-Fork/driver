@@ -667,7 +667,7 @@ int ubdrv_get_ub_dev_info(u32 dev_id, struct devdrv_ub_dev_info *eid_query_info,
 
     min_idx = eid_info->min_idx;
     // find fe according to local_eid
-    idev_tmp = ubdrv_get_idev_by_eid(&eid_info->local_eid[min_idx], UBDRV_DEBUG_LEVEL);
+    idev_tmp = ubdrv_get_idev_by_eid(&eid_info->local_eid[min_idx], UBDRV_NONE_LEVEL);
     if (idev_tmp == NULL) {
         ubdrv_err("Find fe according to local_eid fail. (dev_id=%u)\n", dev_id);
         return -EINVAL;

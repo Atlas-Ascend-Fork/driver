@@ -17,24 +17,6 @@
 #include "asdrv_ub_admin_msg.h"
 #include "asdrv_ub_urma_chan.h"
 
-void ubdrv_urma_chan_uninit(struct ascend_ub_msg_dev *msg_dev)
-{
-    struct ubdrv_urma_chan *urma_chan;
-    u32 i;
-
-    for (i = 0; i < URMA_CHAN_MAX; ++i) {
-        urma_chan = &msg_dev->urma_chan[i];
-        urma_chan->chan_id = 0;
-        urma_chan->dev_id = 0;
-        urma_chan->status = UBDRV_CHAN_IDLE;
-        urma_chan->msg_dev = NULL;
-        urma_chan->chan_mode = UBDRV_MSG_CHAN_FOR_MAX;
-        urma_chan->stat.dev_id = 0;
-        urma_chan->stat.chan_id = 0;
-        ka_task_mutex_destroy(&urma_chan->tx_mutex);
-    }
-}
-
 void ubdrv_urma_chan_init(struct ascend_ub_msg_dev *msg_dev)
 {
     struct ubdrv_urma_chan *urma_chan;
@@ -50,6 +32,24 @@ void ubdrv_urma_chan_init(struct ascend_ub_msg_dev *msg_dev)
         urma_chan->stat.dev_id = msg_dev->dev_id;
         urma_chan->stat.chan_id = i;
         ka_task_mutex_init(&urma_chan->tx_mutex);
+    }
+}
+
+void ubdrv_urma_chan_uninit(struct ascend_ub_msg_dev *msg_dev)
+{
+    struct ubdrv_urma_chan *urma_chan;
+    u32 i;
+
+    for (i = 0; i < URMA_CHAN_MAX; ++i) {
+        urma_chan = &msg_dev->urma_chan[i];
+        urma_chan->chan_id = 0;
+        urma_chan->dev_id = 0;
+        urma_chan->status = UBDRV_CHAN_IDLE;
+        urma_chan->msg_dev = NULL;
+        urma_chan->chan_mode = UBDRV_MSG_CHAN_FOR_MAX;
+        urma_chan->stat.dev_id = 0;
+        urma_chan->stat.chan_id = 0;
+        ka_task_mutex_destroy(&urma_chan->tx_mutex);
     }
 }
 

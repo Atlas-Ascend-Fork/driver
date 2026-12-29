@@ -1771,24 +1771,3 @@ DLLEXPORT int dsmi_get_dev_all_port_info(int device_id, struct dsmi_port_info_da
     (void)all_port_info;
     return DRV_ERROR_NOT_SUPPORT;
 }
-
-struct bandwidth_t {
-    unsigned int time_interval;
-    unsigned int tx_bandwidth;
-    unsigned int rx_bandwidth;
-};
-
-DLLEXPORT int dsmi_get_bandwidth(int logic_id, int port, struct bandwidth_t *bandwidth_info)
-{
-    (void)logic_id;
-    (void)port;
-    (void)bandwidth_info;
-    return DRV_ERROR_NOT_SUPPORT;
-}
-
-DLLEXPORT int dsmi_set_device_offline_nic_down_flag(int logic_id, int enable_flag)
-{
-    (void)logic_id;
-    (void)enable_flag;
-    return DRV_ERROR_NOT_SUPPORT;
-}
