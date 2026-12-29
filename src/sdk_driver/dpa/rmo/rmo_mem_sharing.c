@@ -149,13 +149,9 @@ static int rmo_mem_sharing_enable(struct rmo_cmd_mem_sharing *mem_sharing)
     info.mem_shr = *mem_sharing;
     ret = rmo_mem_sharing_add_node(res_mem_sharing_ops_domain, tgid, &info);
     if (ret != 0) {
-        if (ret == -EAGAIN) {
-            goto err_to_unmap;
-        } else {
-            rmo_err("Failed to add node. (ret=%d; tgid=%d; devid=%u; accessor=%u; tgid=%d)\n", ret, tgid, devid,
-                    mem_sharing->accessor, tgid);
-            goto err_to_func;
-        }
+        rmo_err("Failed to add node. (ret=%d; tgid=%d; devid=%u; accessor=%u; tgid=%d)\n", ret, tgid, devid,
+                mem_sharing->accessor, tgid);
+        goto err_to_func;
     }
 
     rmo_debug("Enable success. (devid=%u; accessor=%u; len=%llu; enable_flag=%u; tgid=%d)\n", devid,

@@ -140,6 +140,15 @@ static void trs_stars_put(struct trs_stars *stars)
     }
 }
 
+int trs_stars_cqint_range_check(struct trs_stars_cqint *cqint, unsigned long offset, size_t size)
+{
+    if (ka_unlikely((offset > (unsigned long)cqint->size) ||
+                    (offset + (unsigned long)size > (unsigned long)cqint->size))) {
+        return -EINVAL;
+    }
+    return 0;
+}
+
 static int trs_stars_range_check(struct trs_stars *stars, unsigned long offset, size_t size)
 {
     if (ka_unlikely((offset > (unsigned long)stars->size) || (offset + (unsigned long)size) > stars->size)) {

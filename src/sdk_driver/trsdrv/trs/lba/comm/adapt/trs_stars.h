@@ -73,6 +73,7 @@ int trs_stars_get_sq_status(struct trs_id_inst *inst, u32 sqid, u32 *val);
 int trs_stars_set_cq_l1_mask(struct trs_id_inst *inst, u32 val, u32 group);
 int trs_stars_get_cq_affinity_group(struct trs_id_inst *inst, u32 cq_id, u32 *group);
 
+int trs_stars_cqint_range_check(struct trs_stars_cqint *cqint, unsigned long offset, size_t size);
 int trs_stars_test_bit(u32 nr, u32 val);
 int trs_stars_get_rtsq_paddr(struct trs_id_inst *inst, u32 sqid, phys_addr_t *paddr, size_t *size);
 int trs_stars_addr_adjust_register(struct trs_id_inst *inst, int type, trs_stars_addr_adjust_t addr_adjust);

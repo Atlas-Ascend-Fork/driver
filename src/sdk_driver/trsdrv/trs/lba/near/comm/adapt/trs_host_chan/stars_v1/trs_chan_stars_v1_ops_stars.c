@@ -16,21 +16,33 @@
 #include "trs_msg.h"
 #include "trs_host_id.h"
 #include "trs_host_msg.h"
+#include "trs_stars.h"
 #include "trs_stars_reg_def.h"
 #include "trs_chan_stars_v1_ops_stars.h"
 
 static inline u32 _trs_chan_ops_stars_cqint_get_mid_status(struct trs_stars_cqint *cqint)
 {
+    if (trs_stars_cqint_range_check(cqint, TRS_STARS_HOST_CQINT_MID_STATUS_OFFSET(cqint->group), sizeof(u32)) != 0) {
+        return 0;
+    }
     return ka_mm_readl(cqint->base + TRS_STARS_HOST_CQINT_MID_STATUS_OFFSET(cqint->group));
 }
 
 static inline u32 _trs_chan_ops_stars_cqint_get_l2_status(struct trs_stars_cqint *cqint, u32 mid_bit)
 {
+    if (trs_stars_cqint_range_check(cqint, TRS_STARS_HOST_CQINT_L2_STATUS_OFFSET(cqint->group, mid_bit), sizeof(u32)) !=
+        0) {
+        return 0;
+    }
     return ka_mm_readl(cqint->base + TRS_STARS_HOST_CQINT_L2_STATUS_OFFSET(cqint->group, mid_bit));
 }
 
 static void _trs_chan_ops_stars_cqint_set_l2_ctrl(struct trs_stars_cqint *cqint, u32 mid_bit, u32 l2_status)
 {
+    if (trs_stars_cqint_range_check(cqint, TRS_STARS_HOST_CQINT_L2_CTRL_OFFSET(cqint->group, mid_bit), sizeof(u32)) !=
+        0) {
+        return;
+    }
     ka_mm_writel(l2_status, cqint->base + TRS_STARS_HOST_CQINT_L2_CTRL_OFFSET(cqint->group, mid_bit));
 }
 
@@ -71,6 +83,9 @@ static int trs_chan_ops_stars_ops_get_valid_cq_list(struct trs_stars_cqint *cqin
 
 static void trs_chan_ops_stars_ops_set_cq_l1_mask(struct trs_stars_cqint *cqint, int val)
 {
+    if (trs_stars_cqint_range_check(cqint, TRS_STARS_HOST_CQINT_L1_CTRL_OFFSET(cqint->group), sizeof(u32)) != 0) {
+        return;
+    }
     if ((val & 0x1) == 0) {
         ka_mm_writel(1, cqint->base + TRS_STARS_HOST_CQINT_L1_CTRL_OFFSET(cqint->group));
     }
@@ -112,12 +127,10 @@ int trs_chan_get_cq_group(struct trs_id_inst *inst, u32 group_index, u32 *group)
         return ret;
     }
 
-    if (group_index >= cq_group->group_num) {
+    if ((group_index >= cq_group->group_num) || (cq_group->group[group_index] >= cq_group->group_num)) {
         trs_err("Para error. (devid=%u; tsid=%u; group_index=%u; group_num=%u)\n", inst->devid, inst->tsid, group_index,
                 cq_group->group_num);
-#ifndef EMU_ST
         return -EINVAL;
-#endif
     }
 
     *group = cq_group->group[group_index];

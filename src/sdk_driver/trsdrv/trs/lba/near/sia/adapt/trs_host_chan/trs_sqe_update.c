@@ -365,6 +365,10 @@ static int trs_check_alloc_src_security_dma_addr(u32 devid, struct trs_dma_desc_
         return -ENODEV;
     }
 
+    if (ka_unlikely(addr_info->size > SQE_CACHE_SIZE)) {
+        return -EINVAL;
+    }
+
     tmp_pages = ka_mm_alloc_pages(KA_GFP_KERNEL, ka_mm_get_order(addr_info->size));
     if (tmp_pages == NULL) {
         trs_err("Alloc pages failed.\n");
@@ -446,6 +450,12 @@ int trs_sqe_update_desc_create(u32 devid, u32 tsid, struct trs_dma_desc_addr_inf
     if (addr_info->sqeid >= sq_info.sq_para.sq_depth) {
         trs_err("Addr info invalid. (devid=%u; tsid=%u; sqeid=%u; depth=%u)\n", devid, tsid, addr_info->sqeid,
                 sq_info.sq_para.sq_depth);
+        return -EINVAL;
+    }
+
+    if (addr_info->offset + addr_info->size > sq_info.sq_para.sqe_size) {
+        trs_err("Addr info invalid. (devid=%u; tsid=%u; offset=%u; size=%u; sqe_size=%u)\n", devid, tsid,
+                addr_info->offset, addr_info->size, sq_info.sq_para.sqe_size);
         return -EINVAL;
     }
 
