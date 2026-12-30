@@ -70,9 +70,18 @@ target_link_libraries(dsmi_network PRIVATE
     c_sec
     drvdsmi_host
     ascend_hal
+    cmscbb
+    mbedcrypto
+    mbedx509
+    mbedtls
     -Wl,--no-whole-archive
     -lrt
     -ldl
+)
+
+target_link_directories(dsmi_network PRIVATE 
+    ${CMAKE_BINARY_DIR}/lib/lib64/common
+    ${CMAKE_BINARY_DIR}/lib/lib64/driver
 )
 
 install(TARGETS dsmi_network

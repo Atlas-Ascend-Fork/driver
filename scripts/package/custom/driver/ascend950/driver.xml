@@ -23,6 +23,7 @@
         <file value="run_driver_uninstall.sh" src_path="scripts/package/custom/driver/common/scripts"/>
         <file value="common.sh" src_path="scripts/package/custom/driver/common/scripts"/>
         <file value="livepatch_sys_init.sh" src_path="scripts/package/custom/driver/common/scripts" pkg_mod="500" install_mod="500"/>
+        <file value="config_recover.sh" src_path="scripts/package/custom/driver/common/scripts" pkg_mod="500" install_own="root:root" install_type="run;devel"/>
     </file_info>
     <file_info value="install_scripts" copy_type="source" src_path="scripts/package/driver/common/scripts" dst_path="" install_path="" pkg_mod="550" install_mod="550" install_own="root:root" install_type="run">
         <file value="host_sys_init.sh" src_path="scripts/package/custom/driver/ascend950/scripts"/>
@@ -47,15 +48,12 @@
         <file value="atlas_350_3.json"/>
         <file value="atlas_850_1.json"/>
         <file value="atlas_850_2.json"/>
-        <file value="atlas_850_3.json"/>
-        <file value="atlas_850_4.json"/>
         <file value="atlas_950_1.json"/>
         <file value="atlas_950_2.json"/>
     </file_info>
     <file_info value="tools" copy_type="source" src_path="scripts/package/custom/driver/common/scripts" dst_path="driver/tools" install_path="driver/tools" pkg_mod="550"
          install_mod="550" install_own="root:root" install_type="run">
         <file value="ascend_bug_report.sh" install_own="root:root"/>
-        <file value="config_recover.sh" pkg_mod="500" install_own="root:root" install_type="run;devel"/>
     </file_info>
     <file_info value="device" copy_type="delivery" src_path="lib/device" dst_path="driver/device" install_path="driver/device" install_mod="440" install_own="root:root" install_type="run">
         <file value="itrustee.img"/>

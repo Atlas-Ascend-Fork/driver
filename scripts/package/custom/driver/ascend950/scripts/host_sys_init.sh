@@ -431,7 +431,10 @@ servers_start() {
 
     if [ -f "/sys/kernel/mm/transparent_hugepage/shmem_enabled" ];then
         mount -o remount,huge=advise /dev/shm/
-        echo madvise > /sys/kernel/mm/transparent_hugepage/enabled
+        hugepage_enabled=$(cat /sys/kernel/mm/transparent_hugepage/enabled 2>/dev/null | sed -n 's/.*\[\([^]]*\)\].*/\1/p')
+        if [ "${hugepage_enabled}"x == "never"x ]; then
+            echo madvise > /sys/kernel/mm/transparent_hugepage/enabled
+        fi
         echo advise > /sys/kernel/mm/transparent_hugepage/shmem_enabled
     fi
 

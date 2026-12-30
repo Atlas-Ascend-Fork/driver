@@ -59,7 +59,7 @@ doRepack() {
         echo "[ERROR]repackage file check failed." >&2
         return 1
     fi
-
+    export REPACK_CALLER=y
     if [ "${norebuild}" == "y" ]; then
         bash ${REBUILD_SH} --norebuild
     else

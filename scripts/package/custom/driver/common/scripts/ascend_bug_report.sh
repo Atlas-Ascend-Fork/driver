@@ -299,7 +299,9 @@ get_os_info() {
 
     show_title 1 "/boot"
     echo "\`\`\`"
-    ls -l /boot
+    if [ -d /boot ]; then
+        ls -l /boot
+    fi
     echo "\`\`\`"
 
     cp /proc/meminfo $LOG_DIR/$HOST_INFO_DIR/
@@ -409,7 +411,7 @@ get_ubctl_log() {
     log "Executing: ubctl ls"
     ubctl_ls_output=$(ubctl ls 2>&1) || {
         log "ERROR: ubctl ls failed"
-        exit 1
+        return 0
     }
     {
         echo \"=== ubctl ls output ===\"
@@ -455,7 +457,7 @@ get_ubctl_log() {
 
     if [ ${#all_combs[@]} -eq 0 ]; then
         log "ERROR: Failed to parse any (c,d,p) combination from ubctl ls output"
-        exit 1
+        return 0
     fi
 
     log "Parsed ${#all_combs[@]} (c,d,p) combinations"
@@ -525,9 +527,11 @@ get_host_log() {
     cp -rf /var/log/syslog* ./ 2> /dev/null
     dmesg >> dmesg.log
     dmesg -T >> dmesg_T.log 
-    if lsub 2>/dev/null | grep -q "UB bus controller"; then
+    if [ -f /etc/ascend_mode/ascend_ub_mode ]; then
         if command -v ubctl &> /dev/null; then
             get_ubctl_log
+        else
+            echo "no ubctl tool! get_ubctl_log failed!" >> ubctl_log.txt
         fi
     fi
     end_echo "$COLLECT_START_TS"
@@ -750,7 +754,7 @@ get_build_os_info() {
 }
 
 is_950_ub() {
-    lsub 2>/dev/null | grep -q "UB bus controller"
+    [ -f /etc/ascend_mode/ascend_ub_mode ]
 }
 
 get_main_board_id()
@@ -928,9 +932,6 @@ function hccn_tool_port_info_collect_950_task()
     #查询所有卡的port口的信用证信息
     echo -e "\n-----------credit info---------------" >> $port_file_path
     loop_by_port_950_card $npu_index "-g -credit" "" $port_file_path
-    #查询所有卡的port口的寄存器信息
-    echo -e "\n-----------dump info---------------" >> $port_file_path
-    loop_by_port_950_card $npu_index "-t -dump" "" $port_file_path
     #查询所有卡的port口的FEC信息
     echo -e "\n-----------fec---------------" >> $port_file_path
     loop_by_port_950_card $npu_index "-g -fec" "" $port_file_path
@@ -1050,6 +1051,19 @@ function hccn_tool_info_collect_950_task()
     fi
 }
 
+function hccn_tool_info_collect_950_dump_task()
+{
+    local npu_index=$1
+    local port_file_path="./port_info/port_info_dev_$npu_index.log"
+    msnpureport -m IMP:debug -d $npu_index $docker_flag &>> set_log_level.log;
+    msnpureport -m NET:debug -d $npu_index $docker_flag &>> set_log_level.log;
+    #查询所有卡的port口的寄存器信息
+    echo -e "\n-----------dump info---------------" >> $port_file_path
+    loop_by_port_950_card $npu_index "-t -dump" "" $port_file_path
+    msnpureport -m IMP:info -d $npu_index $docker_flag &>> set_log_level.log;
+    msnpureport -m NET:error -d $npu_index $docker_flag &>> set_log_level.log;
+}
+
 function hccn_tool_info_collect_950()
 {
     local pids=()
@@ -1058,6 +1072,15 @@ function hccn_tool_info_collect_950()
         pids+=("$!")
     done
     wait "${pids[@]}"
+
+    # dump命令需要开启debug日志单独收集
+    pids=()
+    for i in $(seq 0 $npu_nums); do
+        hccn_tool_info_collect_950_dump_task $i &
+        pids+=("$!")
+    done
+    wait "${pids[@]}"
+
     echo "-----------collect port info success---------------" 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
 }
 
@@ -1222,6 +1245,11 @@ get_network_info() {
     echo "-----------collect device info log start..." 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
     msnpureport report -f $docker_flag | grep finish 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
     echo "-----------collect device info log success---------------" 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
+    # get_device_startup_log
+    #收集device启动日志
+    echo "-----------collect device startup log start..." 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
+    msnpureport report -t 11 --print=1 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
+    echo "-----------collect device startup log success---------------" 1>> "$TOP_DIR/$RUNNING_LOG" 2>&1
     ##恢复imp、roce日志等级为error
     echo "" >> set_log_level.log
     for i in $(seq 0 $npu_nums);do msnpureport -m IMP:error -d $i $docker_flag &>> set_log_level.log;done;
@@ -1235,11 +1263,11 @@ get_network_info() {
         cp /etc/hccn.conf ./
     fi
     #拷贝hccn_tool操作日志
-    if [[ -f "/var/log/hccn_tool" ]]; then
+    if [[ -d "/var/log/hccn_tool" ]]; then
         cp -rf /var/log/hccn_tool ./
     fi
     #拷贝ascend_seclog日志
-    if [[ -f "/var/log/ascend_seclog" ]]; then
+    if [[ -d "/var/log/ascend_seclog" ]]; then
         cp -rf /var/log/ascend_seclog ./
     fi
     #拷贝npu-smi相关日志
