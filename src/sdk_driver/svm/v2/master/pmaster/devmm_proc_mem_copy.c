@@ -2525,10 +2525,11 @@ static void devmm_get_dma_copy_devid(struct devmm_svm_process *svm_proc, struct 
     }
 
     if (attr->is_ipc_open) {
-        owner_proc = devmm_ipc_query_owner_info(svm_proc, attr->va, &owner_va, &proc_id, NULL);
+        owner_proc = devmm_ipc_owner_info_get(svm_proc, attr->va, &owner_va, &proc_id, NULL);
         if (owner_proc != NULL) {
             *dev_id = proc_id.devid;
             *vfid = proc_id.vfid;
+            devmm_ipc_owner_info_put(owner_proc);
 
             devmm_drv_debug("Source vaddress is ipc memory. (va=%llx; devid=%d; vfid=%d)\n", attr->va, *dev_id, *vfid);
         }

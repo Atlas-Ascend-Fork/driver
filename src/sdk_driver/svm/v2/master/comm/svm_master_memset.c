@@ -127,8 +127,9 @@ STATIC int devmm_send_memset_device_msg(struct devmm_svm_process *svm_process,
     chan_memset.head.msg_id = DEVMM_CHAN_MEMSET8_H2D_ID;
     chan_memset.value = memset_para->value;
     if (attr->is_ipc_open) {
+#ifndef EMU_ST
         struct devmm_svm_process *owner_proc = NULL;
-        owner_proc = devmm_ipc_query_owner_info(svm_process, memset_para->dst, &va, &proc_id, NULL);
+        owner_proc = devmm_ipc_owner_info_get(svm_process, memset_para->dst, &va, &proc_id, NULL);
         if (owner_proc == NULL) {
             devmm_drv_err("Va query ipc owner info failed. (dst=%llx)\n", memset_para->dst);
             return -EFAULT;
@@ -139,6 +140,8 @@ STATIC int devmm_send_memset_device_msg(struct devmm_svm_process *svm_process,
         devmm_drv_debug("Memset va created by ipc. (attr_devid=%d; dst=0x%llx; va=0x%llx; hostpid=%d; "
                         "devid=%d)\n",
                         attr->devid, memset_para->dst, va, owner_proc->process_id.hostpid, proc_id.devid);
+        devmm_ipc_owner_info_put(owner_proc);
+#endif
     } else {
         chan_memset.head.process_id.hostpid = svm_process->process_id.hostpid;
         chan_memset.head.process_id.vfid = (u16)attr->vfid;

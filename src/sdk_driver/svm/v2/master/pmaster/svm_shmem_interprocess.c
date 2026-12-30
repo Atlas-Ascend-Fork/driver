@@ -17,6 +17,7 @@
 #include "devmm_common.h"
 #include "svm_heap_mng.h"
 #include "svm_dev_res_mng.h"
+#include "svm_proc_mng.h"
 #include "svm_shmem_node.h"
 #include "svm_shmem_interprocess.h"
 
@@ -87,10 +88,12 @@ int devmm_ipc_query_owner_attr_by_va(struct devmm_svm_process *svm_proc, u64 va,
     return 0;
 }
 
-struct devmm_svm_process *devmm_ipc_query_owner_info(struct devmm_svm_process *svm_proc, u64 va, u64 *owner_va,
-                                                     struct devmm_svm_process_id *id, u32 *sdid)
+struct devmm_svm_process *devmm_ipc_owner_info_get(struct devmm_svm_process *svm_proc, u64 va, u64 *owner_va,
+                                                   struct devmm_svm_process_id *id, u32 *sdid)
 {
     struct devmm_ipc_node_attr attr;
+    struct devmm_svm_process_id lookup_id;
+    struct devmm_svm_process *owner_proc = NULL;
     u64 alloced_va;
     int ret;
 
@@ -115,7 +118,35 @@ struct devmm_svm_process *devmm_ipc_query_owner_info(struct devmm_svm_process *s
         *sdid = attr.sdid;
     }
 
-    return attr.svm_proc;
+    if (attr.svm_proc == NULL) {
+#ifndef EMU_ST
+        return NULL;
+#endif
+    }
+
+    /*
+     * devid and vm_id share one union slot: *id must keep the real memory devid for the
+     * callers (dma dev programming), while the host side matches a process by hostpid
+     * with the vm_id slot always 0, so use a local copy for the lookup.
+     */
+    lookup_id = *id;
+    lookup_id.vm_id = 0;
+    owner_proc = devmm_svm_proc_get_by_process_id_ex(&lookup_id);
+    if (owner_proc == NULL) {
+#ifndef EMU_ST
+        devmm_drv_debug("Ipc owner process not found. (hostpid=%d; devid=%d; vfid=%d)\n", lookup_id.hostpid,
+                        lookup_id.devid, lookup_id.vfid);
+        return NULL;
+#endif
+    }
+
+    return owner_proc;
+}
+
+/* Put the owner process ref taken by devmm_ipc_owner_info_get. */
+void devmm_ipc_owner_info_put(struct devmm_svm_process *owner_proc)
+{
+    devmm_svm_proc_put(owner_proc);
 }
 
 int devmm_ipc_get_owner_proc_attr(struct devmm_svm_process *svm_proc, struct devmm_memory_attributes *attr,
@@ -126,7 +157,7 @@ int devmm_ipc_get_owner_proc_attr(struct devmm_svm_process *svm_proc, struct dev
     u64 owner_va;
     int ret;
 
-    *owner_proc = devmm_ipc_query_owner_info(svm_proc, attr->va, &owner_va, &proc_id, NULL);
+    *owner_proc = devmm_ipc_owner_info_get(svm_proc, attr->va, &owner_va, &proc_id, NULL);
     if (*owner_proc == NULL) {
         return -EINVAL;
     }
@@ -134,8 +165,12 @@ int devmm_ipc_get_owner_proc_attr(struct devmm_svm_process *svm_proc, struct dev
     ret = devmm_svm_other_proc_occupy_num_add(*owner_proc);
     if (ret != 0) {
         devmm_drv_debug("Process is exiting. (hostpid=%d)\n", (*owner_proc)->process_id.hostpid);
+#ifndef EMU_ST
+        devmm_ipc_owner_info_put(*owner_proc);
+#endif
         return ret;
     }
+    devmm_ipc_owner_info_put(*owner_proc);
 
     if (!devmm_va_is_not_svm_process_addr(*owner_proc, owner_va)) {
         *heap = devmm_svm_heap_get(*owner_proc, owner_va);

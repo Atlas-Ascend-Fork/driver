@@ -33,8 +33,10 @@ int devmm_ioctl_ipc_mem_open(struct devmm_svm_process *svm_proc, struct devmm_io
 int devmm_ioctl_ipc_mem_destroy(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg);
 int devmm_ioctl_ipc_mem_set_pid(struct devmm_svm_process *svm_pro, struct devmm_ioctl_arg *arg);
 int devmm_ioctl_ipc_mem_create(struct devmm_svm_process *svm_proc, struct devmm_ioctl_arg *arg);
-struct devmm_svm_process *devmm_ipc_query_owner_info(struct devmm_svm_process *svm_proc, u64 va, u64 *owner_va,
-                                                     struct devmm_svm_process_id *id, u32 *sdid);
+/* Return the ipc owner process with a counted ref, the caller must put it by devmm_ipc_owner_info_put. */
+struct devmm_svm_process *devmm_ipc_owner_info_get(struct devmm_svm_process *svm_proc, u64 va, u64 *owner_va,
+                                                   struct devmm_svm_process_id *id, u32 *sdid);
+void devmm_ipc_owner_info_put(struct devmm_svm_process *owner_proc);
 void devmm_try_free_ipc_mem(struct devmm_svm_process *svm_proc, u64 vptr, u64 page_num, u32 page_size);
 int devmm_ipc_get_owner_proc_attr(struct devmm_svm_process *svm_proc, struct devmm_memory_attributes *attr,
                                   struct devmm_svm_process **owner_proc, struct devmm_svm_heap **heap,
