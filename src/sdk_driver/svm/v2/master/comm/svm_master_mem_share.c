@@ -1024,6 +1024,12 @@ static int devmm_get_cs_host_target_blk_info(struct devmm_share_mem_info *info, 
 int devmm_get_cs_host_chan_target_blk_info_process(u32 devid, struct devmm_ipc_pod_msg_data *msg)
 {
     struct devmm_chan_target_blk_query_msg *query_msg = (struct devmm_chan_target_blk_query_msg *)msg->payload;
+
+    if (query_msg->num > SVM_CS_HOST_BLK_MAX_NUM) {
+        devmm_drv_err("Invalid blk num. (devid=%u; num=%u; max=%d)\n", devid, query_msg->num, SVM_CS_HOST_BLK_MAX_NUM);
+        return -ERANGE;
+    }
+
     return devmm_target_blk_query_pa_process(devid, query_msg, MEM_HOST_SIDE);
 }
 
