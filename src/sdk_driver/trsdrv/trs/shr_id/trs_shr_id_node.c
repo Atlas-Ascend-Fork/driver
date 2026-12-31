@@ -478,6 +478,10 @@ static int shr_id_node_record_check(struct shr_id_node *node, ka_pid_t pid)
         return -EACCES;
     }
 
+    if ((node->attr.flag & TSDRV_FLAG_SHR_ID_SHADOW) && (node->attr.res_get == NULL)) {
+        return -EOPNOTSUPP; /* spod shr id not support record before res_get check */
+    }
+
     return 0;
 }
 

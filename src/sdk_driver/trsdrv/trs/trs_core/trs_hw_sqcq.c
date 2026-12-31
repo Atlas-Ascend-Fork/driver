@@ -1204,7 +1204,7 @@ static int trs_sq_switch_stream_prepare(struct trs_proc_ctx *proc_ctx, struct tr
         return -EINVAL;
     }
 
-    return 0;
+    return trs_sq_switch_stream_chan_check(inst, ts_inst->sq_ctx[info->sq_id].chan_id);
 }
 
 static int trs_sq_switch_stream_post(struct trs_proc_ctx *proc_ctx, struct trs_core_ts_inst *ts_inst,

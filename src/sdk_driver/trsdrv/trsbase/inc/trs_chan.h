@@ -101,6 +101,7 @@ int trs_chan_get_cq_info(struct trs_id_inst *inst, int chan_id, struct trs_chan_
 int trs_chan_to_string(struct trs_id_inst *inst, int chan_id, char *buff, u32 buff_len);
 int trs_chan_stream_task_update(struct trs_id_inst *inst, int pid, void *vaddr, u32 *long_task_cnt);
 int trs_sq_switch_stream_chan_update(struct trs_id_inst *inst, u32 chan_id, u32 sq_depth);
+int trs_sq_switch_stream_chan_check(struct trs_id_inst *inst, u32 chan_id);
 
 struct trs_chan_info {
     u32 op; /* 1 add, 0 del */

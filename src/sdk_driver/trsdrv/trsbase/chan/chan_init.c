@@ -887,6 +887,25 @@ int trs_sq_switch_stream_chan_update(struct trs_id_inst *inst, u32 chan_id, u32 
 }
 KA_EXPORT_SYMBOL_GPL(trs_sq_switch_stream_chan_update);
 
+int trs_sq_switch_stream_chan_check(struct trs_id_inst *inst, u32 chan_id)
+{
+    struct trs_chan *chan = trs_chan_get(inst, chan_id);
+    if (chan == NULL) {
+        trs_err("Failed to get chan. (devid=%u; chan_id=%u)\n", inst->devid, chan_id);
+        return -ENODEV;
+    }
+
+    if (trs_chan_has_sq_mem(chan)) {
+        trs_err("Invalid sq, expect no mem sq. (sq_id=%u)\n", chan->sq.sqid);
+        trs_chan_put(chan);
+        return -EINVAL;
+    }
+
+    trs_chan_put(chan);
+    return 0;
+}
+KA_EXPORT_SYMBOL_GPL(trs_sq_switch_stream_chan_check);
+
 void trs_all_chan_cq_work_cancel(struct trs_chan_ts_inst *ts_inst)
 {
     struct trs_chan *chan = NULL;
