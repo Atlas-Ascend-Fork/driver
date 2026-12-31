@@ -76,6 +76,7 @@ int32_t dvpp_dma_sync_link_copy(uint32_t dev_id, dvpp_dma_mem *dma_mem, dvpp_svm
     struct devdrv_dma_node dma_node = {0};
     uint32_t i;
     int32_t ret;
+    uint64_t offset = 0;
     if ((dma_mem == NULL) || (pa_info == NULL) || (pa_info->pa_list == NULL) || (pa_info->size_list == NULL)) {
         DVPP_CMDLIST_LOG_ERROR("input arg is NULL.\n");
         return -1;
@@ -88,11 +89,12 @@ int32_t dvpp_dma_sync_link_copy(uint32_t dev_id, dvpp_dma_mem *dma_mem, dvpp_svm
 
     for (i = 0; i < pa_info->num; i++) {
         // 虚拟地址连续
-        dma_node.src_addr = dma_mem->phy_addr + (i == 0 ? 0 : pa_info->size_list[i]);
+        dma_node.src_addr = dma_mem->phy_addr + offset;
         // 物理地址不一定连续
         dma_node.dst_addr = pa_info->pa_list[i];
         dma_node.size = pa_info->size_list[i];
         dma_node.direction = DEVDRV_DMA_HOST_TO_DEVICE;
+        offset += pa_info->size_list[i];
         // TD 这样会报多次中断，待优化
         ret = hal_kernel_devdrv_dma_sync_link_copy_extend(dev_id, DEVDRV_DMA_DATA_TRAFFIC, DEVDRV_DMA_WAIT_INTR,
                                                           &dma_node, 1);
