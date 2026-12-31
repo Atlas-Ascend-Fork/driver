@@ -74,7 +74,7 @@
 #define SVM_UBMEM_CFG_ABNORMAL_REASON \
     "UB memory address conversion failed because the UB Decoder configuration is abnormal"
 
-static inline void svm_report_out_of_range(const char *para_name, u64 para_value, u32 min_value, u32 max_value)
+static inline void svm_report_out_of_range(const char *para_name, u64 para_value, u64 min_value, u64 max_value)
 {
     const char *func_name = drv_current->hal_api_name;
     const char *key[] = {"func_name", "para_value", "para_name", "reason"};
@@ -84,7 +84,7 @@ static inline void svm_report_out_of_range(const char *para_name, u64 para_value
     int ret;
 
     ret = snprintf_s(reason, sizeof(reason), sizeof(reason) - 1,
-                     "The parameter value is out of range. The valid range is [%u,%u]", min_value, max_value);
+                     "The parameter value is out of range. The valid range is [%llu,%llu]", min_value, max_value);
     if (ret < 0) {
         return;
     }

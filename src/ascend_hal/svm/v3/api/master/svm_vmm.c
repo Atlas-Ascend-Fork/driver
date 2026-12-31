@@ -814,6 +814,7 @@ static int vmm_free_va(void *va)
 static int vmm_address_reserve_para_check(void **ptr, size_t size, size_t alignment, void *addr, uint64_t flag)
 {
     u64 specify_va = (u64)(uintptr_t)addr;
+    u64 range_start, range_size;
     enum drv_mem_pg_type pg_type = vmm_parse_pg_type_by_reserve_flag(flag);
 
     if (ptr == NULL) {
@@ -834,6 +835,18 @@ static int vmm_address_reserve_para_check(void **ptr, size_t size, size_t alignm
             svm_report_addr_not_aligned("addr", specify_va, VMM_ALLOC_RECOMMENDED_GRANULARITY);
         }
         return DRV_ERROR_INVALID_VALUE;
+    }
+
+    /* addr must fall within the svm managed va range, otherwise the reserve bitmap and rbtree would be crossed. */
+    if (specify_va != 0) {
+        svm_get_va_range(&range_start, &range_size);
+        if (svm_check_va_range(specify_va, (u64)size, range_start, range_start + range_size) != 0) {
+            svm_err("Specified addr is out of svm va range. (addr=0x%llx; size=0x%llx; range_start=0x%llx; "
+                    "range_size=0x%llx)\n",
+                    specify_va, (u64)size, range_start, range_size);
+            svm_report_out_of_range("addr", specify_va, range_start, range_start + range_size - 1);
+            return DRV_ERROR_INVALID_VALUE;
+        }
     }
 
     /* reserved para, verify by zero for subsequent compatibility */
