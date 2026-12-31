@@ -71,14 +71,18 @@ STATIC ka_irqreturn_t vmnga_tx_finish_msix_hander(int irq, void *data)
 {
     struct vmng_msg_chan_tx *msg_chan = (struct vmng_msg_chan_tx *)data;
     struct vmng_msg_cluster *msg_cluster = NULL;
+    unsigned long flags;
 
+    ka_task_spin_lock_irqsave(&msg_chan->msg_cluster_lock, flags);
     msg_cluster = msg_chan->msg_cluster;
-    if (msg_cluster->msg_proc.tx_finish_proc == NULL) {
-        vmng_err("tx_finish_proc is NULL. (dev_id=%u; chan_type=%u)\n", msg_cluster->dev_id, msg_cluster->chan_type);
+    if ((msg_cluster == NULL) || (msg_cluster->msg_proc.tx_finish_proc == NULL)) {
+        ka_task_spin_unlock_irqrestore(&msg_chan->msg_cluster_lock, flags);
+        vmng_err("tx_finish_proc is invalid. (chan_id=%u; chan_type=%u)\n", msg_chan->chan_id, msg_chan->chan_type);
         return KA_IRQ_NONE;
     }
 
     msg_cluster->msg_proc.tx_finish_proc((unsigned long)(uintptr_t)msg_chan);
+    ka_task_spin_unlock_irqrestore(&msg_chan->msg_cluster_lock, flags);
 
     return KA_IRQ_HANDLED;
 }

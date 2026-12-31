@@ -104,6 +104,7 @@ struct vmng_msg_chan_tx {
     u32 chan_id;
     u32 trig_time;
     void *msg_cluster;
+    ka_task_spinlock_t msg_cluster_lock;
     void *msg_dev;
     void *sq_tx;
     void (*send_irq_to_remote)(void *msg_dev, u32 vector);
@@ -125,6 +126,7 @@ struct vmng_msg_chan_rx {
     void *sq_rx;
     void *sq_rx_safe_data;
     ka_workqueue_struct_t *rx_wq;
+    ka_task_spinlock_t rx_wq_lock;
     ka_work_struct_t rx_work; /* rx */
     int (*rx_proc)(void *msg_chan, struct vmng_msg_chan_rx_proc_info *proc_info);
     void (*send_int)(void *msg_chan);
@@ -228,6 +230,7 @@ int vmng_msg_chan_tx_info_para_check(const struct vmng_tx_msg_proc_info *tx_info
 void vmng_msg_tx_finish_task(unsigned long data);
 void vmng_msg_rx_msg_task(ka_work_struct_t *p_work);
 void vmng_msg_push_rx_queue_work(struct vmng_msg_chan_rx *msg_chan);
+void vmng_msg_destroy_chan_rx_wq(struct vmng_msg_chan_rx *msg_chan);
 
 int vmng_msg_fill_desc(const struct vmng_tx_msg_proc_info *tx_info, u32 opcode_d1, u32 opcode_d2,
                        struct vmng_msg_chan_tx *msg_chan, u32 **p_sq_status);

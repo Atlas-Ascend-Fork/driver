@@ -164,6 +164,7 @@ int vmngh_tx_finish_db_hander(struct vmng_msg_dev *msg_dev, u32 db_vector)
 {
     struct vmng_msg_chan_tx *msg_chan = NULL;
     struct vmng_msg_cluster *msg_cluster = NULL;
+    unsigned long flags;
 
     msg_chan = vmngh_get_tx_chan_by_tx_finsih_db(msg_dev, db_vector);
     if (msg_chan == NULL) {
@@ -171,14 +172,18 @@ int vmngh_tx_finish_db_hander(struct vmng_msg_dev *msg_dev, u32 db_vector)
                  db_vector);
         return -EINVAL;
     }
+
+    ka_task_spin_lock_irqsave(&msg_chan->msg_cluster_lock, flags);
     msg_cluster = (struct vmng_msg_cluster *)msg_chan->msg_cluster;
-    if (msg_cluster->msg_proc.tx_finish_proc == NULL) {
-        vmng_err("Parameter tx_finish_proc is NULL. (dev_id=%u; fid=%u; chan_type=%u)\n", msg_dev->dev_id, msg_dev->fid,
-                 msg_cluster->chan_type);
+    if ((msg_cluster == NULL) || (msg_cluster->msg_proc.tx_finish_proc == NULL)) {
+        ka_task_spin_unlock_irqrestore(&msg_chan->msg_cluster_lock, flags);
+        vmng_err("Tx finish proc is invalid. (dev_id=%u; fid=%u; chan_type=%u)\n", msg_dev->dev_id, msg_dev->fid,
+                 msg_chan->chan_type);
         return -EINVAL;
     }
 
     msg_cluster->msg_proc.tx_finish_proc((unsigned long)(uintptr_t)msg_chan);
+    ka_task_spin_unlock_irqrestore(&msg_chan->msg_cluster_lock, flags);
 
     return 0;
 }

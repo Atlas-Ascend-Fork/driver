@@ -144,10 +144,7 @@ void vmngh_uninit_admin_msg(struct vmng_msg_dev *msg_dev)
     msg_dev->admin_rx = &(msg_dev->msg_chan_rx[VMNG_MSG_CHAN_TYPE_ADMIN]);
     msg_chan_rx = msg_dev->admin_rx;
     msg_chan_rx->status = VMNG_MSG_CHAN_STATUS_DISABLE;
-    if (msg_chan_rx->rx_wq != NULL) {
-        ka_task_destroy_workqueue(msg_chan_rx->rx_wq);
-        msg_chan_rx->rx_wq = NULL;
-    }
+    vmng_msg_destroy_chan_rx_wq(msg_chan_rx);
 
     vmng_info("Admin uninit OK. (dev_id=%u; fid=%u)\n", msg_dev->dev_id, msg_dev->fid);
 }

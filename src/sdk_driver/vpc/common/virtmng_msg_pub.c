@@ -115,20 +115,42 @@ int vmng_msg_chan_tx_info_para_check(const struct vmng_tx_msg_proc_info *tx_info
 void vmng_msg_push_rx_queue_work(struct vmng_msg_chan_rx *msg_chan)
 {
     struct vmng_msg_desc *desc = NULL;
+    unsigned long flags;
 
-    if ((msg_chan->sq_rx == NULL) || (msg_chan->rx_wq == NULL)) {
-        vmng_err("sq_rx is NULL or rx_wq is NULL. (type=%u;chan_id=%u).\n", msg_chan->chan_type, msg_chan->chan_id);
+    if (msg_chan->sq_rx == NULL) {
+        vmng_err("sq_rx is NULL. (type=%u; chan_id=%u)\n", msg_chan->chan_type, msg_chan->chan_id);
         return;
     }
     msg_chan->stamp = ka_jiffies;
     vmng_debug("Get message channel. (vpc=%u; channel=%u)\n", msg_chan->chan_type, msg_chan->chan_id);
     desc = (struct vmng_msg_desc *)msg_chan->sq_rx;
-    if ((desc->out_data_len < VMNG_MSG_SQ_DATA_MAX_SIZE) && (desc->in_data_len < VMNG_MSG_SQ_DATA_MAX_SIZE) &&
-        (desc->status == VMNG_MSG_SQ_STATUS_PREPARE)) {
-        ka_task_queue_work(msg_chan->rx_wq, &msg_chan->rx_work);
-    } else {
+    if ((desc->out_data_len >= VMNG_MSG_SQ_DATA_MAX_SIZE) || (desc->in_data_len >= VMNG_MSG_SQ_DATA_MAX_SIZE) ||
+        (desc->status != VMNG_MSG_SQ_STATUS_PREPARE)) {
         vmng_err("desc_status is error. (vpc=%u; chan=%u; desc_status=0x%x)\n", msg_chan->chan_type, msg_chan->chan_id,
                  desc->status);
+        return;
+    }
+    ka_task_spin_lock_irqsave(&msg_chan->rx_wq_lock, flags);
+    if (msg_chan->rx_wq == NULL) {
+        ka_task_spin_unlock_irqrestore(&msg_chan->rx_wq_lock, flags);
+        vmng_err("rx_wq is NULL. (type=%u; chan_id=%u)\n", msg_chan->chan_type, msg_chan->chan_id);
+        return;
+    }
+    ka_task_queue_work(msg_chan->rx_wq, &msg_chan->rx_work);
+    ka_task_spin_unlock_irqrestore(&msg_chan->rx_wq_lock, flags);
+}
+
+void vmng_msg_destroy_chan_rx_wq(struct vmng_msg_chan_rx *msg_chan)
+{
+    ka_workqueue_struct_t *rx_wq = NULL;
+    unsigned long flags;
+
+    ka_task_spin_lock_irqsave(&msg_chan->rx_wq_lock, flags);
+    rx_wq = msg_chan->rx_wq;
+    msg_chan->rx_wq = NULL;
+    ka_task_spin_unlock_irqrestore(&msg_chan->rx_wq_lock, flags);
+    if (rx_wq != NULL) {
+        ka_task_destroy_workqueue(rx_wq);
     }
 }
 
@@ -562,10 +584,12 @@ STATIC void vmng_init_msg_cluster_tx_chan(struct vmng_msg_cluster *msg_cluster, 
                                           const u32 *tx_send_irq, u32 *tx_finish_irq)
 {
     struct vmng_msg_chan_tx *msg_chan = NULL;
+    unsigned long flags;
     u32 i;
 
     for (i = 0; i < msg_cluster->res.tx_num; i++) {
         msg_chan = msg_cluster->msg_chan_tx_beg + i;
+        ka_task_spin_lock_irqsave(&msg_chan->msg_cluster_lock, flags);
         msg_chan->msg_cluster = msg_cluster;
         msg_chan->chan_type = msg_cluster->chan_type;
 
@@ -573,6 +597,7 @@ STATIC void vmng_init_msg_cluster_tx_chan(struct vmng_msg_cluster *msg_cluster, 
         msg_chan->tx_send_irq = *(tx_send_irq + i);
         msg_chan->tx_finish_irq = *(tx_finish_irq + i);
         msg_chan->send_irq_to_remote = ops->send_irq_to_remote;
+        ka_task_spin_unlock_irqrestore(&msg_chan->msg_cluster_lock, flags);
         if (msg_cluster->msg_proc.tx_finish_proc != NULL) {
             ka_task_init_waitqueue_head(&msg_chan->tx_block_wq);
         }
@@ -590,6 +615,7 @@ STATIC void vmng_init_msg_cluster_tx_chan(struct vmng_msg_cluster *msg_cluster, 
 STATIC void vmng_uninit_msg_cluseter_tx_chan(struct vmng_msg_cluster *msg_cluster, const struct vmng_msg_ops *ops)
 {
     struct vmng_msg_chan_tx *msg_chan = NULL;
+    unsigned long flags;
     u32 i;
 
     for (i = 0; i < msg_cluster->res.tx_num; i++) {
@@ -602,10 +628,12 @@ STATIC void vmng_uninit_msg_cluseter_tx_chan(struct vmng_msg_cluster *msg_cluste
                      msg_cluster->chan_type);
             return;
         }
+        ka_task_spin_lock_irqsave(&msg_chan->msg_cluster_lock, flags);
         msg_chan->msg_cluster = NULL;
         msg_chan->tx_send_irq = 0;
         msg_chan->tx_finish_irq = 0;
         msg_chan->status = VMNG_MSG_CHAN_STATUS_DISABLE;
+        ka_task_spin_unlock_irqrestore(&msg_chan->msg_cluster_lock, flags);
     }
 }
 
@@ -694,14 +722,11 @@ STATIC void vmng_uninit_msg_cluster_rx_chan(struct vmng_msg_cluster *msg_cluster
                      msg_cluster->chan_type);
             return;
         }
-        msg_chan->msg_cluster = NULL;
         msg_chan->rx_recv_irq = 0;
-        msg_chan->resp_int_id = 0;
         msg_chan->status = VMNG_MSG_CHAN_STATUS_DISABLE;
-        if (msg_chan->rx_wq != NULL) {
-            ka_task_destroy_workqueue(msg_chan->rx_wq);
-            msg_chan->rx_wq = NULL;
-        }
+        vmng_msg_destroy_chan_rx_wq(msg_chan);
+        msg_chan->msg_cluster = NULL;
+        msg_chan->resp_int_id = 0;
     }
 }
 
@@ -776,6 +801,7 @@ int vmng_msg_chan_init(u32 side, struct vmng_msg_dev *msg_dev)
         msg_chan_tx->status = VMNG_MSG_CHAN_STATUS_DISABLE;
         msg_chan_tx->chan_id = i;
         msg_chan_tx->msg_dev = msg_dev;
+        ka_task_spin_lock_init(&msg_chan_tx->msg_cluster_lock);
         msg_chan_tx->sq_tx = msg_dev->mem_base + (u64)((u64)i * VMNG_MSG_SQ_TXRX + sq_tx_beg) * VMNG_MSG_QUEUE_SQ_SIZE;
     }
 
@@ -784,6 +810,7 @@ int vmng_msg_chan_init(u32 side, struct vmng_msg_dev *msg_dev)
         msg_chan_rx->status = VMNG_MSG_CHAN_STATUS_DISABLE;
         msg_chan_rx->chan_id = i;
         msg_chan_rx->msg_dev = msg_dev;
+        ka_task_spin_lock_init(&msg_chan_rx->rx_wq_lock);
         msg_chan_rx->sq_rx = msg_dev->mem_base + (u64)((u64)i * VMNG_MSG_SQ_TXRX + sq_rx_beg) * VMNG_MSG_QUEUE_SQ_SIZE;
 
         msg_chan_rx->sq_rx_safe_data = vmng_kzalloc(VMNG_MSG_SQ_DATA_MAX_SIZE, KA_GFP_KERNEL);

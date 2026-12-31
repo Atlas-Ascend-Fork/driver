@@ -275,8 +275,5 @@ void vmnga_uninit_vpc_msg_admin(struct vmng_msg_dev *msg_dev)
     msg_chan_rx->status = VMNG_MSG_CHAN_STATUS_DISABLE;
 
     msg_chan_tx->status = VMNG_MSG_CHAN_STATUS_DISABLE;
-    if (msg_chan_rx->rx_wq != NULL) {
-        ka_task_destroy_workqueue(msg_chan_rx->rx_wq);
-        msg_chan_rx->rx_wq = NULL;
-    }
+    vmng_msg_destroy_chan_rx_wq(msg_chan_rx);
 }
